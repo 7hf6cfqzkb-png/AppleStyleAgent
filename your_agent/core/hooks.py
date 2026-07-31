@@ -74,3 +74,29 @@ def audit_gate(
                 )
 
     return {}
+
+
+COMPACT_GUIDANCE = (
+    "When compacting, KEEP: all file paths, MR IDs and URLs, exact command outputs, "
+    "error messages, tool return values, and decisions made. "
+    "DISCARD: intermediate exploration steps, speculation that was disproven, "
+    "redundant re-reads of the same content, and verbose tool output that has "
+    "already been summarized."
+)
+
+
+def compact_guide(
+    input_data: dict[str, Any],
+    tool_use_id: str | None,
+    context: Any,
+) -> str:
+    """PreCompact hook: inject domain-specific compaction guidance.
+
+    Returns a string with compaction instructions. The CLI concatenates
+    PreCompact hook outputs with newlines as newCustomInstructions.
+    """
+    custom = input_data.get("custom_instructions") or ""
+    parts = [COMPACT_GUIDANCE]
+    if custom:
+        parts.append(custom)
+    return "\n".join(parts)

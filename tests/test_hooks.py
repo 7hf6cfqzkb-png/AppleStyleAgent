@@ -1,5 +1,5 @@
 import pytest
-from your_agent.core.hooks import audit_gate, RED_LINES
+from your_agent.core.hooks import audit_gate, compact_guide, RED_LINES
 
 
 class TestAuditGate:
@@ -83,3 +83,35 @@ class TestAuditGate:
             None,
         )
         assert result == {}
+
+
+class TestCompactGuide:
+    def test_returns_guidance_string(self):
+        result = compact_guide(
+            {"hook_event_name": "PreCompact", "trigger": "auto", "custom_instructions": None},
+            None,
+            None,
+        )
+        assert isinstance(result, str)
+        assert len(result) > 0
+
+    def test_returns_string_for_manual_trigger(self):
+        result = compact_guide(
+            {"hook_event_name": "PreCompact", "trigger": "manual", "custom_instructions": None},
+            None,
+            None,
+        )
+        assert isinstance(result, str)
+
+    def test_preserves_caller_custom_instructions(self):
+        result = compact_guide(
+            {
+                "hook_event_name": "PreCompact",
+                "trigger": "manual",
+                "custom_instructions": "Keep all function signatures.",
+            },
+            None,
+            None,
+        )
+        assert "Keep all function signatures." in result
+        assert "file paths" in result  # our injected guidance is still present
