@@ -1,14 +1,11 @@
-import pytest
 from unittest.mock import MagicMock, patch
+
+import pytest
+
 from your_agent.tools.gitlab import (
     _build_client,
-    list_merge_requests,
-    get_merge_request,
-    get_mr_diff,
-    list_mr_comments,
-    post_mr_comment,
-    post_mr_inline_comment,
     crop_diff,
+    list_merge_requests,
 )
 
 
@@ -84,7 +81,6 @@ class TestGitLabTools:
 
     def test_get_mr_diff_cropping(self, mock_gl):
         """Verify get_mr_diff crops large diffs."""
-        import asyncio
         large_change = "\n".join(f"    line {i}" for i in range(3000))
         mock_mr = MagicMock()
         mock_mr.changes.return_value = {
@@ -99,7 +95,6 @@ class TestGitLabTools:
         mock_project = MagicMock()
         mock_project.mergerequests.get.return_value = mock_mr
 
-        from your_agent.tools.gitlab import _build_client
         # We patch _build_client so the handler() gets the mock client
         # But the tool's handler calls _build_client inside _run_mr_tool.
         # So we patch _run_mr_tool to inject our mock.

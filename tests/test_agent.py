@@ -1,8 +1,9 @@
+from unittest.mock import AsyncMock, patch
+
 import pytest
-from pathlib import Path
-from unittest.mock import AsyncMock, MagicMock, patch
-from your_agent.core.config import AgentConfig
+
 from your_agent.core.agent import Agent
+from your_agent.core.config import AgentConfig
 
 
 class TestAgentInit:
@@ -12,7 +13,6 @@ class TestAgentInit:
         assert agent.config is cfg
 
     def test_memory_dir_not_writable_raises(self, monkeypatch, tmp_path):
-        import stat
         readonly = tmp_path / "readonly"
         readonly.mkdir(mode=0o444)
         # On macOS, the directory is still writable by owner unless we change it
@@ -23,14 +23,14 @@ class TestAgentInit:
         try:
             with pytest.raises((PermissionError, OSError, RuntimeError)):
                 # Agent.__init__ validates memory_dir is writable
-                agent = Agent(cfg)
+                Agent(cfg)
         finally:
             readonly.chmod(0o755)
 
     def test_agent_init_creates_memory_dir_if_missing(self, tmp_path):
         memory_dir = tmp_path / "new_memory"
         cfg = AgentConfig(memory_dir=memory_dir)
-        agent = Agent(cfg)
+        Agent(cfg)
         assert memory_dir.exists()
         assert memory_dir.is_dir()
 

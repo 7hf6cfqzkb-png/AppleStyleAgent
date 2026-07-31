@@ -3,7 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TypedDict
 
-from claude_agent_sdk import tool, SdkMcpTool
+from claude_agent_sdk import SdkMcpTool, tool
 
 from your_agent.memory.store import forget, remember
 

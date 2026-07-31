@@ -1,11 +1,11 @@
 from __future__ import annotations
 
 import logging
-from typing import TypedDict, NotRequired
+from typing import NotRequired, TypedDict
 
 import gitlab
+from claude_agent_sdk import SdkMcpTool, tool
 from gitlab.exceptions import GitlabError
-from claude_agent_sdk import tool, SdkMcpTool, ToolAnnotations
 
 from your_agent.core.config import AgentConfig
 
@@ -44,9 +44,13 @@ def _error_response(msg: str) -> dict:
     return {"content": [{"type": "text", "text": msg}], "is_error": True}
 
 
-# ---------------------------------------------------------------------------
-# Tool argument TypedDicts
-# ---------------------------------------------------------------------------
+def _gl_client(cfg: AgentConfig | None = None) -> gitlab.Gitlab:
+    if cfg is None:
+        cfg = AgentConfig()
+    return _build_client(
+        str(cfg.gitlab_url),
+        cfg.gitlab_token.get_secret_value() if cfg.gitlab_token else "",
+    )
 
 
 class ListMRArgs(TypedDict):
@@ -103,8 +107,7 @@ class PostMRInlineArgs(TypedDict):
 )
 async def list_merge_requests(args):
     try:
-        cfg = AgentConfig()
-        gl = _build_client(str(cfg.gitlab_url), cfg.gitlab_token.get_secret_value() if cfg.gitlab_token else "")
+        gl = _gl_client()
         project = gl.projects.get(args["project_id"])
         kwargs = {}
         if args.get("state"):
@@ -116,8 +119,13 @@ async def list_merge_requests(args):
             return {"content": [{"type": "text", "text": "No merge requests found."}]}
         lines = []
         for mr in mrs[:20]:
+            mr_author = (
+                mr.author.get("username", "?")
+                if hasattr(mr, "author") and mr.author
+                else "?"
+            )
             lines.append(
-                f"!{mr.iid} — {mr.title} [{mr.state}] by @{mr.author.get('username','?') if hasattr(mr,'author') and mr.author else '?'}"
+                f"!{mr.iid} — {mr.title} [{mr.state}] by @{mr_author}"
             )
         return {"content": [{"type": "text", "text": "\n".join(lines)}]}
     except GitlabError as e:
@@ -133,11 +141,13 @@ async def list_merge_requests(args):
 )
 async def get_merge_request(args):
     try:
-        cfg = AgentConfig()
-        gl = _build_client(str(cfg.gitlab_url), cfg.gitlab_token.get_secret_value() if cfg.gitlab_token else "")
+        gl = _gl_client()
         project = gl.projects.get(args["project_id"])
         mr = project.mergerequests.get(args["mr_iid"])
-        changed_files = [c.get("new_path", c.get("old_path", "?")) for c in mr.changes().get("changes", [])]
+        changed_files = [
+                c.get("new_path", c.get("old_path", "?"))
+                for c in mr.changes().get("changes", [])
+            ]
         text = (
             f"MR !{mr.iid}: {mr.title}\n"
             f"Description: {mr.description or '(none)'}\n"
@@ -162,10 +172,10 @@ async def get_merge_request(args):
 )
 async def get_mr_diff(args):
     try:
-        cfg = AgentConfig()
-        gl = _build_client(str(cfg.gitlab_url), cfg.gitlab_token.get_secret_value() if cfg.gitlab_token else "")
+        gl = _gl_client()
         project = gl.projects.get(args["project_id"])
         mr = project.mergerequests.get(args["mr_iid"])
+        cfg = AgentConfig()
         changes = mr.changes().get("changes", [])
         max_lines = args.get("max_lines", cfg.mr_diff_max_lines)
 
@@ -200,8 +210,7 @@ async def get_mr_diff(args):
 )
 async def list_mr_comments(args):
     try:
-        cfg = AgentConfig()
-        gl = _build_client(str(cfg.gitlab_url), cfg.gitlab_token.get_secret_value() if cfg.gitlab_token else "")
+        gl = _gl_client()
         project = gl.projects.get(args["project_id"])
         mr = project.mergerequests.get(args["mr_iid"])
         notes = mr.notes.list()
@@ -225,8 +234,7 @@ async def list_mr_comments(args):
 )
 async def post_mr_comment(args):
     try:
-        cfg = AgentConfig()
-        gl = _build_client(str(cfg.gitlab_url), cfg.gitlab_token.get_secret_value() if cfg.gitlab_token else "")
+        gl = _gl_client()
         project = gl.projects.get(args["project_id"])
         mr = project.mergerequests.get(args["mr_iid"])
         note = mr.notes.create({"body": args["body"]})
@@ -244,8 +252,7 @@ async def post_mr_comment(args):
 )
 async def post_mr_inline_comment(args):
     try:
-        cfg = AgentConfig()
-        gl = _build_client(str(cfg.gitlab_url), cfg.gitlab_token.get_secret_value() if cfg.gitlab_token else "")
+        gl = _gl_client()
         project = gl.projects.get(args["project_id"])
         mr = project.mergerequests.get(args["mr_iid"])
 
