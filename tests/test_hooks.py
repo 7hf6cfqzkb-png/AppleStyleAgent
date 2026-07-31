@@ -1,5 +1,4 @@
-import pytest
-from your_agent.core.hooks import audit_gate, compact_guide, RED_LINES
+from your_agent.core.hooks import audit_gate, compact_guide
 
 
 class TestAuditGate:

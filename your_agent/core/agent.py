@@ -2,8 +2,7 @@ from __future__ import annotations
 
 import logging
 import os
-from pathlib import Path
-from typing import AsyncIterator
+from collections.abc import AsyncIterator
 
 from claude_agent_sdk import (
     ClaudeSDKClient,
@@ -54,7 +53,7 @@ class Agent:
                 f"Memory writes would be silently lost; refusing to start."
             )
 
-    async def __aenter__(self) -> "Agent":
+    async def __aenter__(self) -> Agent:
         opts = build_options(
             self.config,
             can_use_tool=getattr(self, "_can_use_tool_callback", None),
