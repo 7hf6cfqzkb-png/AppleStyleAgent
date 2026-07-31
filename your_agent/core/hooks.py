@@ -34,7 +34,7 @@ def _build_denial(reason: str) -> dict:
     }
 
 
-def audit_gate(
+async def audit_gate(
     input_data: dict[str, Any],
     tool_use_id: str | None,
     context: Any,
@@ -85,7 +85,7 @@ COMPACT_GUIDANCE = (
 )
 
 
-def compact_guide(
+async def compact_guide(
     input_data: dict[str, Any],
     tool_use_id: str | None,
     context: Any,
