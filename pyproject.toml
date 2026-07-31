@@ -10,6 +10,7 @@ dependencies = [
     "claude-agent-sdk>=0.2.128",
     "python-gitlab>=8.0",
     "pydantic-settings>=2.0",
+    "aiosqlite>=0.20",
 ]
 
 [project.optional-dependencies]
