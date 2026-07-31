@@ -94,9 +94,12 @@ class Console:
                 self._agent = agent
                 self._running = True
 
-                print(
-                    f"\n\033[90mModel: {self.console_config.model or 'default'}\033[0m"
+                model_label = (
+                    self.console_config.model
+                    or self.agent_config.anthropic_model
+                    or "default"
                 )
+                print(f"\n\033[90mModel: {model_label}\033[0m")
                 print(
                     f"\033[90mPermission mode: {self.agent_config.permission_mode}\033[0m"
                 )
@@ -273,8 +276,18 @@ class Console:
 
     def _print_config(self) -> None:
         """Print the current configuration (--dry-run)."""
+        model_display = (
+            self.console_config.model
+            or self.agent_config.anthropic_model
+            or "default"
+        )
+        base_url_display = self.agent_config.anthropic_base_url or "default"
+        key_display = "***" if self.agent_config.anthropic_api_key else "not set"
+
         print("Configuration:")
-        print(f"  model:            {self.console_config.model or 'default'}")
+        print(f"  model:            {model_display}")
+        print(f"  base_url:         {base_url_display}")
+        print(f"  api_key:          {key_display}")
         print(f"  permission_mode:  {self.console_config.permission_mode}")
         print(f"  show_think:       {self.console_config.show_think}")
         print(f"  max_turns:        {self.console_config.max_turns or 'unlimited'}")

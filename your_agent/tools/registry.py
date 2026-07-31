@@ -69,6 +69,8 @@ def build_options(
         skills=cfg.skills,
         max_budget_usd=cfg.max_budget_usd,
         max_turns=cfg.max_turns,
+        model=cfg.anthropic_model,
+        env=cfg.extra_env,
         settings=settings,
         hooks={
             "PreToolUse": [HookMatcher(hooks=[audit_gate])],
