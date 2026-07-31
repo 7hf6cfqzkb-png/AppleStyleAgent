@@ -35,6 +35,95 @@ asyncio.run(main())
 
 运行: `.venv/bin/python examples/basic_usage.py`
 
+## 交互式控制台 (REPL)
+
+最快的上手方式——类 Claude Code 的交互体验：
+
+```bash
+export ANTHROPIC_API_KEY="sk-ant-..."
+.venv/bin/your-agent
+```
+
+启动后你会看到欢迎画面和 `You>` 提示符，直接输入任务即可：
+
+```
+You> Review MR !42 in my-org/my-project
+
+⚙ mcp__gitlab__get_merge_request(project_id='my-org/my-project', mr_iid=42)
+  → mcp__gitlab__get_merge_request: MR !42: Fix login bug...
+
+Claude: 我审查了 MR !42，发现了以下问题...
+[$0.0530, 7 turns]
+──────────────────────────────────────────────────────────
+```
+
+### 命令行选项
+
+| 选项 | 说明 |
+|------|------|
+| `-m, --model` | 指定模型，如 `claude-sonnet-4-5` |
+| `--permission-mode` | `dontAsk` (默认) 或 `default` |
+| `-t, --max-turns` | 每轮对话的最大轮数 |
+| `--show-think` | 显示思考过程 |
+| `--resume SESSION_ID` | 恢复指定会话 |
+| `--continue` | 恢复最近一次对话 |
+| `--dry-run` | 打印配置并退出，不启动 REPL |
+
+### 斜杠命令
+
+| 命令 | 功能 |
+|------|------|
+| `/help` | 显示帮助 |
+| `/exit`, `/quit` | 退出 |
+| `/usage` | 查看上下文 token 用量 |
+| `/clear` | 清屏 |
+| `/sessions` | 列出最近会话（即将推出） |
+| `/resume <id>` | 恢复指定会话（即将推出） |
+
+### Skill 调用
+
+Skill 天然可用——直接自然语言描述即可，内置的 `Skill` 工具会自动匹配：
+
+```
+You> 用 code-review skill 审查最近的改动
+You> 使用 gitlab-review skill 审查 MR !42
+```
+
+你本机 `~/.claude/skills/` 下的 57 个 skill 都可以被 agent 调用。
+
+### GitLab MR Review 完整流程
+
+```bash
+export ANTHROPIC_API_KEY="sk-ant-..."
+export AGENT_GITLAB_URL="https://gitlab.com"
+export AGENT_GITLAB_TOKEN="glpat-..."
+.venv/bin/your-agent
+```
+
+```
+You> Review MR !42 in group/project
+
+⚙ mcp__gitlab__get_merge_request(project_id='group/project', mr_iid=42)
+  → mcp__gitlab__get_merge_request: MR !42: Fix login race condition...
+
+⚙ mcp__gitlab__get_mr_diff(project_id='group/project', mr_iid=42)
+  → mcp__gitlab__get_mr_diff: Changed files: src/auth.py +15/-3...
+
+Claude: MR !42 审查完成：
+1. src/auth.py:85 — 锁的粒度可以进一步缩小...
+2. tests/test_auth.py — 建议增加并发测试用例...
+
+[$0.0820, 10 turns]
+
+You> 把第 1 条作为 inline comment 发到 MR 上
+
+⚙ mcp__gitlab__get_mr_diff(file_path='src/auth.py')
+⚙ mcp__gitlab__post_mr_inline_comment(file_path='src/auth.py', new_line=85, ...)
+  → mcp__gitlab__post_mr_inline_comment: Inline comment posted.
+
+[$0.0310, 5 turns]
+```
+
 ## 配置项
 
 所有配置通过 `AgentConfig` 设置，也支持从环境变量读取（前缀 `AGENT_`）：
