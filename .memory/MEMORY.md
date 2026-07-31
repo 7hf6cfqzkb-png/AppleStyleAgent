@@ -1,0 +1,3 @@
+- [Tesla Yoke Customization](tesla-yoke.md) — 用户正在探索 Tesla Yoke 方向盘配色与定制方案
+- [Project Overview](project-overview.md) — Python Agent 项目：基于 claude-agent-sdk 的可嵌入 agent 库，支持 GitLab MR 审阅、浏览器自动化、文件记忆
+- [User Profile](user-profile.md) — 用户是后端工程师，偏好 Python 和 Rust，喜欢交互式命令行工具
