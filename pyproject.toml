@@ -20,7 +20,11 @@ dev = [
     "black>=24.0",
     "mypy>=1.13",
     "fastapi>=0.115",
+    "prompt_toolkit>=3.0",
 ]
+
+[project.scripts]
+your-agent = "your_agent.cli.console:main"
 
 [tool.ruff]
 line-length = 100
