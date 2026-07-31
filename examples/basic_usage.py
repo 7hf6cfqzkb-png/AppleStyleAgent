@@ -94,5 +94,22 @@ async def interactive_mode():
         print(result)
 
 
+async def console_example():
+    """Run the interactive console (REPL)."""
+    from your_agent.cli.config import ConsoleConfig
+    from your_agent.cli.console import Console
+
+    cfg = ConsoleConfig(
+        permission_mode="dontAsk",
+    )
+    agent_cfg = AgentConfig(
+        memory_dir=".memory",
+        permission_mode="dontAsk",
+    )
+
+    console = Console(console_config=cfg, agent_config=agent_cfg)
+    await console.run()
+
+
 if __name__ == "__main__":
     asyncio.run(main())
