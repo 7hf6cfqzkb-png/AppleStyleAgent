@@ -1,5 +1,7 @@
-import pytest
 from unittest.mock import patch
+
+import pytest
+
 from your_agent.cli.output import OutputFormatter
 
 

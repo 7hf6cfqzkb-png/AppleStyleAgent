@@ -1,6 +1,6 @@
-import pytest
 from unittest.mock import MagicMock
 
+import pytest
 from claude_agent_sdk import (
     AssistantMessage,
     ResultMessage,
