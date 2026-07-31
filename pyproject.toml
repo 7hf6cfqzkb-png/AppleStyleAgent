@@ -19,6 +19,7 @@ dev = [
     "ruff>=0.9",
     "black>=24.0",
     "mypy>=1.13",
+    "fastapi>=0.115",
 ]
 
 [tool.ruff]
