@@ -71,6 +71,7 @@ def build_options(
         max_turns=cfg.max_turns,
         model=cfg.anthropic_model,
         env=cfg.extra_env,
+        include_partial_messages=True,
         settings=settings,
         hooks={
             "PreToolUse": [HookMatcher(hooks=[audit_gate])],

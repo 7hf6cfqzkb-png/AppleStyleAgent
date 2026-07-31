@@ -189,10 +189,6 @@ class Console:
             self._output.on_error("Agent not connected.")
             return
 
-        # Enable partial messages for streaming
-        if self._agent._client:
-            self._agent._client._options.include_partial_messages = True
-
         print()  # blank line before response
         await self._agent._client.query(prompt)
 
