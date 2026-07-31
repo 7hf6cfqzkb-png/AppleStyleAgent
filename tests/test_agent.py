@@ -48,8 +48,8 @@ class TestAgentContextUsage:
             "categories": [],
             "memoryFiles": [],
         }
-        with patch("your_agent.core.agent.ClaudeSDKClient") as MockClient:
-            mock_client = MockClient.return_value
+        with patch("your_agent.core.agent.ClaudeSDKClient") as mock_client_class:
+            mock_client = mock_client_class.return_value
             mock_client.__aenter__ = AsyncMock(return_value=mock_client)
             mock_client.__aexit__ = AsyncMock(return_value=None)
             mock_client.get_context_usage = AsyncMock(return_value=fake_usage)
