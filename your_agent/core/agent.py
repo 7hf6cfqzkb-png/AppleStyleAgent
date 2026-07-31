@@ -63,7 +63,7 @@ class Agent:
         opts.session_store = getattr(self.config, "session_store", None) or InMemorySessionStore()
 
         self._client = ClaudeSDKClient(options=opts)
-        self._client.connect()
+        await self._client.connect()
 
         # Check browser MCP health (non-blocking on failure)
         if self.config.browser_enabled:
@@ -82,13 +82,13 @@ class Agent:
 
     async def __aexit__(self, *exc) -> None:
         if self._client:
-            self._client.disconnect()
+            await self._client.disconnect()
 
     async def run(self, prompt: str) -> str:
         """Execute a prompt and return the final text result."""
         if not self._client:
             raise AgentError("Agent not connected. Use 'async with Agent(cfg) as ...'")
-        self._client.query(prompt)
+        await self._client.query(prompt)
         async for msg in self._client.receive_response():
             if isinstance(msg, ResultMessage):
                 if msg.is_error:
@@ -105,7 +105,7 @@ class Agent:
         """Execute a prompt, yielding each message as it arrives."""
         if not self._client:
             raise AgentError("Agent not connected. Use 'async with Agent(cfg) as ...'")
-        self._client.query(prompt)
+        await self._client.query(prompt)
         async for msg in self._client.receive_response():
             if isinstance(msg, ResultMessage) and msg.is_error:
                 raise AgentError(f"Agent error: {msg.result or msg.subtype}")

@@ -53,7 +53,8 @@ class TestAgentContextUsage:
             mock_client.__aenter__ = AsyncMock(return_value=mock_client)
             mock_client.__aexit__ = AsyncMock(return_value=None)
             mock_client.get_context_usage = AsyncMock(return_value=fake_usage)
-            mock_client.connect = MagicMock()
+            mock_client.connect = AsyncMock()
+            mock_client.disconnect = AsyncMock()
 
             async with Agent(cfg) as agent:
                 usage = await agent.context_usage()
