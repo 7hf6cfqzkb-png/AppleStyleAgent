@@ -1,0 +1,63 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg-primary: #1C1C1E;
+  --bg-sidebar: rgba(28, 28, 30, 0.85);
+  --text-primary: rgba(255, 255, 255, 0.92);
+  --text-secondary: rgba(255, 255, 255, 0.6);
+  --border: rgba(255, 255, 255, 0.08);
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    --bg-primary: #F2F2F7;
+    --bg-sidebar: rgba(242, 242, 247, 0.8);
+    --text-primary: rgba(0, 0, 0, 0.88);
+    --text-secondary: rgba(0, 0, 0, 0.5);
+    --border: rgba(0, 0, 0, 0.08);
+  }
+}
+
+@layer components {
+  .glass-sidebar {
+    background: rgba(28, 28, 30, 0.85);
+    backdrop-filter: blur(40px);
+    -webkit-backdrop-filter: blur(40px);
+  }
+  .glass-bubble {
+    background: rgba(255, 255, 255, 0.06);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border-radius: 18px;
+  }
+  .glass-panel {
+    background: rgba(28, 28, 30, 0.92);
+    backdrop-filter: blur(50px);
+    -webkit-backdrop-filter: blur(50px);
+    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.5);
+  }
+}
+
+@media (prefers-color-scheme: light) {
+  .glass-sidebar {
+    background: rgba(242, 242, 247, 0.8);
+  }
+  .glass-bubble {
+    background: rgba(0, 0, 0, 0.04);
+  }
+  .glass-panel {
+    background: rgba(242, 242, 247, 0.92);
+  }
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.15) transparent;
+}
+
+body {
+  margin: 0;
+  overflow: hidden;
+}
