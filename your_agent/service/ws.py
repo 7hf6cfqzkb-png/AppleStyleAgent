@@ -20,6 +20,7 @@ from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
 from your_agent.core.agent import Agent, AgentError, BudgetExhaustedError
 from your_agent.core.config import AgentConfig
+from your_agent.service.models_router import is_stop_requested
 from your_agent.service.schemas import StreamMessage
 from your_agent.service.session_manager import SessionManager
 
@@ -150,7 +151,7 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                         async with Agent(config) as agent_instance:
                             agent = agent_instance
                             async for sdk_msg in agent.stream(prompt_text):
-                                if stop_flag:
+                                if stop_flag or is_stop_requested(session_id):
                                     break
                                 ui_msg = format_sdk_message(sdk_msg)
                                 if ui_msg is not None:
