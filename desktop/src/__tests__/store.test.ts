@@ -1,0 +1,102 @@
+import { describe, it, expect, beforeEach } from 'vitest'
+import { useChatStore, useSessionStore, useConfigStore, useConnectionStore } from '../store'
+
+describe('ChatStore', () => {
+  beforeEach(() => {
+    useChatStore.setState({ messages: [], streaming: false, pendingToolCalls: new Map() })
+  })
+
+  it('adds messages', () => {
+    useChatStore.getState().addMessage({
+      id: '1', type: 'assistant', text: 'Hello', role: 'assistant', timestamp: new Date().toISOString(),
+    })
+    expect(useChatStore.getState().messages).toHaveLength(1)
+  })
+
+  it('clears messages', () => {
+    useChatStore.getState().addMessage({
+      id: '1', type: 'assistant', text: 'Hello', role: 'assistant', timestamp: new Date().toISOString(),
+    })
+    useChatStore.getState().clearMessages()
+    expect(useChatStore.getState().messages).toHaveLength(0)
+  })
+
+  it('loads messages replacing existing', () => {
+    const msgs = [{
+      id: '1', type: 'assistant' as const, text: 'Loaded', role: 'assistant' as const,
+      timestamp: new Date().toISOString(),
+    }]
+    useChatStore.getState().loadMessages(msgs)
+    expect(useChatStore.getState().messages).toEqual(msgs)
+  })
+
+  it('updates last message text', () => {
+    useChatStore.getState().addMessage({
+      id: '1', type: 'assistant', text: 'Hello', role: 'assistant', timestamp: new Date().toISOString(),
+    })
+    useChatStore.getState().updateLastMessage(' world')
+    expect(useChatStore.getState().messages[0].text).toBe('Hello world')
+  })
+})
+
+describe('SessionStore', () => {
+  beforeEach(() => {
+    useSessionStore.setState({ list: [], activeId: null })
+  })
+
+  it('adds and removes sessions', () => {
+    const sess = { id: 's1', title: 'Test', model: 'claude-fable-5', createdAt: '', updatedAt: '' }
+    useSessionStore.getState().addSession(sess)
+    expect(useSessionStore.getState().list).toHaveLength(1)
+    useSessionStore.getState().removeSession('s1')
+    expect(useSessionStore.getState().list).toHaveLength(0)
+  })
+
+  it('renames session', () => {
+    const sess = { id: 's1', title: 'Old', model: 'claude-fable-5', createdAt: '', updatedAt: '' }
+    useSessionStore.getState().addSession(sess)
+    useSessionStore.getState().renameSession('s1', 'New')
+    expect(useSessionStore.getState().list[0].title).toBe('New')
+  })
+
+  it('clears activeId when removing active session', () => {
+    const sess = { id: 's1', title: 'Test', model: 'claude-fable-5', createdAt: '', updatedAt: '' }
+    useSessionStore.getState().addSession(sess)
+    useSessionStore.getState().setActive('s1')
+    useSessionStore.getState().removeSession('s1')
+    expect(useSessionStore.getState().activeId).toBeNull()
+  })
+})
+
+describe('ConfigStore', () => {
+  beforeEach(() => {
+    useConfigStore.setState({ models: [], currentModel: 'claude-fable-5', settings: { gitlabEnabled: false, browserEnabled: false } })
+  })
+
+  it('sets model', () => {
+    useConfigStore.getState().setModel('claude-opus-5')
+    expect(useConfigStore.getState().currentModel).toBe('claude-opus-5')
+  })
+
+  it('updates settings partially', () => {
+    useConfigStore.getState().updateSettings({ gitlabEnabled: true })
+    expect(useConfigStore.getState().settings.gitlabEnabled).toBe(true)
+    expect(useConfigStore.getState().settings.browserEnabled).toBe(false)
+  })
+})
+
+describe('ConnectionStore', () => {
+  beforeEach(() => {
+    useConnectionStore.setState({ status: 'disconnected', error: null })
+  })
+
+  it('tracks connection status', () => {
+    useConnectionStore.getState().setStatus('connected')
+    expect(useConnectionStore.getState().status).toBe('connected')
+  })
+
+  it('tracks errors', () => {
+    useConnectionStore.getState().setError('timeout')
+    expect(useConnectionStore.getState().error).toBe('timeout')
+  })
+})
