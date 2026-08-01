@@ -24,6 +24,7 @@ export function useWebSocket(url: string): UseWebSocketReturn {
   const intentionalCloseRef = useRef(false)
 
   const connect = useCallback(() => {
+    intentionalCloseRef.current = false
     if (wsRef.current?.readyState === WebSocket.OPEN) return
     if (wsRef.current?.readyState === WebSocket.CONNECTING) return
 
