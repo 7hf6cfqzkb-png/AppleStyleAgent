@@ -5,6 +5,7 @@ from pathlib import Path
 
 from fastapi import FastAPI
 
+from your_agent.service.models_router import create_rest_router
 from your_agent.service.session_manager import SessionManager
 from your_agent.service.ws import create_ws_router
 
@@ -27,6 +28,12 @@ async def lifespan(app: FastAPI):
     ws_router = create_ws_router(_session_manager)
     # Mount each route from the router onto the app
     for route in ws_router.routes:
+        app.router.routes.append(route)
+
+    # Build and mount the REST router once SessionManager is ready
+    rest_router = create_rest_router(_session_manager)
+    # Mount each route from the router onto the app
+    for route in rest_router.routes:
         app.router.routes.append(route)
     yield
     await _session_manager.close()
