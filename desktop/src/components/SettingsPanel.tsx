@@ -8,10 +8,8 @@ interface Props {
   onClose: () => void
 }
 
-export default function SettingsPanel({ open, onClose }: Props) {
+export default function SettingsPanel({ open: _open, onClose }: Props) {
   const { settings, updateSettings } = useConfigStore()
-
-  if (!open) return null
 
   return (
     <motion.div

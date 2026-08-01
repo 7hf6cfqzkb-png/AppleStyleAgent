@@ -32,7 +32,7 @@ export default function InputArea() {
     if (msg.type === 'error') {
       setStreaming(false)
       addMessage({
-        id: Date.now().toString(),
+        id: Date.now().toString() + Math.random().toString(36).slice(2),
         type: 'error',
         text: (msg.message as string) || 'Unknown error',
         message: (msg.message as string) || 'Unknown error',
@@ -62,7 +62,7 @@ export default function InputArea() {
     if (!text || streaming) return
 
     addMessage({
-      id: Date.now().toString(),
+      id: Date.now().toString() + Math.random().toString(36).slice(2),
       type: 'assistant',
       text,
       role: 'user',
