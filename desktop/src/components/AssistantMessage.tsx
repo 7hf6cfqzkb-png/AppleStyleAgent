@@ -9,7 +9,7 @@ interface Props {
 export default function AssistantMessage({ message }: Props) {
   return (
     <div className="flex justify-start px-4 py-2">
-      <div className="max-w-[85%] px-4 py-3">
+      <div className="max-w-[85%] px-4 py-3 text-white">
         {message.type === 'thinking' && <ThinkingBlock text={message.text || ''} />}
         {(message.type === 'assistant' || message.type === 'error') && (
           <TextBlock text={message.text || message.message || ''} />
