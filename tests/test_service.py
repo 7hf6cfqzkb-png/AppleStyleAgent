@@ -1,4 +1,7 @@
+from unittest.mock import patch
+
 import pytest
+from claude_agent_sdk.types import AssistantMessage, ResultMessage, TextBlock
 from fastapi.testclient import TestClient
 
 from your_agent.service.app import app
@@ -71,3 +74,95 @@ class TestSessionsEndpoint:
         assert response.status_code == 200
         data = response.json()
         assert data["status"] == "stop_requested"
+
+
+class _FakeAgent:
+    """Stand-in for the real Agent that never touches the network.
+
+    Yields a deterministic SDK message stream: one assistant text block
+    followed by a non-error ResultMessage.
+    """
+
+    def __init__(self, config):
+        self.config = config
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *exc):
+        return None
+
+    async def stream(self, prompt_text):
+        yield AssistantMessage(
+            content=[TextBlock(text="Hello world")], model="claude-fable-5"
+        )
+        yield ResultMessage(
+            subtype="success",
+            duration_ms=1,
+            duration_api_ms=1,
+            is_error=False,
+            num_turns=1,
+            session_id="s",
+        )
+
+
+class TestWebSocketIntegration:
+    """End-to-end WebSocket flow against the ASGI app.
+
+    The real Agent class is patched with ``_FakeAgent`` so the test exercises
+    the full WebSocket handler, session persistence and stream protocol
+    without making network calls or requiring API credentials.
+
+    Note: the original plan used httpx's AsyncClient/ASGITransport for a
+    websocket upgrade, but ASGITransport only supports HTTP scope. FastAPI's
+    TestClient.websocket_connect drives the real ASGI lifespan and WebSocket
+    handshake, so it is used here instead.
+    """
+
+    def test_health_returns_ok(self, client):
+        response = client.get("/health")
+        assert response.status_code == 200
+        assert response.json() == {"status": "ok"}
+
+    def test_models_endpoint(self, client):
+        response = client.get("/models")
+        assert response.status_code == 200
+        data = response.json()
+        assert "models" in data
+        assert "current" in data
+
+    def test_config_endpoint(self, client):
+        response = client.get("/config")
+        assert response.status_code == 200
+        data = response.json()
+        assert "anthropic_model" in data
+
+    def test_websocket_prompt_new_session(self):
+        """Connect to WebSocket and send a prompt message."""
+        with patch("your_agent.service.ws.Agent", _FakeAgent):
+            with TestClient(app) as client:
+                with client.websocket_connect("/ws/chat") as ws:
+                    # Send a prompt
+                    ws.send_json({"type": "prompt", "text": "Say hello in one word"})
+                    # Collect messages until done or error
+                    messages = []
+                    while True:
+                        data = ws.receive_json()
+                        messages.append(data)
+                        if data["type"] in ("done", "error"):
+                            break
+                types = [m["type"] for m in messages]
+                assert "assistant" in types, f"Expected assistant text, got: {types}"
+                assert "done" in types, f"Expected done, got: {types}"
+
+    def test_websocket_handles_stop(self):
+        """Connect, send a prompt, then send stop."""
+        with patch("your_agent.service.ws.Agent", _FakeAgent):
+            with TestClient(app) as client:
+                with client.websocket_connect("/ws/chat") as ws:
+                    ws.send_json({"type": "prompt", "text": "Count from 1 to 1000 slowly"})
+                    # Let the stream start
+                    data = ws.receive_json()
+                    assert data["type"] == "assistant"
+                    # Stop interrupts the stream loop; connection closes cleanly
+                    ws.send_json({"type": "stop"})

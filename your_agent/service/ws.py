@@ -159,10 +159,17 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                                     )
                                     # Persist non-ephemeral messages
                                     if ui_msg.type not in ("done",):
+                                        # Map the UI protocol type to the DB's
+                                        # allowed CHECK constraint values
+                                        # ('text','thinking','tool_call',
+                                        #  'tool_result','error').
+                                        db_type = (
+                                            "text" if ui_msg.type == "assistant" else ui_msg.type
+                                        )
                                         await session_manager.save_message(
                                             session_id,
                                             "assistant",
-                                            ui_msg.type,
+                                            db_type,
                                             json.dumps(
                                                 ui_msg.model_dump(exclude_none=True)
                                             ),
