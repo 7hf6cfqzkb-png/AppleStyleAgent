@@ -17,7 +17,9 @@
     "framer-motion": "^11.0.0",
     "lucide-react": "^0.400.0",
     "react-markdown": "^9.0.0",
-    "react-syntax-highlighter": "^15.5.0"
+    "react-syntax-highlighter": "^15.5.0",
+    "@tauri-apps/api": "^2",
+    "@tauri-apps/plugin-shell": "^2"
   },
   "devDependencies": {
     "@types/react": "^18.3.0",
