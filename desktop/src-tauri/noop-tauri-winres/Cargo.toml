@@ -1,0 +1,6 @@
+[package]
+name = "tauri-winres"
+version = "0.3.6"
+edition = "2021"
+
+[dependencies]

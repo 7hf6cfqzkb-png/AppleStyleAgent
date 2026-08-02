@@ -1,8 +1,17 @@
 from __future__ import annotations
 
+import logging
 import sys
 from contextlib import asynccontextmanager
 from pathlib import Path
+
+# Ensure application loggers are visible in uvicorn output
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s %(levelname)-5s %(name)s | %(message)s",
+    datefmt="%H:%M:%S",
+    stream=sys.stderr,
+)
 
 from fastapi import FastAPI
 from fastapi.responses import FileResponse

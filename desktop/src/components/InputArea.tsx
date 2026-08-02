@@ -14,6 +14,7 @@ import AskUserModal from './AskUserModal'
 import ContextIndicator from './ContextIndicator'
 
 const WS_URL = import.meta.env.VITE_WS_URL || 'ws://localhost:8000/ws/chat'
+const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:8000'
 
 // These are hoisted outside the component so the WS callback never sees stale closures
 function handleIncomingMessage(data: Record<string, unknown>) {
@@ -32,6 +33,7 @@ function handleIncomingMessage(data: Record<string, unknown>) {
   }
 
   if (msg.type === 'ask_user') {
+    console.debug('[WS] ask_user received:', msg.question, 'options:', msg.options?.length)
     state.setAskUserData({
       question: (msg.question as string) || '',
       options: (msg.options as Array<{ label: string; description: string }>) || [],
@@ -192,7 +194,7 @@ export default function InputArea() {
     setStreamingSession(sid)
 
     // Pass permission mode via REST config
-    fetch('http://localhost:8000/config', {
+    fetch(`${API_BASE}/config`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ permission_mode: permissionMode }),
@@ -204,16 +206,19 @@ export default function InputArea() {
   const handleStop = useCallback(() => {
     send({ type: 'stop' })
     const sid = streamingSessionId || activeSessionId
-    fetch('http://localhost:8000/stop', {
+    fetch(`${API_BASE}/stop`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ session_id: sid || '' }),
     }).catch(() => {})
     setStreaming(false)
     setStreamingSession(null)
+    // Dismiss any open AskUser modal so the UI doesn't appear stuck
+    useChatStore.getState().setAskUserData(null)
   }, [send, setStreaming, setStreamingSession, activeSessionId, streamingSessionId])
 
   const handleAskUserAnswer = useCallback((selected: string[]) => {
+    console.debug('[WS] send ask_user_response:', selected)
     sendRef.current({ type: 'ask_user_response', selected })
     setAskUserData(null)
   }, [setAskUserData])
@@ -270,7 +275,7 @@ export default function InputArea() {
       </div>
       </div>
     </div>
-    <AskUserModal data={askUserData} onAnswer={handleAskUserAnswer} />
+    <AskUserModal key={askUserData?.question || 'no-data'} data={askUserData} onAnswer={handleAskUserAnswer} />
     </>
   )
 }

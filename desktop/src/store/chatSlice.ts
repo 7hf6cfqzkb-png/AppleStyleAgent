@@ -2,6 +2,8 @@ import { create } from 'zustand'
 import type { Message, ToolCall } from '../types'
 import { useSessionStore } from './sessionSlice'
 
+const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:8000'
+
 interface AskUserPayload {
   question: string
   options: { label: string; description: string }[]
@@ -145,7 +147,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
     }
     // Fetch from backend
     try {
-      const res = await fetch(`http://localhost:8000/sessions/${sessionId}`)
+      const res = await fetch(`${API_BASE}/sessions/${sessionId}`)
       if (!res.ok) throw new Error('Not found')
       const data = await res.json()
       const msgs: Message[] = (data.messages || []).map((m: Record<string, unknown>) => {
@@ -180,10 +182,9 @@ export const useChatStore = create<ChatState>((set, get) => ({
       })
 
       const s = get()
-      s.messagesBySession[sessionId] = msgs
       useSessionStore.getState().setActive(sessionId)
       set({
-        messagesBySession: { ...s.messagesBySession },
+        messagesBySession: { ...s.messagesBySession, [sessionId]: msgs },
         activeSessionId: sessionId,
         messages: msgs,
         streaming: false,

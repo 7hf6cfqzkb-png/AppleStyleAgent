@@ -435,6 +435,28 @@ body {
     var(--body-gradient);
 }
 
+/* ── Video background element ───────────────────────────────── */
+.bg-video {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  object-fit: cover;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.8s ease;
+  background: var(--body-gradient);
+}
+
+/* ── Slideshow crossfade ──────────────────────────────────── */
+body {
+  transition: opacity 0.5s ease;
+}
+body.crossfading {
+  opacity: 0.35;
+}
+
 /* ── Text selection ──────────────────────────────────────── */
 ::selection {
   background: rgba(100, 150, 255, 0.30);

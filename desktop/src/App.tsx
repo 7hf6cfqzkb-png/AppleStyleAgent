@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { AnimatePresence } from 'framer-motion'
 import BrandCard from './components/BrandCard'
 import Sidebar from './components/Sidebar'
@@ -7,8 +7,10 @@ import SettingsPanel from './components/SettingsPanel'
 import Toast from './components/Toast'
 import { useConfigStore, useSessionStore } from './store'
 import { LayoutProvider, useLayout } from './hooks/useLayout'
-import { getThemeImageUrl } from './data/themes'
+import { getThemeSrc, getThemeType, getCategoryThemes, loadDiscoveredThemes } from './data/themes'
 import logoSrc from './assets/logo.png'
+
+const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:8000'
 
 function AppShell() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
@@ -17,49 +19,127 @@ function AppShell() {
   const theme = useConfigStore((s) => s.settings.theme)
   const themeId = useConfigStore((s) => s.settings.themeId)
   const customBg = useConfigStore((s) => s.settings.customBackgroundImage)
+  const customVideo = useConfigStore((s) => s.settings.customBackgroundVideo)
+  const themeMode = useConfigStore((s) => s.settings.themeMode)
+  const slideshowInterval = useConfigStore((s) => s.settings.slideshowInterval)
+  const slideshowCategory = useConfigStore((s) => s.settings.slideshowCategory)
+  const favoriteIds = useConfigStore((s) => s.settings.favoriteIds)
+  const setThemeId = useConfigStore((s) => s.setThemeId)
   const glassAlpha = useConfigStore((s) => s.settings.glassAlpha)
   const { sidebarOverlay } = useLayout()
+  const videoRef = useRef<HTMLVideoElement | null>(null)
 
   // Sync built-in profiles from backend /config (env) on every launch.
-  // initFromConfig clears stale built-ins and rebuilds from current config.
   useEffect(() => {
-    fetch('http://localhost:8000/config')
+    fetch(`${API_BASE}/config`)
       .then((r) => r.json())
       .then((cfg) => { useConfigStore.getState().initFromConfig(cfg) })
       .catch(() => {})
     useSessionStore.getState().fetchSessions()
   }, [])
 
-  // Sync dark class and background image
+  // Sync background: image or video
   useEffect(() => {
     const r = document.documentElement
     r.classList.toggle('dark', theme === 'dark')
 
-    // Resolve background image URL
-    let imageUrl: string | undefined
-    if (themeId === 'custom' && customBg) {
-      imageUrl = customBg
-    } else {
-      imageUrl = getThemeImageUrl(themeId)
+    // Cleanup previous video element
+    if (videoRef.current) {
+      videoRef.current.pause()
+      videoRef.current.remove()
+      videoRef.current = null
     }
 
-    if (imageUrl) {
-      // Preload the image, then apply to avoid flash of missing image
-      const img = new Image()
-      img.onload = () => {
-        r.style.setProperty('--bg-image', `url(${imageUrl})`)
-        document.body.classList.remove('loading-bg')
-      }
-      img.onerror = () => {
-        // Keep current background on error
-        document.body.classList.remove('loading-bg')
-      }
-      document.body.classList.add('loading-bg')
-      img.src = imageUrl
+    // Determine source
+    const themeType = getThemeType(themeId)
+    let src: string | undefined
+    if (themeId === 'custom') {
+      src = themeType === 'video' ? customVideo : customBg
     } else {
-      r.style.setProperty('--bg-image', 'none')
+      src = getThemeSrc(themeId)
     }
-  }, [theme, themeId, customBg])
+
+    if (!src) {
+      r.style.setProperty('--bg-image', 'none')
+      return
+    }
+
+    if (themeType === 'video') {
+      // Create video element for background
+      r.style.setProperty('--bg-image', 'none')
+      const video = document.createElement('video')
+      video.src = src
+      video.autoplay = true
+      video.loop = true
+      video.muted = true
+      video.playsInline = true
+      video.setAttribute('playsinline', '')
+      video.className = 'bg-video'
+      video.onloadeddata = () => {
+        video.style.opacity = '1'
+      }
+      document.body.prepend(video)
+      videoRef.current = video
+    } else {
+      // Apply image immediately — browser loads progressively
+      r.style.setProperty('--bg-image', `url(${src})`)
+      // Track load completion for the loading class
+      const img = new Image()
+      img.onload = () => document.body.classList.remove('loading-bg')
+      img.onerror = () => document.body.classList.remove('loading-bg')
+      document.body.classList.add('loading-bg')
+      img.src = src
+    }
+
+    return () => {
+      if (videoRef.current) {
+        videoRef.current.pause()
+        videoRef.current.remove()
+        videoRef.current = null
+      }
+    }
+  }, [theme, themeId, customBg, customVideo])
+
+  // Slideshow timer — cycles through themes
+  useEffect(() => {
+    if (themeMode !== 'slideshow') return
+
+    // Build the pool of theme IDs to cycle through
+    const pool = getCategoryThemes(slideshowCategory).map((t) => t.id)
+    // Also include discovered themes
+    const discovered = loadDiscoveredThemes().map((d) => d.id)
+    const allPool = [...pool, ...discovered]
+    // Add favorites
+    const fullPool = [...new Set([...allPool, ...favoriteIds])]
+
+    if (fullPool.length < 2) return // need at least 2 to cycle
+
+    const preloadImg = (src: string) => {
+      const img = new Image()
+      img.src = src
+    }
+
+    const getNextIndex = (currentIdx: number) => (currentIdx + 1) % fullPool.length
+
+    let currentIdx = fullPool.indexOf(themeId)
+    if (currentIdx === -1) currentIdx = 0
+
+    const interval = setInterval(() => {
+      currentIdx = getNextIndex(currentIdx)
+      const nextId = fullPool[currentIdx]
+      // Preload next image
+      const src = getThemeSrc(nextId)
+      if (src && getThemeType(nextId) === 'image') preloadImg(src)
+      // Crossfade: briefly fade body, swap, restore
+      document.body.classList.add('crossfading')
+      setTimeout(() => {
+        setThemeId(nextId)
+        document.body.classList.remove('crossfading')
+      }, 400)
+    }, slideshowInterval * 1000)
+
+    return () => clearInterval(interval)
+  }, [themeMode, slideshowInterval, slideshowCategory, favoriteIds, themeId, setThemeId])
 
   // Glass alpha: update key rgba values to control overall frost level
   useEffect(() => {
@@ -105,7 +185,7 @@ function AppShell() {
   return (
     <div className="h-screen w-screen flex overflow-hidden min-w-0 app-surface relative">
 
-      {/* Sidebar toggle button — visible on medium/narrow */}
+      {/* Sidebar toggle button */}
       <button
         onClick={toggleSidebar}
         className="sidebar-toggle-btn hidden absolute top-4 left-4 z-50 w-9 h-9 rounded-full glass-item items-center justify-center text-ios-text-primary"
@@ -117,7 +197,7 @@ function AppShell() {
         </svg>
       </button>
 
-      {/* Sidebar scrim — narrow overlay mode only */}
+      {/* Sidebar scrim */}
       {sidebarOverlay && (
         <div
           className={`sidebar-scrim ${sidebarOpen ? 'open' : ''}`}

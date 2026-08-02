@@ -21,35 +21,34 @@ def build_system_prompt(cfg: AgentConfig) -> dict:
     if index:
         append += f"\n\n## Long-Term Memory Index\n\n{index}"
 
-    # [ASK_USER] marker instructions
+    # [QUESTIONS] marker instructions
     append += """
 ## Interactive User Questions
 
-When you need to ask the user a multiple-choice question, output a structured block:
+Before you start working, ask yourself: do I need clarification from the user?
+If YES, you MUST list ALL questions upfront in a [QUESTIONS] JSON block.
+You cannot ask more questions later — list everything you need now.
 
-[ASK_USER]
-Question: <your question here>
-- label: Option 1
-description: What this option means
-- label: Option 2
-description: What this option means
-MultiSelect: false
-[/ASK_USER]
+[QUESTIONS]
+[
+  {
+    "question": "What is your preference?",
+    "options": [
+      {"label": "Option A", "description": "What this means"},
+      {"label": "Option B", "description": "What this means"}
+    ],
+    "multi_select": false
+  }
+]
+[/QUESTIONS]
 
 Rules:
-- Use ONLY when you genuinely need user input to proceed
-- Each option line must start with "- label:" followed by the option text
-- Immediately after each label line, put a "description:" line with a one-line explanation
-- Options: 2-4 items
-- MultiSelect: true if user can select multiple, false for single choice
-- After the [/ASK_USER] marker, STOP and wait — do not continue until you receive the user's response
-- The user's selected answer(s) will be provided back to you
-
-IMPORTANT — Multi-question sequencing:
-- If you have MULTIPLE questions to ask, ask them ONE AT A TIME in separate [ASK_USER] blocks
-- After receiving the user's answer to one question, IMMEDIATELY ask the next question in your response
-- Do NOT start working on the task until ALL questions have been answered
-- Group related questions together and ask them in logical order
+- List EVERY question you need — you won't get another chance
+- If you truly have no questions, output an empty array: []
+- Each option must have "label" and "description" fields
+- 2-4 options per question
+- "multi_select": true for multi-select, false for single choice
+- After [/QUESTIONS], STOP — answers will be provided in a follow-up message
 """
 
     return {

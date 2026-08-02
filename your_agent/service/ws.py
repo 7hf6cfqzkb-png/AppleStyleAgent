@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import logging
 import re
+import time
 import asyncio
 
 from claude_agent_sdk.types import (
@@ -34,10 +35,9 @@ SdkMessage = (
     AssistantMessage | ResultMessage | StreamEvent | SystemMessage | UserMessage
 )
 
-# Pattern to detect [ASK_USER] ... [/ASK_USER] blocks in assistant text
-# Matches [ASK_USER] followed by content (possibly multi-line), then [/ASK_USER]
-ASK_USER_RE = re.compile(
-    r'\[ASK_USER\]\s*(.*?)\s*\[/ASK_USER\]', re.DOTALL
+# Pattern to detect [QUESTIONS] ... [/QUESTIONS] JSON blocks in assistant text
+QUESTIONS_RE = re.compile(
+    r'\[QUESTIONS\]\s*(.*?)\s*\[/QUESTIONS\]', re.DOTALL
 )
 
 
@@ -57,44 +57,64 @@ def _block_content_to_text(block) -> str:
     return ""
 
 
-def _parse_ask_user(text: str) -> dict | None:
-    """Try to extract an [ASK_USER] marker from text. Returns parsed dict or None."""
-    m = ASK_USER_RE.search(text)
+def _parse_questions_json(text: str) -> list[dict] | None:
+    """Extract a [QUESTIONS] JSON array from text.
+
+    Returns a list of question dicts (each with ``question``, ``options``,
+    ``multi_select`` keys), or ``None`` if parsing fails.
+    """
+    m = QUESTIONS_RE.search(text)
     if not m:
         return None
-    body = m.group(1)
-    question = ""
-    options = []
-    multi_select = False
-    for line in body.split("\n"):
-        line = line.strip()
-        if line.startswith("Question:"):
-            question = line[len("Question:"):].strip()
-        elif line.startswith("- label:") or line.startswith("- label："):
-            # Extract label
-            label = line.split(":", 1)[1].strip() if ":" in line else line.split("：", 1)[1].strip()
-            options.append({"label": label, "description": ""})
-        elif line.startswith("description:") or line.startswith("description："):
-            desc = line.split(":", 1)[1].strip() if ":" in line else line.split("：", 1)[1].strip()
-            if options:
-                options[-1]["description"] = desc
-        elif line.startswith("MultiSelect:"):
-            val = line.split(":", 1)[1].strip().lower()
-            multi_select = val == "true"
+    body = m.group(1).strip()
+    # Strip markdown code fences if present
+    body = re.sub(r'^```(?:json)?\s*\n?', '', body)
+    body = re.sub(r'\n?\s*```$', '', body)
+    body = body.strip()
 
-    if not question or not options:
+    # Try multiple parsing strategies (models sometimes produce imperfect JSON)
+    data = None
+    strategies = [
+        ("direct", lambda s: json.loads(s)),
+        ("fix_trailing", lambda s: json.loads(re.sub(r',\s*([}\]])', r'\1', s))),
+    ]
+    for name, strategy in strategies:
+        try:
+            data = strategy(body)
+            if name != "direct":
+                logger.info("Parsed [QUESTIONS] JSON via %s strategy", name)
+            break
+        except (json.JSONDecodeError, ValueError):
+            continue
+
+    if data is None:
+        logger.warning(
+            "Failed to parse [QUESTIONS] JSON (len=%d): %.300s", len(body), body
+        )
+        return None
+    if not isinstance(data, list):
+        logger.warning("[QUESTIONS] JSON is not a list: %s", type(data).__name__)
         return None
 
-    return {
-        "question": question,
-        "options": options,
-        "multi_select": multi_select,
-    }
+    questions = []
+    for item in data:
+        if not isinstance(item, dict):
+            continue
+        q = item.get("question", "")
+        opts = item.get("options", [])
+        if not q or not opts:
+            continue
+        questions.append({
+            "question": str(q),
+            "options": list(opts),
+            "multi_select": bool(item.get("multi_select", False)),
+        })
+    return questions
 
 
-def _strip_ask_user_markers(text: str) -> str:
-    """Remove [ASK_USER] blocks from text, returning clean text for display."""
-    return ASK_USER_RE.sub("", text).strip()
+def _strip_questions_markers(text: str) -> str:
+    """Remove [QUESTIONS] blocks from text, returning clean text for display."""
+    return QUESTIONS_RE.sub("", text).strip()
 
 
 def format_sdk_message(msg: SdkMessage) -> StreamMessage | None:
@@ -170,8 +190,11 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
         session_id = None
         agent: Agent | None = None
 
-        async def _send_ask_user_and_wait(parsed: dict) -> dict | None:
-            """Send ask_user to client and wait for response. Returns selected answers or None."""
+        async def _send_ask_user_and_wait(parsed: dict, session_id: str) -> dict | None:
+            """Send ask_user to client and wait for response. Returns selected answers or None.
+
+            Polls with 1 s timeouts so ``is_stop_requested`` is checked regularly;
+            a stop flag or a WS ``stop`` message both return ``None`` to cancel the turn."""
             logger.info("ASK_USER sent: question=%r options=%d multi=%s",
                         parsed.get("question"), len(parsed.get("options", [])),
                         parsed.get("multi_select"))
@@ -181,80 +204,55 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                 "options": parsed["options"],
                 "multi_select": parsed.get("multi_select", False),
             })
-            try:
-                resp = await asyncio.wait_for(websocket.receive_json(), timeout=300.0)
-                if resp.get("type") == "ask_user_response":
-                    selected = resp.get("selected", [])
-                    logger.info("ASK_USER response: selected=%s", selected)
-                    return resp
-                logger.warning("ASK_USER: unexpected message type=%s", resp.get("type"))
-            except asyncio.TimeoutError:
-                logger.warning("ASK_USER: timed out waiting for response")
+            deadline = time.monotonic() + 300.0
+            while time.monotonic() < deadline:
+                try:
+                    resp = await asyncio.wait_for(websocket.receive_json(), timeout=1.0)
+                    if resp.get("type") == "ask_user_response":
+                        selected = resp.get("selected", [])
+                        logger.info("ASK_USER response: selected=%s", selected)
+                        return resp
+                    if resp.get("type") == "stop":
+                        logger.info("ASK_USER: stop received while waiting for response")
+                        return None
+                    logger.warning("ASK_USER: unexpected message type=%s", resp.get("type"))
+                    return None
+                except asyncio.TimeoutError:
+                    if is_stop_requested(session_id):
+                        logger.info("ASK_USER: stop requested while waiting for response")
+                        return None
+            logger.warning("ASK_USER: timed out waiting for response")
             return None
 
-        async def _stream_and_forward(agent: Agent, prompt_text: str, session_id: str):
-            """Stream agent response, handling [ASK_USER] markers inline.
+        async def _drain_stream(agent: Agent, prompt: str, session_id: str) -> tuple[str, bool]:
+            """Stream *prompt* through *agent* to completion.
 
-            Uses an iterative loop: each iteration processes one agent turn.
-            If the turn contains an [ASK_USER] marker, the user's answer is
-            fed back as the prompt for the next iteration, keeping the
-            conversation alive until all questions are resolved.
+            Forwards every message to the WebSocket client and persists to the
+            session store.  [QUESTIONS] blocks are stripped from what the user
+            sees but the raw text is accumulated in the return value.
 
-            Returns True if the stream completed normally, False if interrupted."""
-            current_prompt = prompt_text
-            # Guard against infinite loops (safety limit)
-            max_iterations = 20
-            iteration = 0
-
-            while iteration < max_iterations:
-                iteration += 1
-                pending_text = ""
-                found_ask_user = False
-
-                async for sdk_msg in agent.stream(current_prompt):
-                    if is_stop_requested(session_id):
-                        return False
+            Returns ``(accumulated_text, was_stopped)``.
+            """
+            full_text = ""
+            async for sdk_msg in agent.stream(prompt):
+                if is_stop_requested(session_id):
+                    return full_text, True
+                while True:
                     ui_msg = format_sdk_message(sdk_msg)
                     if ui_msg is None:
-                        continue
-
-                    # Check assistant text for [ASK_USER] markers
+                        break
                     if ui_msg.type == "assistant" and ui_msg.text:
-                        pending_text += ui_msg.text
-                        parsed = _parse_ask_user(pending_text)
-                        if parsed:
-                            # Strip markers and send clean text to client first
-                            clean = _strip_ask_user_markers(pending_text)
-                            if clean:
-                                clean_msg = StreamMessage(type="assistant", text=clean)
-                                await websocket.send_json(
-                                    clean_msg.model_dump(exclude_none=True)
-                                )
-                            # Wait for user answer
-                            answer = await _send_ask_user_and_wait(parsed)
-                            if not answer:
-                                # Timeout or unexpected message — treat as cancelled
-                                return True
-                            selected = answer.get("selected", [])
-                            # Build a natural continuation prompt so the model
-                            # knows to keep going and ask any remaining questions
-                            if selected:
-                                current_prompt = (
-                                    f"The user answered your question with: {', '.join(selected)}. "
-                                    f"Continue with the next step. If you have more questions to ask, "
-                                    f"use the [ASK_USER] format now."
-                                )
-                            else:
-                                current_prompt = (
-                                    "The user cancelled the selection. Continue with the next step. "
-                                    "If you have more questions to ask, use the [ASK_USER] format now."
-                                )
-                            found_ask_user = True
-                            break  # Exit inner async-for, continue outer while loop
-
-                    # Forward message to client
-                    await websocket.send_json(ui_msg.model_dump(exclude_none=True))
-                    # Persist non-ephemeral messages
+                        full_text += ui_msg.text
+                        clean = _strip_questions_markers(ui_msg.text)
+                        if clean:
+                            clean_msg = StreamMessage(type="assistant", text=clean)
+                            await websocket.send_json(
+                                clean_msg.model_dump(exclude_none=True)
+                            )
+                    else:
+                        await websocket.send_json(
+                            ui_msg.model_dump(exclude_none=True)
+                        )
                     if ui_msg.type not in ("done",):
                         db_type = "text" if ui_msg.type == "assistant" else ui_msg.type
                         await session_manager.save_message(
@@ -263,15 +261,90 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                             db_type,
                             json.dumps(ui_msg.model_dump(exclude_none=True)),
                         )
+            return full_text, False
 
-                if not found_ask_user:
-                    # Stream completed normally with no more questions
+        async def _stream_and_forward(agent: Agent, prompt_text: str, session_id: str):
+            """Stream agent response, collecting any [QUESTIONS] upfront.
+
+            1. Append a short instruction to the user prompt asking the model
+               to list ALL questions in a [QUESTIONS] JSON block before working.
+            2. Drain the stream, parsing any [QUESTIONS] block found.
+            3. If questions were listed, ask them one at a time via the
+               frontend, then feed all answers back in a single continuation.
+            4. If no questions, the model's direct output is the final result.
+
+            The backend controls the question cadence — the model only lists
+            what it needs; it never drives the dialog loop."""
+            # ── Build augmented prompt ──────────────────────────────
+            augmented_prompt = (
+                f"{prompt_text}\n\n"
+                f"---\n"
+                f"CRITICAL — Before you start working, ask yourself: "
+                f"do I need ANY clarification from the user?\n"
+                f"If YES, you MUST list ALL your questions now inside "
+                f"[QUESTIONS]...[/QUESTIONS] as a JSON array, then STOP. "
+                f"Ask every question you have — you cannot ask more later.\n"
+                f"If you truly have NO questions, start working directly.\n"
+                f"\n"
+                f"Format (JSON array of question objects):\n"
+                f"[QUESTIONS]\n"
+                f'[{{"question":"...","options":[{{"label":"A","description":"desc"}}],"multi_select":false}}]\n'
+                f"[/QUESTIONS]\n"
+            )
+
+            # ── Phase 1: stream, looking for [QUESTIONS] ─────────────
+            full_text, stopped = await _drain_stream(agent, augmented_prompt, session_id)
+            if stopped:
+                return False
+
+            questions = _parse_questions_json(full_text)
+            if questions is None:
+                logger.info(
+                    "No [QUESTIONS] block in response for session %s — "
+                    "model worked directly", session_id,
+                )
+                return True
+
+            if len(questions) == 0:
+                logger.info("Model explicitly returned 0 questions for session %s", session_id)
+                return True
+
+            logger.info(
+                "Parsed %d questions for session %s: %s",
+                len(questions), session_id,
+                [q["question"][:60] for q in questions],
+            )
+
+            # ── Phase 2: ask questions one at a time ─────────────────
+            answers: list[dict] = []
+            for i, q in enumerate(questions):
+                logger.info(
+                    "Asking question %d/%d for session %s",
+                    i + 1, len(questions), session_id,
+                )
+                answer = await _send_ask_user_and_wait(q, session_id)
+                if not answer:
                     return True
+                selected = answer.get("selected", [])
+                if not selected:
+                    return True
+                answers.append({"question": q["question"], "answer": selected})
 
-            # Hit max_iterations guard
-            logger.warning("ASK_USER: max iterations (%d) reached for session %s",
-                           max_iterations, session_id)
-            return True
+            # ── Phase 3: feed answers back, let model continue ───────
+            answers_text = "\n".join(
+                f"Q: {a['question']}\nA: {', '.join(a['answer'])}"
+                for a in answers
+            )
+            continuation_prompt = (
+                f"Here are the user's answers to your questions:\n\n"
+                f"{answers_text}\n\n"
+                f"Now proceed with the original task using these answers."
+            )
+            logger.info(
+                "Feeding %d answers back for session %s", len(answers), session_id,
+            )
+            _, stopped = await _drain_stream(agent, continuation_prompt, session_id)
+            return not stopped
 
         try:
             async for raw in websocket.iter_json():
@@ -282,11 +355,15 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                     new_session_id = raw.get("session_id") or _generate_session_id()
 
                     # Dump full WS message for debugging config flow
+                    _api_key_raw = raw.get("api_key")
+                    _ak_display: str | None = None
+                    if _api_key_raw and isinstance(_api_key_raw, str) and len(_api_key_raw) > 8:
+                        _ak_display = "*" * (len(_api_key_raw) - 4) + _api_key_raw[-4:]
                     logger.info(
                         "WS prompt received: model=%s base_url=%s api_key=%s session_id=%s",
                         raw.get("model"),
                         raw.get("base_url"),
-                        (raw.get("api_key") or "")[-4:] if raw.get("api_key") else None,
+                        _ak_display,
                         new_session_id,
                     )
 
@@ -311,7 +388,13 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                         "WS config: model=%s base_url=%s api_key=%s",
                         config.anthropic_model,
                         config.anthropic_base_url,
-                        config.anthropic_api_key.get_secret_value()[-4:] if config.anthropic_api_key else None,
+                        (
+                            "*" * (len(config.anthropic_api_key.get_secret_value()) - 4)
+                            + config.anthropic_api_key.get_secret_value()[-4:]
+                        )
+                        if config.anthropic_api_key
+                        and len(config.anthropic_api_key.get_secret_value()) > 8
+                        else None,
                     )
 
                     # Save user message

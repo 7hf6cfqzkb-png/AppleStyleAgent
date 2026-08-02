@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { ModelProfile, AppSettings, PermissionMode } from '../types'
+import type { ModelProfile, AppSettings, PermissionMode, ThemeVariant, ThemeMode } from '../types'
 
 const STORAGE_KEY_PROFILES = 'model_profiles'
 const STORAGE_KEY_ACTIVE = 'active_profile_id'
@@ -68,6 +68,11 @@ interface ConfigState {
   setTheme: (theme: 'light' | 'dark') => void
   setThemeId: (themeId: string) => void
   setCustomBackgroundImage: (dataUrl: string) => void
+  setCustomBackgroundVideo: (dataUrl: string) => void
+  setThemeMode: (mode: ThemeMode) => void
+  setSlideshowInterval: (seconds: number) => void
+  setSlideshowCategory: (category: ThemeVariant) => void
+  setFavoriteIds: (ids: string[]) => void
   setGlassAlpha: (glassAlpha: number) => void
   updateSettings: (patch: Partial<AppSettings>) => void
   openSettings: () => void
@@ -87,7 +92,7 @@ function getInitialThemeId(): string {
     const stored = localStorage.getItem('themeId')
     if (stored) return stored
   } catch {}
-  return 'landscape-lake'
+  return 'landscape-mountain'
 }
 
 function getInitialCustomBg(): string | undefined {
@@ -98,13 +103,68 @@ function getInitialCustomBg(): string | undefined {
   }
 }
 
+function getInitialCustomVideo(): string | undefined {
+  try {
+    return localStorage.getItem('customBgVideo') || undefined
+  } catch {
+    return undefined
+  }
+}
+
+function getInitialThemeMode(): ThemeMode {
+  try {
+    const stored = localStorage.getItem('themeMode')
+    if (stored === 'slideshow') return 'slideshow'
+  } catch {}
+  return 'static'
+}
+
+function getInitialSlideshowInterval(): number {
+  try {
+    const stored = localStorage.getItem('slideshowInterval')
+    if (stored) { const n = parseInt(stored); if (n >= 10 && n <= 600) return n }
+  } catch {}
+  return 60
+}
+
+function getInitialSlideshowCategory(): ThemeVariant {
+  try {
+    const stored = localStorage.getItem('slideshowCategory')
+    if (stored && ['landscape','cyberpunk','hongkong','video','custom'].includes(stored)) {
+      return stored as ThemeVariant
+    }
+  } catch {}
+  return 'landscape'
+}
+
+function getInitialFavoriteIds(): string[] {
+  try {
+    const raw = localStorage.getItem('favoriteIds')
+    if (raw) { const parsed = JSON.parse(raw); if (Array.isArray(parsed)) return parsed }
+  } catch {}
+  return []
+}
+
 const initialProfiles = loadProfiles()
 const initialActiveId = loadActiveProfileId(initialProfiles)
 
 export const useConfigStore = create<ConfigState>((set) => ({
   profiles: initialProfiles,
   activeProfileId: initialActiveId,
-  settings: { gitlabEnabled: false, browserEnabled: false, permissionMode: 'default', theme: getInitialTheme(), themeId: getInitialThemeId(), customBackgroundImage: getInitialCustomBg(), glassAlpha: 100 },
+  settings: {
+    gitlabEnabled: false,
+    browserEnabled: false,
+    permissionMode: 'default',
+    theme: getInitialTheme(),
+    themeId: getInitialThemeId(),
+    customBackgroundImage: getInitialCustomBg(),
+    customBackgroundVideo: getInitialCustomVideo(),
+    themeMode: getInitialThemeMode(),
+    slideshowInterval: getInitialSlideshowInterval(),
+    slideshowCategory: getInitialSlideshowCategory(),
+    favoriteIds: getInitialFavoriteIds(),
+    glassAlpha: 100,
+  },
   settingsOpen: false,
 
   initFromConfig: (cfg) =>
@@ -132,10 +192,10 @@ export const useConfigStore = create<ConfigState>((set) => ({
         })
       }
       const profiles = [...builtIns, ...customProfiles]
-      if (profiles.length === 0) return {}
-      const activeId = state.activeProfileId && profiles.some((p) => p.id === state.activeProfileId)
-        ? state.activeProfileId
-        : profiles[0].id
+      const activeId =
+        state.activeProfileId && profiles.length > 0 && profiles.some((p) => p.id === state.activeProfileId)
+          ? state.activeProfileId
+          : profiles[0]?.id || ""
       persistProfiles(profiles, activeId)
       return { profiles, activeProfileId: activeId }
     }),
@@ -188,6 +248,37 @@ export const useConfigStore = create<ConfigState>((set) => ({
       // data URL may exceed localStorage quota — stored best-effort
     }
     set((state) => ({ settings: { ...state.settings, customBackgroundImage: dataUrl } }))
+  },
+
+  setCustomBackgroundVideo: (dataUrl) => {
+    try {
+      localStorage.setItem('customBgVideo', dataUrl)
+    } catch {
+      // video data URL may exceed localStorage quota
+    }
+    set((state) => ({ settings: { ...state.settings, customBackgroundVideo: dataUrl } }))
+  },
+
+  setThemeMode: (themeMode) => {
+    localStorage.setItem('themeMode', themeMode)
+    set((state) => ({ settings: { ...state.settings, themeMode } }))
+  },
+
+  setSlideshowInterval: (slideshowInterval) => {
+    localStorage.setItem('slideshowInterval', String(slideshowInterval))
+    set((state) => ({ settings: { ...state.settings, slideshowInterval } }))
+  },
+
+  setSlideshowCategory: (slideshowCategory) => {
+    localStorage.setItem('slideshowCategory', slideshowCategory)
+    set((state) => ({ settings: { ...state.settings, slideshowCategory } }))
+  },
+
+  setFavoriteIds: (favoriteIds) => {
+    try {
+      localStorage.setItem('favoriteIds', JSON.stringify(favoriteIds))
+    } catch {}
+    set((state) => ({ settings: { ...state.settings, favoriteIds } }))
   },
 
   setGlassAlpha: (glassAlpha) =>

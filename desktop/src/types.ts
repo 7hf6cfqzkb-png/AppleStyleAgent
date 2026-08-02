@@ -44,14 +44,26 @@ export interface ModelProfile {
 }
 
 export type PermissionMode = 'default' | 'acceptEdits' | 'bypassPermissions' | 'plan'
-export type ThemeVariant = 'landscape' | 'cyberpunk' | 'hongkong' | 'custom'
+export type ThemeVariant = 'landscape' | 'cyberpunk' | 'hongkong' | 'video' | 'custom'
+export type ThemeType = 'image' | 'video'
+export type ThemeMode = 'static' | 'slideshow'
 
 export interface ThemeOption {
   id: string
   category: ThemeVariant
   label: string
-  imageUrl: string
+  themeType: ThemeType
+  src: string
   thumbnailUrl: string
+}
+
+export interface DiscoveredTheme {
+  id: string
+  src: string
+  thumbnailUrl: string
+  author: string
+  label: string
+  addedAt: number
 }
 
 export interface AppSettings {
@@ -61,6 +73,11 @@ export interface AppSettings {
   theme: 'light' | 'dark'
   themeId: string
   customBackgroundImage?: string
+  customBackgroundVideo?: string
+  themeMode: ThemeMode
+  slideshowInterval: number
+  slideshowCategory: ThemeVariant
+  favoriteIds: string[]
   glassAlpha: number
   maxBudgetUsd?: number
   maxTurns?: number

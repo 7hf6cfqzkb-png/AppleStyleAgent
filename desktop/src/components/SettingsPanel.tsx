@@ -1,9 +1,13 @@
-import { X, Plus, Trash2, Edit3, Check, Globe, GitBranch, Upload } from 'lucide-react'
+import { X, Plus, Trash2, Edit3, Check, Globe, GitBranch, Upload, Film, Heart, Play, Pause, RefreshCw } from 'lucide-react'
 import { motion } from 'framer-motion'
 import { useConfigStore } from '../store'
 import { useState, useRef, useCallback } from 'react'
-import type { ModelProfile } from '../types'
-import { THEME_OPTIONS, THEME_CATEGORIES } from '../data/themes'
+import type { ModelProfile, ThemeVariant, DiscoveredTheme } from '../types'
+import {
+  THEME_OPTIONS, THEME_CATEGORIES, getCategoryThemes,
+  fetchFromNetwork, loadDiscoveredThemes, saveDiscoveredThemes,
+  toggleFavorite as toggleFav,
+} from '../data/themes'
 
 interface Props {
   open: boolean
@@ -21,7 +25,9 @@ export default function SettingsPanel({ open: _open, onClose }: Props) {
   const {
     profiles, activeProfileId, setActiveProfile,
     addProfile, updateProfile, removeProfile,
-    settings, updateSettings, setPermissionMode, setThemeId, setCustomBackgroundImage,
+    settings, updateSettings, setPermissionMode, setThemeId,
+    setCustomBackgroundImage, setCustomBackgroundVideo,
+    setThemeMode, setSlideshowInterval, setSlideshowCategory, setFavoriteIds,
   } = useConfigStore()
 
   const [editingId, setEditingId] = useState<string | null>(null)
@@ -31,10 +37,39 @@ export default function SettingsPanel({ open: _open, onClose }: Props) {
   const isDefault = (id: string) => id.startsWith('__')
 
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const videoInputRef = useRef<HTMLInputElement>(null)
   const [activeCategory, setActiveCategory] = useState<string>(
     THEME_OPTIONS.find((t) => t.id === settings.themeId)?.category ?? 'landscape'
   )
   const [isUploading, setIsUploading] = useState(false)
+  const [discoveredThemes, setDiscoveredThemes] = useState<DiscoveredTheme[]>(loadDiscoveredThemes)
+  const [isFetching, setIsFetching] = useState(false)
+  const [fetchMsg, setFetchMsg] = useState('')
+
+  const isFav = useCallback((id: string) => settings.favoriteIds.includes(id), [settings.favoriteIds])
+
+  const handleToggleFav = useCallback((id: string) => {
+    const next = toggleFav(id)
+    setFavoriteIds(next)
+  }, [setFavoriteIds])
+
+  const handleFetch = useCallback(async () => {
+    setIsFetching(true)
+    setFetchMsg('Searching for award-winning photos...')
+    try {
+      const newThemes = await fetchFromNetwork(12, setFetchMsg)
+      const existing = loadDiscoveredThemes()
+      const existingIds = new Set(existing.map((t) => t.id))
+      const merged = [...existing, ...newThemes.filter((t) => !existingIds.has(t.id))]
+      saveDiscoveredThemes(merged)
+      setDiscoveredThemes(merged)
+      setFetchMsg(`Added ${newThemes.length} photos from the web`)
+    } catch {
+      setFetchMsg('Network error — try again later')
+    } finally {
+      setTimeout(() => { setIsFetching(false); setFetchMsg('') }, 2000)
+    }
+  }, [])
 
   const resizeAndStoreImage = useCallback((file: File) => {
     setIsUploading(true)
@@ -63,8 +98,20 @@ export default function SettingsPanel({ open: _open, onClose }: Props) {
     reader.readAsDataURL(file)
   }, [setCustomBackgroundImage, setThemeId])
 
+  const handleVideoFile = useCallback((file: File) => {
+    setIsUploading(true)
+    const url = URL.createObjectURL(file)
+    setCustomBackgroundVideo(url)
+    setThemeId('custom')
+    setTimeout(() => setIsUploading(false), 500)
+  }, [setCustomBackgroundVideo, setThemeId])
+
   const handleFilePick = useCallback(() => {
     fileInputRef.current?.click()
+  }, [])
+
+  const handleVideoPick = useCallback(() => {
+    videoInputRef.current?.click()
   }, [])
 
   const startEdit = (p: ModelProfile) => {
@@ -230,17 +277,91 @@ export default function SettingsPanel({ open: _open, onClose }: Props) {
             </div>
           </section>
 
-          {/* Appearance — Image Theme Picker */}
+          {/* Appearance — Themes + Slideshow */}
           <section>
-            <h3 className="text-ui-caption text-ios-text-secondary uppercase tracking-wider mb-3">Appearance</h3>
+            <div className="flex items-center justify-between mb-3">
+              <h3 className="text-ui-caption text-ios-text-secondary uppercase tracking-wider">Appearance</h3>
+              <div className="flex items-center gap-1.5">
+                {/* Slideshow toggle */}
+                <button
+                  onClick={() => {
+                    const next = settings.themeMode === 'slideshow' ? 'static' : 'slideshow'
+                    setThemeMode(next)
+                  }}
+                  className={`flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] transition-all ${
+                    settings.themeMode === 'slideshow'
+                      ? 'bg-white/20 text-ios-text-primary'
+                      : 'glass-item text-ios-text-secondary'
+                  }`}
+                  title={settings.themeMode === 'slideshow' ? 'Stop slideshow' : 'Start slideshow'}
+                >
+                  {settings.themeMode === 'slideshow' ? <Pause size={11} /> : <Play size={11} />}
+                  Slideshow
+                </button>
+                {/* Fetch from network */}
+                <button
+                  onClick={handleFetch}
+                  disabled={isFetching}
+                  className="flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] glass-item text-ios-text-secondary hover:text-ios-text-primary transition-all"
+                  title="Fetch award-winning photos from the web"
+                >
+                  <RefreshCw size={11} className={isFetching ? 'animate-spin' : ''} />
+                  Fetch
+                </button>
+              </div>
+            </div>
+
+            {/* Slideshow interval (visible when slideshow is on) */}
+            {settings.themeMode === 'slideshow' && (
+              <div className="mb-3 p-3 rounded-xl glass-item space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] text-ios-text-secondary">Change every</span>
+                  <select
+                    value={settings.slideshowInterval}
+                    onChange={(e) => setSlideshowInterval(Number(e.target.value))}
+                    className="bg-white/10 rounded-md px-2 py-1 text-[11px] text-ios-text-primary outline-none"
+                  >
+                    <option value={15}>15 sec</option>
+                    <option value={30}>30 sec</option>
+                    <option value={60}>60 sec</option>
+                    <option value={120}>2 min</option>
+                    <option value={300}>5 min</option>
+                    <option value={600}>10 min</option>
+                  </select>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] text-ios-text-secondary">Category</span>
+                  <select
+                    value={settings.slideshowCategory}
+                    onChange={(e) => setSlideshowCategory(e.target.value as ThemeVariant)}
+                    className="bg-white/10 rounded-md px-2 py-1 text-[11px] text-ios-text-primary outline-none"
+                  >
+                    {THEME_CATEGORIES.filter((c) => c.id !== 'custom').map((c) => (
+                      <option key={c.id} value={c.id}>{c.label}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            )}
+
+            {/* Fetch status */}
+            {fetchMsg && (
+              <p className="text-[10px] text-ios-text-secondary mb-2">{fetchMsg}</p>
+            )}
 
             {/* Category tabs */}
-            <div className="flex gap-1.5 mb-3">
+            <div className="flex gap-1.5 mb-3 flex-wrap">
               {THEME_CATEGORIES.map(({ id, label }) => (
                 <button
                   key={id}
-                  onClick={() => setActiveCategory(id)}
-                  className={`px-3 py-1.5 rounded-lg text-ui-caption transition-all ${
+                  onClick={() => {
+                    if (id === 'custom') {
+                      // Load latest discovered
+                      setDiscoveredThemes(loadDiscoveredThemes())
+                    }
+                    setActiveCategory(id)
+                  }}
+                  className={`px-3 py-1.5 rounded-lg text-ui-caption transition-all whitespace-nowrap ${
                     activeCategory === id
                       ? 'bg-white/20 text-ios-text-primary'
                       : 'glass-item text-ios-text-secondary'
@@ -249,93 +370,96 @@ export default function SettingsPanel({ open: _open, onClose }: Props) {
                   {label}
                 </button>
               ))}
+              {/* Favorites tab — show if there are any */}
+              {settings.favoriteIds.length > 0 && (
+                <button
+                  key="favorites"
+                  onClick={() => setActiveCategory('favorites')}
+                  className={`flex items-center gap-1 px-3 py-1.5 rounded-lg text-ui-caption transition-all ${
+                    activeCategory === 'favorites'
+                      ? 'bg-white/20 text-ios-text-primary'
+                      : 'glass-item text-ios-text-secondary'
+                  }`}
+                >
+                  <Heart size={11} />
+                  {settings.favoriteIds.length}
+                </button>
+              )}
             </div>
 
-            {/* Theme thumbnails */}
-            {activeCategory === 'custom' ? (
+            {/* Theme grid */}
+            {activeCategory === 'favorites' ? (
+              <FavoritesGrid
+                favIds={settings.favoriteIds}
+                activeId={settings.themeId}
+                isFav={isFav}
+                onSelect={setThemeId}
+                onToggleFav={handleToggleFav}
+              />
+            ) : activeCategory === 'custom' ? (
               <div className="space-y-3">
-                {/* Hidden file input */}
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="image/*"
-                  className="hidden"
-                  onChange={(e) => {
-                    const file = e.target.files?.[0]
-                    if (file) resizeAndStoreImage(file)
-                    e.target.value = ''
-                  }}
-                />
-
-                <button
-                  onClick={handleFilePick}
-                  disabled={isUploading}
-                  className="flex items-center gap-2 w-full px-4 py-3 rounded-xl glass-item
-                             text-ui-body text-ios-text-secondary hover:text-ios-text-primary transition-all"
-                >
-                  {isUploading ? (
-                    <>
-                      <span className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
-                      Processing...
-                    </>
-                  ) : (
-                    <>
-                      <Upload size={15} strokeWidth={1.5} />
-                      Choose Image from File Manager
-                    </>
-                  )}
+                <input ref={fileInputRef} type="file" accept="image/*" className="hidden"
+                  onChange={(e) => { const f = e.target.files?.[0]; if (f) resizeAndStoreImage(f); e.target.value = '' }} />
+                <input ref={videoInputRef} type="file" accept="video/*" className="hidden"
+                  onChange={(e) => { const f = e.target.files?.[0]; if (f) handleVideoFile(f); e.target.value = '' }} />
+                <button onClick={handleFilePick} disabled={isUploading}
+                  className="flex items-center gap-2 w-full px-4 py-3 rounded-xl glass-item text-ui-body text-ios-text-secondary hover:text-ios-text-primary transition-all">
+                  <Upload size={15} strokeWidth={1.5} /> Choose Image from File Manager
                 </button>
-
-                {settings.customBackgroundImage && settings.themeId === 'custom' && (
+                <button onClick={handleVideoPick} disabled={isUploading}
+                  className="flex items-center gap-2 w-full px-4 py-3 rounded-xl glass-item text-ui-body text-ios-text-secondary hover:text-ios-text-primary transition-all">
+                  <Film size={15} strokeWidth={1.5} /> Choose Video from File Manager
+                </button>
+                {(settings.customBackgroundImage || settings.customBackgroundVideo) && (
                   <div className="relative rounded-xl overflow-hidden glass-item">
-                    <img
-                      src={settings.customBackgroundImage}
-                      alt="Custom background"
-                      className="w-full h-24 object-cover"
-                    />
+                    {settings.customBackgroundVideo ? (
+                      <video src={settings.customBackgroundVideo} className="w-full h-24 object-cover" muted autoPlay loop playsInline />
+                    ) : (
+                      <img src={settings.customBackgroundImage} alt="Custom" className="w-full h-24 object-cover" />
+                    )}
                     <div className="absolute bottom-2 left-2 text-[10px] text-white/70 bg-black/40 px-2 py-0.5 rounded-full">
-                      Current custom image
+                      Current custom {settings.customBackgroundVideo ? 'video' : 'image'}
                     </div>
                   </div>
+                )}
+                {/* Discovered themes */}
+                {discoveredThemes.length > 0 && (
+                  <>
+                    <p className="text-[10px] text-ios-text-secondary">Discovered ({discoveredThemes.length})</p>
+                    <div className="grid grid-cols-2 gap-2">
+                      {discoveredThemes.map((dt) => (
+                        <ThemeCard
+                          key={dt.id}
+                          id={dt.id}
+                          label={dt.label}
+                          thumb={dt.thumbnailUrl}
+                          isVideo={false}
+                          isActive={settings.themeId === dt.id}
+                          isFav={isFav(dt.id)}
+                          onSelect={() => setThemeId(dt.id)}
+                          onToggleFav={() => handleToggleFav(dt.id)}
+                        />
+                      ))}
+                    </div>
+                  </>
                 )}
               </div>
             ) : (
               <div className="grid grid-cols-2 gap-2">
-                {THEME_OPTIONS.filter((t) => t.category === activeCategory).map((theme) => (
-                  <button
+                {getCategoryThemes(activeCategory as ThemeVariant).map((theme) => (
+                  <ThemeCard
                     key={theme.id}
-                    onClick={() => setThemeId(theme.id)}
-                    className={`relative rounded-xl overflow-hidden transition-all group ${
-                      settings.themeId === theme.id
-                        ? 'ring-2 ring-white/40 shadow-lg'
-                        : 'ring-1 ring-white/10 hover:ring-white/25'
-                    }`}
-                  >
-                    <img
-                      src={theme.thumbnailUrl}
-                      alt={theme.label}
-                      className="w-full h-20 object-cover"
-                      loading="lazy"
-                    />
-                    <div className="absolute inset-0 bg-black/10 group-hover:bg-black/5 transition-colors" />
-                    <div className="absolute bottom-1.5 left-2 text-[10px] text-white/90 bg-black/35 px-2 py-0.5 rounded-full">
-                      {theme.label}
-                    </div>
-                    {settings.themeId === theme.id && (
-                      <div className="absolute top-1.5 right-1.5 w-4 h-4 rounded-full bg-white/90 flex items-center justify-center">
-                        <Check size={10} strokeWidth={2.5} className="text-black/70" />
-                      </div>
-                    )}
-                  </button>
+                    id={theme.id}
+                    label={theme.label}
+                    thumb={theme.thumbnailUrl}
+                    isVideo={theme.themeType === 'video'}
+                    isActive={settings.themeId === theme.id}
+                    isFav={isFav(theme.id)}
+                    onSelect={() => setThemeId(theme.id)}
+                    onToggleFav={() => handleToggleFav(theme.id)}
+                  />
                 ))}
               </div>
-            )}
-
-            {/* Active theme indicator when custom image is in use */}
-            {settings.themeId === 'custom' && activeCategory !== 'custom' && (
-              <p className="text-[10px] text-ios-text-secondary mt-2">
-                Custom image in use. Switch to Custom tab to change or remove it.
-              </p>
             )}
           </section>
 
@@ -395,6 +519,101 @@ export default function SettingsPanel({ open: _open, onClose }: Props) {
         </div>
       </motion.div>
     </motion.div>
+  )
+}
+
+/** Theme card with favorite toggle */
+function ThemeCard({
+  id: _id, label, thumb, isVideo, isActive, isFav: _isFav, onSelect, onToggleFav,
+}: {
+  id: string
+  label: string
+  thumb: string
+  isVideo: boolean
+  isActive: boolean
+  isFav: boolean
+  onSelect: () => void
+  onToggleFav: () => void
+}) {
+  return (
+    <div
+      className={`relative rounded-xl overflow-hidden transition-all group cursor-pointer ${
+        isActive ? 'ring-2 ring-white/40 shadow-lg' : 'ring-1 ring-white/10 hover:ring-white/25'
+      }`}
+    >
+      <div onClick={onSelect}>
+        <img src={thumb} alt={label} className="w-full h-20 object-cover" loading="lazy" />
+        {isVideo && (
+          <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+            <div className="w-7 h-7 rounded-full bg-white/25 backdrop-blur-sm flex items-center justify-center">
+              <div className="w-0 h-0 border-l-[8px] border-l-white border-t-[5px] border-t-transparent border-b-[5px] border-b-transparent ml-0.5" />
+            </div>
+          </div>
+        )}
+        <div className="absolute inset-0 bg-black/10 group-hover:bg-black/5 transition-colors" />
+        <div className="absolute bottom-1.5 left-2 text-[10px] text-white/90 bg-black/35 px-2 py-0.5 rounded-full">
+          {label}
+        </div>
+        {isActive && (
+          <div className="absolute top-1.5 right-1.5 w-4 h-4 rounded-full bg-white/90 flex items-center justify-center">
+            <Check size={10} strokeWidth={2.5} className="text-black/70" />
+          </div>
+        )}
+      </div>
+      {/* Favorite heart */}
+      <button
+        onClick={(e) => { e.stopPropagation(); onToggleFav() }}
+        className="absolute top-1.5 left-1.5 opacity-0 group-hover:opacity-100 transition-opacity"
+      >
+        <Heart
+          size={14}
+          strokeWidth={2}
+          className={_isFav ? 'fill-red-400 text-red-400' : 'text-white/70 hover:text-white'}
+        />
+      </button>
+    </div>
+  )
+}
+
+/** Grid showing all favorited themes */
+function FavoritesGrid({
+  favIds, activeId, isFav: _isFav, onSelect, onToggleFav,
+}: {
+  favIds: string[]
+  activeId: string
+  isFav: (id: string) => boolean
+  onSelect: (id: string) => void
+  onToggleFav: (id: string) => void
+}) {
+  // Collect all known themes (built-in + discovered)
+  const allBuiltins = THEME_OPTIONS
+  const allDiscovered = loadDiscoveredThemes().map((d) => ({
+    id: d.id, label: d.label, thumb: d.thumbnailUrl, isVideo: false,
+  }))
+  const allKnown = [...allBuiltins.map((t) => ({ id: t.id, label: t.label, thumb: t.thumbnailUrl, isVideo: t.themeType === 'video' })), ...allDiscovered]
+
+  const favThemes = allKnown.filter((t) => favIds.includes(t.id))
+
+  if (favThemes.length === 0) {
+    return <p className="text-[11px] text-ios-text-secondary">No favorites yet. Click the heart icon on any theme to save it.</p>
+  }
+
+  return (
+    <div className="grid grid-cols-2 gap-2">
+      {favThemes.map((t) => (
+        <ThemeCard
+          key={t.id}
+          id={t.id}
+          label={t.label}
+          thumb={t.thumb}
+          isVideo={t.isVideo}
+          isActive={activeId === t.id}
+          isFav={true}
+          onSelect={() => onSelect(t.id)}
+          onToggleFav={() => onToggleFav(t.id)}
+        />
+      ))}
+    </div>
   )
 }
 
