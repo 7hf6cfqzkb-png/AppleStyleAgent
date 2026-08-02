@@ -5,14 +5,9 @@ import BrandCard from './components/BrandCard'
 import Sidebar from './components/Sidebar'
 import ChatView from './components/ChatView'
 import SettingsPanel from './components/SettingsPanel'
-import TitleBar from './components/TitleBar'
 import Toast from './components/Toast'
 import { useConfigStore } from './store'
 import { LayoutProvider, useLayout } from './hooks/useLayout'
-
-function useIsTauri() {
-  return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window
-}
 
 function AppShell() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
@@ -20,7 +15,6 @@ function AppShell() {
   const closeSettings = useConfigStore((s) => s.closeSettings)
   const theme = useConfigStore((s) => s.settings.theme)
   const glassAlpha = useConfigStore((s) => s.settings.glassAlpha)
-  const isTauri = useIsTauri()
   const { sidebarOverlay } = useLayout()
 
   // Sync dark class
@@ -70,8 +64,7 @@ function AppShell() {
   const toggleSidebar = useCallback(() => setSidebarOpen((v) => !v), [])
 
   return (
-    <div className={`h-screen w-screen flex overflow-hidden min-w-0 app-surface relative ${isTauri ? 'pt-9' : ''}`}>
-      <TitleBar />
+    <div className="h-screen w-screen flex overflow-hidden min-w-0 app-surface relative">
 
       {/* Sidebar toggle button — visible on medium/narrow */}
       <button

@@ -21,8 +21,9 @@ async fn open_config_file() -> Result<(), String> {
 }
 
 #[tauri::command]
-async fn restart_sidecar() -> Result<(), String> {
-    sidecar::restart().await.map_err(|e| e.to_string())
+async fn restart_sidecar(app_handle: tauri::AppHandle) -> Result<(), String> {
+    let binary = sidecar::find_binary(&app_handle);
+    sidecar::restart(binary).await.map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -36,11 +37,11 @@ pub fn run() {
         .plugin(tauri_plugin_shell::init())
         .setup(|app| {
             let handle = app.handle().clone();
+            let binary = sidecar::find_binary(app.handle());
             tauri::async_runtime::spawn(async move {
-                if let Err(e) = sidecar::start().await {
+                if let Err(e) = sidecar::start(binary).await {
                     eprintln!("Failed to start sidecar: {}", e);
                 }
-                // Notify frontend that sidecar is ready
                 handle.emit("sidecar-ready", ()).ok();
             });
             tray::setup_tray(app.handle())?;

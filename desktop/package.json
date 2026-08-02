@@ -8,7 +8,11 @@
     "build": "tsc && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "build:sidecar": "python pyinstaller/build_sidecar.py --install",
+    "build:sidecar:clean": "python pyinstaller/build_sidecar.py --clean --install",
+    "tauri": "tauri",
+    "build:release": "npm run build:sidecar && tauri build"
   },
   "dependencies": {
     "@tauri-apps/api": "^2",
