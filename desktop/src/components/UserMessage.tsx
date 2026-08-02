@@ -13,7 +13,7 @@ export default function UserMessage({ message }: Props) {
       transition={{ type: 'spring', stiffness: 400, damping: 30 }}
       className="flex justify-end px-4 py-1.5"
     >
-      <div className="glass-bubble max-w-[75%] px-4 py-2.5 text-ui-body leading-relaxed text-black break-words">
+      <div className="glass-bubble max-w-[75%] px-4 py-2.5 text-ui-body leading-relaxed text-ios-text-primary break-words">
         {message.text}
       </div>
     </motion.div>

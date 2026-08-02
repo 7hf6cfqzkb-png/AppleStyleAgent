@@ -61,13 +61,16 @@
   /* Scrollbar */
   --scrollbar-face: rgba(0, 0, 0, 0.06);
 
-  /* Specular sweep & fresnel (light reflections — same in both themes) */
+  /* Specular sweep & fresnel */
   --spec-bright: rgba(255, 255, 255, 0.48);
   --spec-mid: rgba(255, 255, 255, 0.16);
   --fresnel-1: rgba(255, 255, 255, 0.04);
   --fresnel-2: rgba(255, 255, 255, 0.14);
   --fresnel-3: rgba(255, 255, 255, 0.28);
   --fresnel-4: rgba(255, 255, 255, 0.42);
+
+  /* Glass transparency (0.2–1.0, slider-controlled) */
+  --glass-alpha: 1;
 
   /* Surfaces */
   --surface-gradient: radial-gradient(ellipse at 50% 0%, #e2e2e8 0%, #d8d8df 55%, #d0d0d8 100%);
@@ -196,7 +199,7 @@
     opacity: 0.55;
   }
 
-  /* Fresnel — offset to top-left simulates unified overhead light */
+  /* Fresnel — subtle edge glow, independent of transparency slider */
   .glass-card::after {
     content: '';
     position: absolute;
@@ -205,10 +208,10 @@
     background: radial-gradient(
       ellipse at 38% 32%,
       transparent 42%,
-      var(--fresnel-1) 58%,
-      var(--fresnel-2) 80%,
-      var(--fresnel-3) 94%,
-      var(--fresnel-4) 100%
+      rgba(255, 255, 255, 0.035) 58%,
+      rgba(255, 255, 255, 0.10) 80%,
+      rgba(255, 255, 255, 0.20) 94%,
+      rgba(255, 255, 255, 0.28) 100%
     );
     pointer-events: none;
     z-index: 0;
@@ -241,6 +244,25 @@
     box-shadow:
       inset 0 1px 0 var(--gi-active-inset-top),
       0 2px 10px var(--gi-active-shadow);
+  }
+
+  /* ── Glass child item — smaller, nested under parent button ─ */
+  .glass-child-item {
+    background: var(--gi-bg);
+    backdrop-filter: blur(12px) saturate(140%);
+    -webkit-backdrop-filter: blur(12px) saturate(140%);
+    border-radius: 11px;
+    border: 0.5px solid var(--gi-border);
+    box-shadow:
+      inset 0 1px 0 var(--gi-inset-top),
+      0 1px 2px var(--gi-shadow);
+    transition: background 0.2s ease, box-shadow 0.2s ease;
+  }
+  .glass-child-item:hover {
+    background: var(--gi-hover-bg);
+    box-shadow:
+      inset 0 1px 0 var(--gi-hover-inset-top),
+      0 2px 5px var(--gi-hover-shadow);
   }
 
   /* ── Glass panels ───────────────────────────────────────── */
@@ -283,6 +305,38 @@
   }
 }
 
+/* ── Prose dark-mode overrides ───────────────────────────── */
+.dark .prose {
+  color: rgba(255, 255, 255, 0.88);
+}
+.dark .prose strong,
+.dark .prose h1,
+.dark .prose h2,
+.dark .prose h3,
+.dark .prose h4 {
+  color: rgba(255, 255, 255, 0.92);
+}
+.dark .prose code {
+  color: rgba(255, 255, 255, 0.80);
+}
+.dark .prose a {
+  color: rgb(120, 160, 255);
+}
+.dark .prose blockquote {
+  color: rgba(255, 255, 255, 0.55);
+  border-left-color: rgba(255, 255, 255, 0.15);
+}
+
+/* ── Apple press feedback: instant scale on pointer-down ──── */
+button:active {
+  transform: scale(0.97);
+  transition: transform 100ms ease-out;
+}
+.glass-item:active {
+  transform: scale(0.97);
+  transition: transform 100ms ease-out;
+}
+
 * {
   scrollbar-width: thin;
   scrollbar-color: var(--scrollbar-face) transparent;
@@ -292,4 +346,25 @@ body {
   margin: 0;
   overflow: hidden;
   background: var(--body-gradient);
+}
+
+/* ── Apple-style background blobs ─────────────────────────── */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.45;
+  background:
+    radial-gradient(ellipse 600px 500px at 15% 20%, rgba(120, 160, 255, 0.10), transparent 60%),
+    radial-gradient(ellipse 500px 400px at 85% 70%, rgba(180, 140, 220, 0.08), transparent 55%),
+    radial-gradient(ellipse 400px 350px at 50% 90%, rgba(140, 180, 240, 0.07), transparent 50%);
+}
+.dark body::before {
+  opacity: 0.35;
+  background:
+    radial-gradient(ellipse 600px 500px at 15% 20%, rgba(80, 120, 220, 0.12), transparent 60%),
+    radial-gradient(ellipse 500px 400px at 85% 70%, rgba(140, 100, 200, 0.10), transparent 55%),
+    radial-gradient(ellipse 400px 350px at 50% 90%, rgba(100, 140, 210, 0.08), transparent 50%);
 }

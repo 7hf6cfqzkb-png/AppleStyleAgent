@@ -24,7 +24,7 @@ export default function Sidebar({ onOpenSettings }: Props) {
   return (
     <div
       ref={controlsRef}
-      className="self-center ml-4 flex-shrink-0"
+      className="self-center ml-4 flex-shrink-0 z-30"
       style={{ width: '220px', height: '480px' }}
     >
       <aside

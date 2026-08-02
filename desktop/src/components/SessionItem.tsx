@@ -1,5 +1,6 @@
 import { useState, useCallback } from 'react'
 import { MessageSquare, Trash2 } from 'lucide-react'
+import { motion } from 'framer-motion'
 import type { Session } from '../types'
 import { useSessionStore, useChatStore } from '../store'
 
@@ -31,24 +32,28 @@ export default function SessionItem({ session, isActive }: Props) {
   }, [title, session.id, session.title, renameSession])
 
   return (
-    <div
+    <motion.div
+      initial={{ opacity: 0, scale: 0.92, y: -6 }}
+      animate={{ opacity: 1, scale: 1, y: 0 }}
+      exit={{ opacity: 0, scale: 0.90, y: -4 }}
+      transition={{ type: 'spring', stiffness: 400, damping: 28, mass: 0.6 }}
       onClick={handleClick}
-      className={`group flex items-center gap-2 px-3 py-2 rounded-xl cursor-pointer transition-all duration-150 glass-item ${
+      className={`group flex items-center gap-1.5 px-2.5 py-1.5 ml-3 rounded-[10px] cursor-pointer transition-all duration-150 glass-child-item ${
         isActive ? 'glass-item-active text-ios-text-primary' : 'text-ios-text-secondary'
       }`}
     >
-      <MessageSquare size={14} strokeWidth={1.5} className="shrink-0" />
+      <MessageSquare size={12} strokeWidth={1.5} className="shrink-0" />
       {editing ? (
         <input
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           onBlur={handleSubmit}
           onKeyDown={(e) => { if (e.key === 'Enter') handleSubmit() }}
-          className="flex-1 bg-transparent outline-none text-ui-caption min-w-0"
+          className="flex-1 bg-transparent outline-none text-[11px] min-w-0"
           autoFocus
         />
       ) : (
-        <span className="flex-1 truncate text-ui-caption" onDoubleClick={handleDoubleClick}>
+        <span className="flex-1 truncate text-[11px]" onDoubleClick={handleDoubleClick}>
           {session.title}
         </span>
       )}
@@ -56,8 +61,8 @@ export default function SessionItem({ session, isActive }: Props) {
         onClick={(e) => { e.stopPropagation(); removeSession(session.id) }}
         className="opacity-0 group-hover:opacity-100 transition-opacity p-0.5 hover:text-red-400"
       >
-        <Trash2 size={12} strokeWidth={1.5} />
+        <Trash2 size={11} strokeWidth={1.5} />
       </button>
-    </div>
+    </motion.div>
   )
 }

@@ -50,6 +50,7 @@ export interface AppSettings {
   gitlabEnabled: boolean
   browserEnabled: boolean
   theme: 'light' | 'dark'
+  glassAlpha: number
   maxBudgetUsd?: number
   maxTurns?: number
 }

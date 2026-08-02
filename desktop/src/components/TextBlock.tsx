@@ -19,7 +19,7 @@ export default function TextBlock({ text }: Props) {
                 {String(children).replace(/\n$/, '')}
               </SyntaxHighlighter>
             ) : (
-              <code className="bg-black/8 rounded px-1 py-0.5 text-ui-code font-mono" {...props}>
+              <code className="bg-black/8 dark:bg-white/10 rounded px-1 py-0.5 text-ui-code font-mono" {...props}>
                 {children}
               </code>
             )
