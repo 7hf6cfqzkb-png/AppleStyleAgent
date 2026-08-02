@@ -12,13 +12,12 @@ interface Props {
 export default function SessionItem({ session, isActive }: Props) {
   const [editing, setEditing] = useState(false)
   const [title, setTitle] = useState(session.title)
-  const { setActive, removeSession, renameSession } = useSessionStore()
-  const switchSession = useChatStore((s) => s.switchSession)
+  const { removeSession, renameSession } = useSessionStore()
+  const openSession = useChatStore((s) => s.openSession)
 
   const handleClick = useCallback(() => {
-    setActive(session.id)
-    switchSession(session.id)
-  }, [session.id, setActive, switchSession])
+    openSession(session.id)
+  }, [session.id, openSession])
 
   const handleDoubleClick = useCallback(() => {
     setEditing(true)

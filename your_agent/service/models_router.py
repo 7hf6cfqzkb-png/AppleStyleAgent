@@ -79,6 +79,7 @@ def create_rest_router(session_manager: SessionManager) -> APIRouter:
             ),
             anthropic_base_url=cfg.anthropic_base_url,
             anthropic_model=cfg.anthropic_model,
+            anthropic_fast_model=cfg.anthropic_fast_model,
             max_budget_usd=cfg.max_budget_usd,
             max_turns=cfg.max_turns,
             gitlab_enabled=cfg.gitlab_enabled,

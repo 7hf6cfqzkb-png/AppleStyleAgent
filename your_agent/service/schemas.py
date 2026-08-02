@@ -78,6 +78,7 @@ class ConfigResponse(BaseModel):
     anthropic_api_key: str | None = None
     anthropic_base_url: str | None = None
     anthropic_model: str | None = None
+    anthropic_fast_model: str | None = None
     max_budget_usd: float | None = None
     max_turns: int | None = None
     gitlab_enabled: bool = False

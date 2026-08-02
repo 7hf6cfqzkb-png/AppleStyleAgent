@@ -5,24 +5,26 @@ import { useChatStore } from './chatSlice'
 interface SessionState {
   list: Session[]
   activeId: string | null
+  loaded: boolean
   setList: (list: Session[]) => void
   setActive: (id: string) => void
   addSession: (s: Session) => void
   removeSession: (id: string) => void
   renameSession: (id: string, title: string) => void
+  fetchSessions: () => Promise<void>
 }
 
 export const useSessionStore = create<SessionState>((set) => ({
   list: [],
   activeId: null,
-  setList: (list) => set({ list }),
+  loaded: false,
+  setList: (list) => set({ list, loaded: true }),
   setActive: (activeId) => set({ activeId }),
   addSession: (s) => set((state) => ({ list: [s, ...state.list] })),
   removeSession: (id) => {
     const isActive = useSessionStore.getState().activeId === id
     if (isActive) {
       const chatState = useChatStore.getState()
-      // Remove this session's cached messages
       const { [id]: _, ...rest } = chatState.messagesBySession
       useChatStore.setState({
         messagesBySession: rest,
@@ -42,4 +44,21 @@ export const useSessionStore = create<SessionState>((set) => ({
     set((state) => ({
       list: state.list.map((s) => (s.id === id ? { ...s, title } : s)),
     })),
+
+  fetchSessions: async () => {
+    try {
+      const res = await fetch('http://localhost:8000/sessions')
+      const data = await res.json()
+      const sessions: Session[] = (data.sessions || []).map((s: Record<string, string>) => ({
+        id: s.id,
+        title: s.title,
+        model: s.model,
+        createdAt: s.created_at,
+        updatedAt: s.updated_at,
+      }))
+      set({ list: sessions, loaded: true })
+    } catch {
+      set({ loaded: true })
+    }
+  },
 }))

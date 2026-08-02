@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import type { Message, ToolCall } from '../types'
+import { useSessionStore } from './sessionSlice'
 
 interface AskUserPayload {
   question: string
@@ -27,6 +28,7 @@ interface ChatState {
   switchSession: (sessionId: string) => void
   saveCurrentSession: () => void
   setAskUserData: (data: AskUserPayload | null) => void
+  openSession: (sessionId: string) => Promise<void>
 }
 
 export const useChatStore = create<ChatState>((set, get) => ({
@@ -132,4 +134,65 @@ export const useChatStore = create<ChatState>((set, get) => ({
   },
 
   setAskUserData: (askUserData) => set({ askUserData }),
+
+  openSession: async (sessionId) => {
+    const state = get()
+    // Already cached — just switch
+    if (state.messagesBySession[sessionId]) {
+      useSessionStore.getState().setActive(sessionId)
+      state.switchSession(sessionId)
+      return
+    }
+    // Fetch from backend
+    try {
+      const res = await fetch(`http://localhost:8000/sessions/${sessionId}`)
+      if (!res.ok) throw new Error('Not found')
+      const data = await res.json()
+      const msgs: Message[] = (data.messages || []).map((m: Record<string, unknown>) => {
+        let text = (m.content as string) || ''
+        let tool: string | undefined
+        let input: Record<string, unknown> | undefined
+        let output: string | undefined
+        let costUsd: number | undefined
+
+        if (m.type === 'tool_call' || m.type === 'tool_result') {
+          try {
+            const parsed = JSON.parse(text)
+            text = parsed.text || ''
+            tool = parsed.tool
+            input = parsed.input
+            output = parsed.output
+            costUsd = parsed.cost_usd
+          } catch {}
+        }
+
+        return {
+          id: String(m.id),
+          type: m.type as Message['type'],
+          text,
+          tool,
+          input,
+          output,
+          role: m.role as 'user' | 'assistant',
+          timestamp: (m.created_at as string) || new Date().toISOString(),
+          costUsd,
+        }
+      })
+
+      const s = get()
+      s.messagesBySession[sessionId] = msgs
+      useSessionStore.getState().setActive(sessionId)
+      set({
+        messagesBySession: { ...s.messagesBySession },
+        activeSessionId: sessionId,
+        messages: msgs,
+        streaming: false,
+        pendingToolCalls: new Map(),
+      })
+    } catch {
+      // Session not found or fetch error — still switch (empty)
+      useSessionStore.getState().setActive(sessionId)
+      get().switchSession(sessionId)
+    }
+  },
 }))

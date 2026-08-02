@@ -71,14 +71,18 @@ describe('SessionStore', () => {
 describe('ConfigStore', () => {
   beforeEach(() => {
     useConfigStore.setState({
-      activeProfileId: '__deepseek_pro__',
+      profiles: [
+        { id: '__env_default__', name: 'DeepSeek V4 Pro', modelId: 'deepseek-v4-pro' },
+        { id: '__env_fast__', name: 'DeepSeek V4 Flash', modelId: 'deepseek-v4-flash' },
+      ],
+      activeProfileId: '__env_default__',
       settings: { gitlabEnabled: false, browserEnabled: false, permissionMode: 'default', theme: 'light' as const, glassAlpha: 100 },
     })
   })
 
   it('sets active profile', () => {
-    useConfigStore.getState().setActiveProfile('__deepseek_flash__')
-    expect(useConfigStore.getState().activeProfileId).toBe('__deepseek_flash__')
+    useConfigStore.getState().setActiveProfile('__env_fast__')
+    expect(useConfigStore.getState().activeProfileId).toBe('__env_fast__')
   })
 
   it('updates settings partially', () => {

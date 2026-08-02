@@ -35,6 +35,11 @@ class AgentConfig(BaseSettings):
         validation_alias="ANTHROPIC_MODEL",
         description="Model override. Reads from ANTHROPIC_MODEL.",
     )
+    anthropic_fast_model: str | None = Field(
+        default=None,
+        validation_alias="ANTHROPIC_FAST_MODEL",
+        description="Fast/fallback model. Reads from ANTHROPIC_FAST_MODEL.",
+    )
 
     # ── GitLab ────────────────────────────────────────────────────────
     gitlab_enabled: bool = False

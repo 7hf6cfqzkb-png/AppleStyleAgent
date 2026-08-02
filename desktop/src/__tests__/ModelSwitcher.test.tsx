@@ -6,10 +6,10 @@ import { useConfigStore } from '../store'
 describe('ModelSwitcher', () => {
   beforeEach(() => {
     useConfigStore.setState({
-      activeProfileId: '__deepseek_pro__',
+      activeProfileId: '__env_default__',
       profiles: [
-        { id: '__deepseek_pro__', name: 'DeepSeek V4 Pro', modelId: 'deepseek-v4-pro' },
-        { id: '__deepseek_flash__', name: 'DeepSeek V4 Flash', modelId: 'deepseek-v4-flash' },
+        { id: '__env_default__', name: 'DeepSeek V4 Pro', modelId: 'deepseek-v4-pro' },
+        { id: '__env_fast__', name: 'DeepSeek V4 Flash', modelId: 'deepseek-v4-flash' },
       ],
       settings: {
         gitlabEnabled: false,
@@ -36,6 +36,6 @@ describe('ModelSwitcher', () => {
     render(<ModelSwitcher />)
     fireEvent.click(screen.getByText('DeepSeek V4 Pro'))
     fireEvent.click(screen.getByText('DeepSeek V4 Flash'))
-    expect(useConfigStore.getState().activeProfileId).toBe('__deepseek_flash__')
+    expect(useConfigStore.getState().activeProfileId).toBe('__env_fast__')
   })
 })

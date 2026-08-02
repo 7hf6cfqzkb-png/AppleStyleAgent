@@ -6,7 +6,7 @@ import Sidebar from './components/Sidebar'
 import ChatView from './components/ChatView'
 import SettingsPanel from './components/SettingsPanel'
 import Toast from './components/Toast'
-import { useConfigStore } from './store'
+import { useConfigStore, useSessionStore } from './store'
 import { LayoutProvider, useLayout } from './hooks/useLayout'
 
 function AppShell() {
@@ -16,6 +16,16 @@ function AppShell() {
   const theme = useConfigStore((s) => s.settings.theme)
   const glassAlpha = useConfigStore((s) => s.settings.glassAlpha)
   const { sidebarOverlay } = useLayout()
+
+  // Sync built-in profiles from backend /config (env) on every launch.
+  // initFromConfig clears stale built-ins and rebuilds from current config.
+  useEffect(() => {
+    fetch('http://localhost:8000/config')
+      .then((r) => r.json())
+      .then((cfg) => { useConfigStore.getState().initFromConfig(cfg) })
+      .catch(() => {})
+    useSessionStore.getState().fetchSessions()
+  }, [])
 
   // Sync dark class
   useEffect(() => {

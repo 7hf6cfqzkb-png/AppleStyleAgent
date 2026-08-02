@@ -7,7 +7,11 @@ describe('Integration: cross-slice flows', () => {
     useChatStore.setState({ messages: [], streaming: false, pendingToolCalls: new Map() })
     useSessionStore.setState({ list: [], activeId: null })
     useConfigStore.setState({
-      activeProfileId: '__deepseek_pro__',
+      activeProfileId: '__env_default__',
+      profiles: [
+        { id: '__env_default__', name: 'DeepSeek V4 Pro', modelId: 'deepseek-v4-pro' },
+        { id: '__env_fast__', name: 'DeepSeek V4 Flash', modelId: 'deepseek-v4-flash' },
+      ],
       settings: { gitlabEnabled: false, browserEnabled: false, permissionMode: 'default', theme: 'light' as const, glassAlpha: 100 },
     })
     useConnectionStore.setState({ status: 'disconnected', error: null })
@@ -29,8 +33,8 @@ describe('Integration: cross-slice flows', () => {
   })
 
   it('profile switch updates config slice independently', () => {
-    useConfigStore.getState().setActiveProfile('__deepseek_flash__')
-    expect(useConfigStore.getState().activeProfileId).toBe('__deepseek_flash__')
+    useConfigStore.getState().setActiveProfile('__env_fast__')
+    expect(useConfigStore.getState().activeProfileId).toBe('__env_fast__')
     // Chat store unaffected
     expect(useChatStore.getState().messages).toHaveLength(0)
     expect(useSessionStore.getState().list).toHaveLength(0)
