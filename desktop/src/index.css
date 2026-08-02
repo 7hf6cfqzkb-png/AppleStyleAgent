@@ -315,7 +315,69 @@
   }
 }
 
-/* ── Prose dark-mode overrides ───────────────────────────── */
+/* ── Markdown prose content ───────────────────────────────── */
+.prose {
+  color: var(--ios-text-primary, rgba(0,0,0,0.85));
+  line-height: 1.65;
+  word-break: break-word;
+}
+.prose > * + * { margin-top: 0.6em; }
+.prose p { margin: 0.4em 0; }
+.prose strong { font-weight: 600; color: inherit; }
+.prose em { font-style: italic; }
+.prose h1 { font-size: 1.4em; font-weight: 600; margin: 1em 0 0.4em; }
+.prose h2 { font-size: 1.2em; font-weight: 600; margin: 0.8em 0 0.3em; }
+.prose h3 { font-size: 1.05em; font-weight: 600; margin: 0.6em 0 0.2em; }
+.prose h4 { font-size: 1em; font-weight: 600; margin: 0.5em 0 0.15em; }
+.prose ul,
+.prose ol { padding-left: 1.5em; margin: 0.4em 0; }
+.prose li { margin: 0.15em 0; }
+.prose ul { list-style-type: disc; }
+.prose ul ul { list-style-type: circle; }
+.prose ul ul ul { list-style-type: square; }
+.prose ol { list-style-type: decimal; }
+.prose blockquote {
+  margin: 0.5em 0;
+  padding-left: 0.9em;
+  border-left: 3px solid rgba(0,0,0,0.12);
+  color: rgba(0,0,0,0.55);
+}
+.prose code {
+  font-size: 0.9em;
+}
+.prose pre {
+  margin: 0.6em 0;
+  border-radius: 10px;
+  overflow-x: auto;
+}
+.prose pre code { font-size: inherit; }
+.prose a {
+  color: rgb(40, 100, 230);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.prose a:hover { opacity: 0.75; }
+.prose hr {
+  margin: 1em 0;
+  border: none;
+  border-top: 0.5px solid rgba(0,0,0,0.10);
+}
+.prose table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 0.5em 0;
+  font-size: 0.92em;
+}
+.prose th,
+.prose td {
+  border: 0.5px solid rgba(0,0,0,0.10);
+  padding: 0.35em 0.7em;
+  text-align: left;
+}
+.prose th { font-weight: 600; background: rgba(0,0,0,0.03); }
+.prose img { max-width: 100%; border-radius: 8px; margin: 0.4em 0; }
+
+/* Dark mode prose overrides */
 .dark .prose {
   color: rgba(255, 255, 255, 0.88);
 }
@@ -335,6 +397,16 @@
 .dark .prose blockquote {
   color: rgba(255, 255, 255, 0.55);
   border-left-color: rgba(255, 255, 255, 0.15);
+}
+.dark .prose th {
+  background: rgba(255,255,255,0.04);
+}
+.dark .prose th,
+.dark .prose td {
+  border-color: rgba(255,255,255,0.08);
+}
+.dark .prose hr {
+  border-top-color: rgba(255,255,255,0.08);
 }
 
 /* ── Apple press feedback: instant scale on pointer-down ──── */

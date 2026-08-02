@@ -29,8 +29,8 @@ describe('Integration: cross-slice flows', () => {
   })
 
   it('profile switch updates config slice independently', () => {
-    useConfigStore.getState().setActiveProfile('__sonnet__')
-    expect(useConfigStore.getState().activeProfileId).toBe('__sonnet__')
+    useConfigStore.getState().setActiveProfile('__deepseek_flash__')
+    expect(useConfigStore.getState().activeProfileId).toBe('__deepseek_flash__')
     // Chat store unaffected
     expect(useChatStore.getState().messages).toHaveLength(0)
     expect(useSessionStore.getState().list).toHaveLength(0)

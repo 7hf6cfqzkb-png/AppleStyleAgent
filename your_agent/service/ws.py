@@ -18,6 +18,7 @@ from claude_agent_sdk.types import (
     ToolUseBlock,
     UserMessage,
 )
+from pydantic import SecretStr
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
 from your_agent.core.agent import Agent, AgentError, BudgetExhaustedError
@@ -193,15 +194,34 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                     prompt_text = raw.get("text", "")
                     session_id = raw.get("session_id") or _generate_session_id()
 
-                    # Get model from WebSocket message > session > config default
-                    model = raw.get("model") or (
-                        session_detail.session.model
-                        if session_detail
-                        else "deepseek-v4-pro"
+                    # Dump full WS message (minus text) for debugging config flow
+                    logger.info(
+                        "WS prompt received: model=%s base_url=%s api_key=%s session_id=%s",
+                        raw.get("model"),
+                        raw.get("base_url"),
+                        (raw.get("api_key") or "")[-4:] if raw.get("api_key") else None,
+                        session_id,
                     )
 
+                    # Get model/base_url/api_key from WebSocket message > env config default
+                    model = raw.get("model") or AgentConfig().anthropic_model or "deepseek-v4-pro"
+                    base_url = raw.get("base_url") or AgentConfig().anthropic_base_url
+                    api_key_raw = raw.get("api_key")
+
+                    config_kwargs: dict = {"anthropic_model": model}
+                    if base_url:
+                        config_kwargs["anthropic_base_url"] = base_url
+                    if api_key_raw:
+                        config_kwargs["anthropic_api_key"] = SecretStr(api_key_raw)
+
                     # Build config for this session
-                    config = AgentConfig(anthropic_model=model)
+                    config = AgentConfig(**config_kwargs)
+                    logger.info(
+                        "WS config: model=%s base_url=%s api_key=%s",
+                        config.anthropic_model,
+                        config.anthropic_base_url,
+                        config.anthropic_api_key.get_secret_value()[-4:] if config.anthropic_api_key else None,
+                    )
 
                     # Save user message
                     await session_manager.save_message(

@@ -9,7 +9,7 @@ describe('ModelSwitcher', () => {
       activeProfileId: '__deepseek_pro__',
       profiles: [
         { id: '__deepseek_pro__', name: 'DeepSeek V4 Pro', modelId: 'deepseek-v4-pro' },
-        { id: '__sonnet__', name: 'Claude Sonnet 5', modelId: 'claude-sonnet-5' },
+        { id: '__deepseek_flash__', name: 'DeepSeek V4 Flash', modelId: 'deepseek-v4-flash' },
       ],
       settings: {
         gitlabEnabled: false,
@@ -35,7 +35,7 @@ describe('ModelSwitcher', () => {
   it('can switch between profiles', () => {
     render(<ModelSwitcher />)
     fireEvent.click(screen.getByText('DeepSeek V4 Pro'))
-    fireEvent.click(screen.getByText('Claude Sonnet 5'))
-    expect(useConfigStore.getState().activeProfileId).toBe('__sonnet__')
+    fireEvent.click(screen.getByText('DeepSeek V4 Flash'))
+    expect(useConfigStore.getState().activeProfileId).toBe('__deepseek_flash__')
   })
 })

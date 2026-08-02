@@ -1,15 +1,37 @@
 from __future__ import annotations
 
+import sys
 from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 
 from your_agent.service.models_router import create_rest_router
 from your_agent.service.session_manager import SessionManager
 from your_agent.service.ws import create_ws_router
 
 _session_manager: SessionManager | None = None
+
+
+def _find_frontend_dir() -> Path | None:
+    """Locate the built React frontend directory.
+
+    Checks (in order):
+    1. PyInstaller _MEIPASS/frontend  (frozen build)
+    2. <project>/desktop/dist         (dev build)
+    """
+    if getattr(sys, "frozen", False):
+        bundled = Path(sys._MEIPASS) / "frontend"
+        if (bundled / "index.html").exists():
+            return bundled
+
+    dev = Path(__file__).resolve().parent.parent.parent / "desktop" / "dist"
+    if (dev / "index.html").exists():
+        return dev
+
+    return None
 
 
 def get_session_manager() -> SessionManager:
@@ -19,22 +41,37 @@ def get_session_manager() -> SessionManager:
     return _session_manager
 
 
+_frontend_dir = _find_frontend_dir()
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     global _session_manager
     db_path = Path.home() / ".your_agent" / "sessions.db"
     _session_manager = SessionManager(str(db_path))
-    # Build and mount the WebSocket router once SessionManager is ready
+
+    # Mount API routes first
     ws_router = create_ws_router(_session_manager)
-    # Mount each route from the router onto the app
     for route in ws_router.routes:
         app.router.routes.append(route)
 
-    # Build and mount the REST router once SessionManager is ready
     rest_router = create_rest_router(_session_manager)
-    # Mount each route from the router onto the app
     for route in rest_router.routes:
         app.router.routes.append(route)
+
+    # SPA frontend: mount assets + fallback LAST so they don't eat API routes
+    if _frontend_dir is not None:
+        assets = _frontend_dir / "assets"
+        if assets.is_dir():
+            app.mount("/assets", StaticFiles(directory=str(assets)), name="assets")
+
+        @app.get("/{full_path:path}")
+        async def spa_fallback(full_path: str):
+            index = _frontend_dir / "index.html"
+            if index.exists():
+                return FileResponse(str(index))
+            return {"status": "ok", "message": "Your Agent API"}
+
     yield
     await _session_manager.close()
 

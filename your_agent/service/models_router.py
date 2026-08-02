@@ -59,14 +59,9 @@ def create_rest_router(session_manager: SessionManager) -> APIRouter:
             config = AgentConfig()
         except Exception:
             config = AgentConfig()
-        model_id = config.anthropic_model or "claude-fable-5"
-        models = [
-            ModelItem(id="claude-fable-5", name="Claude Fable 5", available=True),
-            ModelItem(id="claude-opus-5", name="Claude Opus 5", available=True),
-            ModelItem(id="claude-sonnet-5", name="Claude Sonnet 5", available=True),
-            ModelItem(id="claude-haiku-4.5", name="Claude Haiku 4.5", available=True),
-        ]
-        if model_id not in [m.id for m in models]:
+        model_id = config.anthropic_model or ""
+        models: list[ModelItem] = []
+        if model_id:
             models.append(ModelItem(id=model_id, name=model_id, available=True))
         return ModelListResponse(models=models, current=model_id)
 

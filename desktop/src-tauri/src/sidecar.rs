@@ -99,10 +99,14 @@ pub async fn start(
 
     // Store child so it isn't killed on drop
     {
-        let mut guard = SIDECAR_CHILD.lock().unwrap();
-        if let Some(mut old) = guard.take() {
+        let old_child = {
+            let mut guard = SIDECAR_CHILD.lock().unwrap();
+            guard.take()
+        };
+        if let Some(mut old) = old_child {
             let _ = old.kill().await;
         }
+        let mut guard = SIDECAR_CHILD.lock().unwrap();
         *guard = Some(child);
     }
 
@@ -128,11 +132,12 @@ pub async fn start(
 pub async fn restart(
     binary: Option<PathBuf>,
 ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
-    {
+    let child = {
         let mut guard = SIDECAR_CHILD.lock().unwrap();
-        if let Some(mut child) = guard.take() {
-            let _ = child.kill().await;
-        }
+        guard.take()
+    };
+    if let Some(mut child) = child {
+        let _ = child.kill().await;
     }
     tokio::time::sleep(std::time::Duration::from_millis(200)).await;
     start(binary).await

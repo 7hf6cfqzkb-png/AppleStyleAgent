@@ -106,6 +106,8 @@ export default function InputArea() {
   const permissionMode = useConfigStore((s) => s.settings.permissionMode)
   const activeProfile = profiles.find((p) => p.id === activeProfileId)
   const currentModel = activeProfile?.modelId || 'deepseek-v4-pro'
+  const currentBaseUrl = activeProfile?.baseUrl
+  const currentApiKey = activeProfile?.apiKey
   const sessionList = useSessionStore((s) => s.list)
   const addSession = useSessionStore((s) => s.addSession)
   const setActive = useSessionStore((s) => s.setActive)
@@ -192,8 +194,9 @@ export default function InputArea() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ permission_mode: permissionMode }),
     }).catch(() => {})
-    send({ type: 'prompt', text, model: currentModel, session_id: sid })
-  }, [value, streaming, activeSessionId, addMessage, send, setStreaming, setStreamingSession, currentModel, permissionMode, sessionList, addSession, setActive, switchSession])
+    console.log('[WS send]', { model: currentModel, base_url: currentBaseUrl, api_key: currentApiKey ? '***' + currentApiKey.slice(-4) : undefined, session_id: sid })
+    send({ type: 'prompt', text, model: currentModel, session_id: sid, base_url: currentBaseUrl, api_key: currentApiKey })
+  }, [value, streaming, activeSessionId, addMessage, send, setStreaming, setStreamingSession, currentModel, currentBaseUrl, currentApiKey, permissionMode, sessionList, addSession, setActive, switchSession])
 
   const handleStop = useCallback(() => {
     send({ type: 'stop' })

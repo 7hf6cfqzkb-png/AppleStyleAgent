@@ -118,6 +118,12 @@ export function useCardControls(options: CardControlsOptions = {}) {
 
     const onElMouseMove = (e: MouseEvent) => {
       if (state.current.dragging || state.current.resizing) return
+      const target = e.target as HTMLElement
+      // Text content areas — show text cursor, not grab
+      if (target.closest('.prose, .glass-bubble, .break-words')) {
+        el.style.cursor = 'auto'
+        return
+      }
       el.style.cursor = cursorFor(detectEdge(e, el, resizeEdges), false)
     }
 
@@ -125,6 +131,9 @@ export function useCardControls(options: CardControlsOptions = {}) {
       const target = e.target as HTMLElement
       // Never intercept clicks on interactive elements or their descendants
       if (target.closest('button, input, textarea, select, a, [role="button"]')) return
+
+      // On text content areas, let the browser handle text selection / copy
+      if (target.closest('.prose, .glass-bubble, .break-words')) return
 
       const edge = detectEdge(e, el, resizeEdges)
 

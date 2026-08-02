@@ -77,8 +77,8 @@ describe('ConfigStore', () => {
   })
 
   it('sets active profile', () => {
-    useConfigStore.getState().setActiveProfile('__sonnet__')
-    expect(useConfigStore.getState().activeProfileId).toBe('__sonnet__')
+    useConfigStore.getState().setActiveProfile('__deepseek_flash__')
+    expect(useConfigStore.getState().activeProfileId).toBe('__deepseek_flash__')
   })
 
   it('updates settings partially', () => {

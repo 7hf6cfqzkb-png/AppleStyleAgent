@@ -1,5 +1,5 @@
 import { PenSquare } from 'lucide-react'
-import { useSessionStore, useChatStore } from '../store'
+import { useSessionStore, useChatStore, useConfigStore } from '../store'
 
 function getNextNum(list: { title: string }[]): number {
   let max = 0
@@ -15,6 +15,10 @@ export default function NewChatButton() {
   const addSession = useSessionStore((s) => s.addSession)
   const setActive = useSessionStore((s) => s.setActive)
   const switchSession = useChatStore((s) => s.switchSession)
+  const profiles = useConfigStore((s) => s.profiles)
+  const activeProfileId = useConfigStore((s) => s.activeProfileId)
+  const activeProfile = profiles.find((p) => p.id === activeProfileId)
+  const currentModel = activeProfile?.modelId || 'deepseek-v4-pro'
 
   const handleNew = () => {
     const num = getNextNum(list)
@@ -22,7 +26,7 @@ export default function NewChatButton() {
     addSession({
       id,
       title: `New Chat [${num}]`,
-      model: 'claude-fable-5',
+      model: currentModel,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     })
