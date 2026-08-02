@@ -83,6 +83,8 @@ export function useCardControls(options: CardControlsOptions = {}) {
     startW: 0, startH: 0,
     startOX: 0, startOY: 0,
     saved: false,
+    /** Pending drag — mousedown recorded but hasn't moved enough to commit yet */
+    pendingDrag: false,
   })
 
   useEffect(() => {
@@ -123,6 +125,7 @@ export function useCardControls(options: CardControlsOptions = {}) {
 
     const onMouseDown = (e: MouseEvent) => {
       const target = e.target as HTMLElement
+      // Never intercept clicks on interactive elements or their descendants
       if (target.closest('button, input, textarea, select, a, [role="button"]')) return
 
       const edge = detectEdge(e, el, resizeEdges)
@@ -138,16 +141,34 @@ export function useCardControls(options: CardControlsOptions = {}) {
         s.startOX = s.offsetX; s.startOY = s.offsetY
         el.style.cursor = cursorFor(edge, false)
       } else {
-        e.preventDefault()
-        state.current.dragging = true
-        state.current.startX = e.clientX - state.current.offsetX
-        state.current.startY = e.clientY - state.current.offsetY
-        el.style.cursor = 'grabbing'
+        // Pending-drag: record hit point but don't prevent default yet.
+        // This lets the browser perform text selection if the user doesn't
+        // actually move the mouse (click vs drag).
+        state.current.pendingDrag = true
+        state.current.startX = e.clientX
+        state.current.startY = e.clientY
+        el.style.cursor = 'auto'
       }
     }
 
     const onWindowMouseMove = (e: MouseEvent) => {
       const s = state.current
+
+      // Pending-drag → committed-drag: only start real dragging once the
+      // pointer has moved 4+ px from the mousedown point.  This keeps
+      // text-selection working on cards that use this hook.
+      if (s.pendingDrag) {
+        const dx = e.clientX - s.startX
+        const dy = e.clientY - s.startY
+        if (Math.abs(dx) < 4 && Math.abs(dy) < 4) return
+        s.pendingDrag = false
+        s.dragging = true
+        s.startX = e.clientX - s.offsetX
+        s.startY = e.clientY - s.offsetY
+        el.style.cursor = 'grabbing'
+        return
+      }
+
       if (s.resizing) {
         const dx = e.clientX - s.startX
         const dy = e.clientY - s.startY
@@ -175,6 +196,7 @@ export function useCardControls(options: CardControlsOptions = {}) {
     const onWindowMouseUp = () => {
       const s = state.current
       if (s.dragging || s.resizing) persist()
+      s.pendingDrag = false
       s.dragging = false
       s.resizing = null
       el.style.cursor = 'grab'

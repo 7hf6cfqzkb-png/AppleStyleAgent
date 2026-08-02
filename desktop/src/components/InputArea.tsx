@@ -1,6 +1,6 @@
 import { useState, useCallback, useEffect, useRef } from 'react'
 import { ArrowUp } from 'lucide-react'
-import { useChatStore, useConnectionStore, useConfigStore } from '../store'
+import { useChatStore, useConnectionStore, useConfigStore, useSessionStore } from '../store'
 import { showToast } from './Toast'
 import { useWebSocket } from '../hooks/useWebSocket'
 import { useGlassShine } from '../hooks/useGlassShine'
@@ -8,6 +8,7 @@ import { useCardControls } from '../hooks/useCardControls'
 import TextInput from './TextInput'
 import StopButton from './StopButton'
 import ModelSwitcher from './ModelSwitcher'
+import AskUserModal from './AskUserModal'
 import ContextIndicator from './ContextIndicator'
 
 const WS_URL = import.meta.env.VITE_WS_URL || 'ws://localhost:8000/ws/chat'
@@ -25,6 +26,15 @@ function handleIncomingMessage(data: Record<string, unknown>) {
     }
     state.setStreaming(false)
     state.setStreamingSession(null)
+    return
+  }
+
+  if (msg.type === 'ask_user') {
+    state.setAskUserData({
+      question: (msg.question as string) || '',
+      options: (msg.options as Array<{ label: string; description: string }>) || [],
+      multi_select: Boolean(msg.multi_select),
+    })
     return
   }
 
@@ -94,8 +104,15 @@ export default function InputArea() {
   const permissionMode = useConfigStore((s) => s.settings.permissionMode)
   const activeProfile = profiles.find((p) => p.id === activeProfileId)
   const currentModel = activeProfile?.modelId || 'deepseek-v4-pro'
+  const sessionList = useSessionStore((s) => s.list)
+  const addSession = useSessionStore((s) => s.addSession)
+  const setActive = useSessionStore((s) => s.setActive)
 
   const { send, status: wsStatus } = useWebSocket(WS_URL, handleIncomingMessage)
+  const sendRef = useRef(send)
+  sendRef.current = send
+  const askUserData = useChatStore((s) => s.askUserData)
+  const setAskUserData = useChatStore((s) => s.setAskUserData)
   const shineRef = useGlassShine()
   const controlsRef = useCardControls({
     resizeEdges: ['left', 'right', 'top', 'bottom'],
@@ -126,8 +143,25 @@ export default function InputArea() {
     // Block if any session is currently streaming
     if (!text || streaming || streamingSessionId) return
 
-    // Use active session ID or generate a new one
-    const sid = activeSessionId || `sess_${Date.now().toString(36)}`
+    // Auto-create session if none active
+    let sid = activeSessionId
+    if (!sid) {
+      let max = 0
+      for (const s of sessionList) {
+        const m = s.title.match(/^New Chat \[(\d+)\]$/)
+        if (m) max = Math.max(max, parseInt(m[1], 10))
+      }
+      const title = `New Chat [${max + 1}]`
+      sid = `sess_${Date.now().toString(36)}`
+      addSession({
+        id: sid,
+        title,
+        model: currentModel,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      })
+      setActive(sid)
+    }
 
     addMessage({
       id: Date.now().toString() + Math.random().toString(36).slice(2),
@@ -156,7 +190,13 @@ export default function InputArea() {
     setStreamingSession(null)
   }, [send, setStreaming, setStreamingSession])
 
+  const handleAskUserAnswer = useCallback((selected: string[]) => {
+    sendRef.current({ type: 'ask_user_response', selected })
+    setAskUserData(null)
+  }, [setAskUserData])
+
   return (
+    <>
     <div ref={controlsRef} className="flex-shrink-0 mx-auto mb-10" style={{ width: '576px' }}>
       <div ref={shineRef} className="glass-card glass-input-bar px-4 py-2.5 w-full h-full">
       <div className="relative z-10">
@@ -189,5 +229,7 @@ export default function InputArea() {
       </div>
       </div>
     </div>
+    <AskUserModal data={askUserData} onAnswer={handleAskUserAnswer} />
+    </>
   )
 }

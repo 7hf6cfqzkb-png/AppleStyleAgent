@@ -348,6 +348,16 @@ body {
   background: var(--body-gradient);
 }
 
+/* ── Text selection ──────────────────────────────────────── */
+::selection {
+  background: rgba(100, 150, 255, 0.30);
+  color: inherit;
+}
+.dark ::selection {
+  background: rgba(100, 150, 255, 0.35);
+  color: inherit;
+}
+
 /* ── Apple-style background blobs ─────────────────────────── */
 body::before {
   content: '';
