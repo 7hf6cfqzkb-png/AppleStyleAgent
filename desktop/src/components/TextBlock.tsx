@@ -8,7 +8,7 @@ interface Props {
 
 export default function TextBlock({ text }: Props) {
   return (
-    <div className="prose prose-invert prose-sm max-w-none text-ui-body leading-relaxed">
+    <div className="prose prose-sm max-w-none text-ui-body leading-relaxed">
       <ReactMarkdown
         components={{
           code({ className, children, ...props }) {
@@ -19,7 +19,7 @@ export default function TextBlock({ text }: Props) {
                 {String(children).replace(/\n$/, '')}
               </SyntaxHighlighter>
             ) : (
-              <code className="bg-white/10 rounded px-1 py-0.5 text-ui-code font-mono" {...props}>
+              <code className="bg-black/8 rounded px-1 py-0.5 text-ui-code font-mono" {...props}>
                 {children}
               </code>
             )

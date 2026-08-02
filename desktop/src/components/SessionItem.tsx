@@ -1,7 +1,7 @@
 import { useState, useCallback } from 'react'
 import { MessageSquare, Trash2 } from 'lucide-react'
 import type { Session } from '../types'
-import { useSessionStore } from '../store'
+import { useSessionStore, useChatStore } from '../store'
 
 interface Props {
   session: Session
@@ -12,6 +12,12 @@ export default function SessionItem({ session, isActive }: Props) {
   const [editing, setEditing] = useState(false)
   const [title, setTitle] = useState(session.title)
   const { setActive, removeSession, renameSession } = useSessionStore()
+  const switchSession = useChatStore((s) => s.switchSession)
+
+  const handleClick = useCallback(() => {
+    setActive(session.id)
+    switchSession(session.id)
+  }, [session.id, setActive, switchSession])
 
   const handleDoubleClick = useCallback(() => {
     setEditing(true)
@@ -26,11 +32,9 @@ export default function SessionItem({ session, isActive }: Props) {
 
   return (
     <div
-      onClick={() => setActive(session.id)}
-      className={`group flex items-center gap-2 px-3 py-2 rounded-lg cursor-pointer transition-all duration-150 ${
-        isActive
-          ? 'bg-white/10 text-ios-text-primary'
-          : 'text-ios-text-secondary hover:bg-white/5 hover:text-ios-text-primary'
+      onClick={handleClick}
+      className={`group flex items-center gap-2 px-3 py-2 rounded-xl cursor-pointer transition-all duration-150 glass-item ${
+        isActive ? 'glass-item-active text-ios-text-primary' : 'text-ios-text-secondary'
       }`}
     >
       <MessageSquare size={14} strokeWidth={1.5} className="shrink-0" />

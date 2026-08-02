@@ -6,12 +6,14 @@ describe('Integration: cross-slice flows', () => {
   beforeEach(() => {
     useChatStore.setState({ messages: [], streaming: false, pendingToolCalls: new Map() })
     useSessionStore.setState({ list: [], activeId: null })
-    useConfigStore.setState({ models: [], currentModel: 'claude-fable-5', settings: { gitlabEnabled: false, browserEnabled: false } })
+    useConfigStore.setState({
+      activeProfileId: '__deepseek_pro__',
+      settings: { gitlabEnabled: false, browserEnabled: false, permissionMode: 'default', theme: 'light' as const },
+    })
     useConnectionStore.setState({ status: 'disconnected', error: null })
   })
 
   it('switching sessions clears messages and loads history', () => {
-    // Simulate user creating a session and chatting
     const sess = { id: 's1', title: 'Chat 1', model: 'claude-fable-5', createdAt: '', updatedAt: '' }
     useSessionStore.getState().addSession(sess)
     useSessionStore.getState().setActive('s1')
@@ -21,15 +23,14 @@ describe('Integration: cross-slice flows', () => {
     })
     expect(useChatStore.getState().messages).toHaveLength(1)
 
-    // Switch to new session — clear and load
     useChatStore.getState().clearMessages()
     useChatStore.getState().loadMessages([])
     expect(useChatStore.getState().messages).toHaveLength(0)
   })
 
-  it('model switch updates config slice independently', () => {
-    useConfigStore.getState().setModel('claude-opus-5')
-    expect(useConfigStore.getState().currentModel).toBe('claude-opus-5')
+  it('profile switch updates config slice independently', () => {
+    useConfigStore.getState().setActiveProfile('__sonnet__')
+    expect(useConfigStore.getState().activeProfileId).toBe('__sonnet__')
     // Chat store unaffected
     expect(useChatStore.getState().messages).toHaveLength(0)
     expect(useSessionStore.getState().list).toHaveLength(0)

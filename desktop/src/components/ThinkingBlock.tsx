@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { ChevronDown, ChevronRight } from 'lucide-react'
 
 interface Props {
   text: string
@@ -8,20 +7,21 @@ interface Props {
 export default function ThinkingBlock({ text }: Props) {
   const [expanded, setExpanded] = useState(false)
 
+  if (!text) return null
+
   return (
-    <div className="my-1">
+    <span className="inline">
       <button
         onClick={() => setExpanded(!expanded)}
-        className="flex items-center gap-1.5 text-ui-caption text-ios-text-secondary hover:text-ios-text-primary transition-colors"
+        className="inline text-[10px] italic text-ios-text-secondary opacity-40 hover:opacity-70 align-baseline"
       >
-        {expanded ? <ChevronDown size={14} strokeWidth={1.5} /> : <ChevronRight size={14} strokeWidth={1.5} />}
-        Thinking
+        thinking…
       </button>
       {expanded && (
-        <div className="mt-1 pl-5 text-ui-caption text-ios-text-secondary whitespace-pre-wrap border-l border-ios-border">
+        <span className="text-[10px] text-ios-text-secondary opacity-50 italic ml-1">
           {text}
-        </div>
+        </span>
       )}
-    </div>
+    </span>
   )
 }

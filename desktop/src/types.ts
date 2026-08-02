@@ -35,13 +35,23 @@ export interface Model {
   available: boolean
 }
 
+export interface ModelProfile {
+  id: string
+  name: string
+  modelId: string
+  apiKey?: string
+  baseUrl?: string
+}
+
+export type PermissionMode = 'default' | 'acceptEdits' | 'bypassPermissions' | 'plan'
+
 export interface AppSettings {
-  anthropicApiKey?: string
-  anthropicBaseUrl?: string
-  maxBudgetUsd?: number
-  maxTurns?: number
+  permissionMode: PermissionMode
   gitlabEnabled: boolean
   browserEnabled: boolean
+  theme: 'light' | 'dark'
+  maxBudgetUsd?: number
+  maxTurns?: number
 }
 
 export type ConnectionStatus = 'connecting' | 'connected' | 'disconnected'
@@ -50,4 +60,5 @@ export interface StreamPayload {
   type: string
   text?: string
   session_id?: string
+  permission_mode?: string
 }
