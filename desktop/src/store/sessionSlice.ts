@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import type { Session } from '../types'
+import { useChatStore } from './chatSlice'
 
 interface SessionState {
   list: Session[]
@@ -17,11 +18,26 @@ export const useSessionStore = create<SessionState>((set) => ({
   setList: (list) => set({ list }),
   setActive: (activeId) => set({ activeId }),
   addSession: (s) => set((state) => ({ list: [s, ...state.list] })),
-  removeSession: (id) =>
+  removeSession: (id) => {
+    const isActive = useSessionStore.getState().activeId === id
+    if (isActive) {
+      const chatState = useChatStore.getState()
+      // Remove this session's cached messages
+      const { [id]: _, ...rest } = chatState.messagesBySession
+      useChatStore.setState({
+        messagesBySession: rest,
+        messages: [],
+        activeSessionId: null,
+        streaming: false,
+        streamingSessionId: null,
+        pendingToolCalls: new Map(),
+      })
+    }
     set((state) => ({
       list: state.list.filter((s) => s.id !== id),
       activeId: state.activeId === id ? null : state.activeId,
-    })),
+    }))
+  },
   renameSession: (id, title) =>
     set((state) => ({
       list: state.list.map((s) => (s.id === id ? { ...s, title } : s)),

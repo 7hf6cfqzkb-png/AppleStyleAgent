@@ -93,7 +93,8 @@ export default function InputArea() {
   const streaming = useChatStore((s) => s.streaming)
   const activeSessionId = useChatStore((s) => s.activeSessionId)
   const streamingSessionId = useChatStore((s) => s.streamingSessionId)
-  const addMessage = useChatStore((s) => s.addMessage)
+  const addMessage = useChatStore((s) => s.addMessageToSession)
+  const switchSession = useChatStore((s) => s.switchSession)
   const setStreaming = useChatStore((s) => s.setStreaming)
   const setStreamingSession = useChatStore((s) => s.setStreamingSession)
   const saveCurrentSession = useChatStore((s) => s.saveCurrentSession)
@@ -143,8 +144,11 @@ export default function InputArea() {
     // Block if any session is currently streaming
     if (!text || streaming || streamingSessionId) return
 
-    // Auto-create session if none active
+    // Auto-create session if none active, or if active session was deleted
     let sid = activeSessionId
+    if (sid && !sessionList.some(s => s.id === sid)) {
+      sid = null
+    }
     if (!sid) {
       let max = 0
       for (const s of sessionList) {
@@ -161,9 +165,10 @@ export default function InputArea() {
         updatedAt: new Date().toISOString(),
       })
       setActive(sid)
+      switchSession(sid)
     }
 
-    addMessage({
+    addMessage(sid, {
       id: Date.now().toString() + Math.random().toString(36).slice(2),
       type: 'assistant',
       text,
@@ -181,14 +186,19 @@ export default function InputArea() {
       body: JSON.stringify({ permission_mode: permissionMode }),
     }).catch(() => {})
     send({ type: 'prompt', text, model: currentModel, session_id: sid })
-  }, [value, streaming, activeSessionId, addMessage, send, setStreaming, setStreamingSession, currentModel, permissionMode])
+  }, [value, streaming, activeSessionId, addMessage, send, setStreaming, setStreamingSession, currentModel, permissionMode, sessionList, addSession, setActive, switchSession])
 
   const handleStop = useCallback(() => {
     send({ type: 'stop' })
-    fetch('http://localhost:8000/stop', { method: 'POST' }).catch(() => {})
+    const sid = streamingSessionId || activeSessionId
+    fetch('http://localhost:8000/stop', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ session_id: sid || '' }),
+    }).catch(() => {})
     setStreaming(false)
     setStreamingSession(null)
-  }, [send, setStreaming, setStreamingSession])
+  }, [send, setStreaming, setStreamingSession, activeSessionId, streamingSessionId])
 
   const handleAskUserAnswer = useCallback((selected: string[]) => {
     sendRef.current({ type: 'ask_user_response', selected })
