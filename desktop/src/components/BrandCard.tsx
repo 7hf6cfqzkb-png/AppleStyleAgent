@@ -12,7 +12,7 @@ export default function BrandCard({ logoSrc }: Props) {
   return (
     <div
       ref={controlsRef}
-      className="absolute top-5 left-5 z-30"
+      className="absolute top-12 left-5 z-40"
     >
       <div
         ref={shineRef}

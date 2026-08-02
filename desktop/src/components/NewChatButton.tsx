@@ -1,16 +1,27 @@
 import { PenSquare } from 'lucide-react'
 import { useSessionStore, useChatStore } from '../store'
 
+function getNextNum(list: { title: string }[]): number {
+  let max = 0
+  for (const s of list) {
+    const m = s.title.match(/^New Chat \[(\d+)\]$/)
+    if (m) max = Math.max(max, parseInt(m[1], 10))
+  }
+  return max + 1
+}
+
 export default function NewChatButton() {
+  const list = useSessionStore((s) => s.list)
   const addSession = useSessionStore((s) => s.addSession)
   const setActive = useSessionStore((s) => s.setActive)
   const switchSession = useChatStore((s) => s.switchSession)
 
   const handleNew = () => {
+    const num = getNextNum(list)
     const id = `sess_${Date.now().toString(36)}`
     addSession({
       id,
-      title: 'Create New Chat',
+      title: `New Chat [${num}]`,
       model: 'claude-fable-5',
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
@@ -22,10 +33,10 @@ export default function NewChatButton() {
   return (
     <button
       onClick={handleNew}
-      className="flex items-center gap-2 w-full px-3 py-2 rounded-xl text-ui-body
+      className="flex items-center gap-2 w-full px-3 py-2.5 rounded-xl text-ui-body
                  glass-item text-ios-text-primary transition-all duration-150"
     >
-      <PenSquare size={14} strokeWidth={1.5} />
+      <PenSquare size={15} strokeWidth={1.5} />
       Create New Chat
     </button>
   )

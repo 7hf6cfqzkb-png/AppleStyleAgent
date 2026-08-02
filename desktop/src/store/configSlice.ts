@@ -20,6 +20,7 @@ interface ConfigState {
   removeProfile: (id: string) => void
   setPermissionMode: (mode: PermissionMode) => void
   setTheme: (theme: 'light' | 'dark') => void
+  setGlassAlpha: (glassAlpha: number) => void
   updateSettings: (patch: Partial<AppSettings>) => void
   openSettings: () => void
   closeSettings: () => void
@@ -36,7 +37,7 @@ function getInitialTheme(): 'light' | 'dark' {
 export const useConfigStore = create<ConfigState>((set) => ({
   profiles: DEFAULT_PROFILES,
   activeProfileId: '__deepseek_pro__',
-  settings: { gitlabEnabled: false, browserEnabled: false, permissionMode: 'default', theme: getInitialTheme() },
+  settings: { gitlabEnabled: false, browserEnabled: false, permissionMode: 'default', theme: getInitialTheme(), glassAlpha: 100 },
   settingsOpen: false,
 
   setActiveProfile: (activeProfileId) => set({ activeProfileId }),
@@ -62,6 +63,9 @@ export const useConfigStore = create<ConfigState>((set) => ({
     localStorage.setItem('theme', theme)
     set((state) => ({ settings: { ...state.settings, theme } }))
   },
+
+  setGlassAlpha: (glassAlpha) =>
+    set((state) => ({ settings: { ...state.settings, glassAlpha } })),
 
   updateSettings: (patch) =>
     set((state) => ({ settings: { ...state.settings, ...patch } })),

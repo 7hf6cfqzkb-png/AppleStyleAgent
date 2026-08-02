@@ -8,7 +8,7 @@ describe('Integration: cross-slice flows', () => {
     useSessionStore.setState({ list: [], activeId: null })
     useConfigStore.setState({
       activeProfileId: '__deepseek_pro__',
-      settings: { gitlabEnabled: false, browserEnabled: false, permissionMode: 'default', theme: 'light' as const },
+      settings: { gitlabEnabled: false, browserEnabled: false, permissionMode: 'default', theme: 'light' as const, glassAlpha: 100 },
     })
     useConnectionStore.setState({ status: 'disconnected', error: null })
   })

@@ -72,7 +72,7 @@ describe('ConfigStore', () => {
   beforeEach(() => {
     useConfigStore.setState({
       activeProfileId: '__deepseek_pro__',
-      settings: { gitlabEnabled: false, browserEnabled: false, permissionMode: 'default', theme: 'light' as const },
+      settings: { gitlabEnabled: false, browserEnabled: false, permissionMode: 'default', theme: 'light' as const, glassAlpha: 100 },
     })
   })
 

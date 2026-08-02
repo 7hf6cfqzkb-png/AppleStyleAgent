@@ -21,7 +21,7 @@ export default function AssistantMessage({ message }: Props) {
       transition={{ type: 'spring', stiffness: 400, damping: 30 }}
       className="flex justify-start px-4 py-0.5"
     >
-      <div className="max-w-[85%] px-4 py-1.5 text-black min-w-0 break-words">
+      <div className="max-w-[85%] px-4 py-1.5 text-ios-text-primary min-w-0 break-words">
         {(message.type === 'assistant' || message.type === 'error') && (
           <TextBlock text={message.text || message.message || ''} />
         )}

@@ -18,6 +18,7 @@ interface Props {
 export default function ModelSwitcher({ onOpenSettings }: Props) {
   const { profiles, activeProfileId, setActiveProfile, settings, setPermissionMode } = useConfigStore()
   const [open, setOpen] = useState(false)
+  const [dropUp, setDropUp] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
 
   const activeProfile = profiles.find((p) => p.id === activeProfileId)
@@ -31,11 +32,21 @@ export default function ModelSwitcher({ onOpenSettings }: Props) {
     return () => document.removeEventListener('mousedown', handler)
   }, [])
 
+  const handleToggle = () => {
+    if (!open && ref.current) {
+      const rect = ref.current.getBoundingClientRect()
+      // Estimate dropdown height: ~45px per profile + 30px separator/footer
+      const estHeight = profiles.length * 45 + 40
+      setDropUp(rect.bottom + estHeight > window.innerHeight - 20)
+    }
+    setOpen(!open)
+  }
+
   return (
     <div ref={ref} className="relative flex items-center gap-1.5">
       {/* Model selector */}
       <button
-        onClick={() => setOpen(!open)}
+        onClick={handleToggle}
         className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-ui-caption
                    glass-item text-ios-text-primary transition-all duration-150"
       >
@@ -65,11 +76,11 @@ export default function ModelSwitcher({ onOpenSettings }: Props) {
       <AnimatePresence>
         {open && (
           <motion.div
-            initial={{ opacity: 0, y: -4, scale: 0.96 }}
+            initial={{ opacity: 0, y: dropUp ? 4 : -4, scale: 0.96 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -4, scale: 0.96 }}
+            exit={{ opacity: 0, y: dropUp ? 4 : -4, scale: 0.96 }}
             transition={{ type: 'spring', stiffness: 300, damping: 25 }}
-            className="absolute top-full mt-1 left-0 glass-panel rounded-xl p-1.5 min-w-[260px] z-10"
+            className={`absolute left-0 glass-panel rounded-xl p-1.5 min-w-[260px] z-50 ${dropUp ? 'bottom-full mb-1' : 'top-full mt-1'}`}
           >
             {profiles.map((p) => (
               <button
