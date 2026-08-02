@@ -15,7 +15,34 @@ from your_agent.memory.tools import build_memory_tools
 def build_system_prompt(cfg: AgentConfig) -> dict:
     """Build the system_prompt value: preset + memory index append."""
     index = read_index(cfg.memory_dir)
-    append = f"\n\n## Long-Term Memory Index\n\n{index}" if index else ""
+    append = ""
+    if index:
+        append += f"\n\n## Long-Term Memory Index\n\n{index}"
+
+    # [ASK_USER] marker instructions
+    append += """
+## Interactive User Questions
+
+When you need to ask the user a multiple-choice question, output a structured block:
+
+[ASK_USER]
+Question: <your question here>
+Options:
+- label: Option 1
+  description: What this option means
+- label: Option 2
+  description: What this option means
+MultiSelect: false
+[/ASK_USER]
+
+Rules:
+- Use ONLY when you genuinely need user input to proceed
+- Options: 2-4 items, each with a short label and one-line description
+- MultiSelect: true if user can select multiple, false for single choice
+- After the [/ASK_USER] marker, STOP and wait — do not continue until you receive the user's response
+- The user's selected answer(s) will be provided back to you
+"""
+
     return {
         "type": "preset",
         "preset": "claude_code",

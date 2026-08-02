@@ -1,6 +1,12 @@
 import { create } from 'zustand'
 import type { Message, ToolCall } from '../types'
 
+interface AskUserPayload {
+  question: string
+  options: { label: string; description: string }[]
+  multi_select: boolean
+}
+
 interface ChatState {
   messages: Message[]
   messagesBySession: Record<string, Message[]>
@@ -8,6 +14,7 @@ interface ChatState {
   streaming: boolean
   streamingSessionId: string | null
   pendingToolCalls: Map<string, ToolCall>
+  askUserData: AskUserPayload | null
   addMessage: (msg: Message) => void
   addMessageToSession: (sessionId: string, msg: Message) => void
   mergeThinking: (text: string) => void
@@ -19,6 +26,7 @@ interface ChatState {
   loadMessages: (msgs: Message[]) => void
   switchSession: (sessionId: string) => void
   saveCurrentSession: () => void
+  setAskUserData: (data: AskUserPayload | null) => void
 }
 
 export const useChatStore = create<ChatState>((set, get) => ({
@@ -28,6 +36,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
   streaming: false,
   streamingSessionId: null,
   pendingToolCalls: new Map(),
+  askUserData: null,
   addMessage: (msg) =>
     set((state) => ({ messages: [...state.messages, msg] })),
   addMessageToSession: (sessionId, msg) => {
@@ -121,4 +130,6 @@ export const useChatStore = create<ChatState>((set, get) => ({
       })
     }
   },
+
+  setAskUserData: (askUserData) => set({ askUserData }),
 }))

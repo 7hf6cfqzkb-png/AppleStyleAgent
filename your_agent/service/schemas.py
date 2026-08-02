@@ -15,7 +15,7 @@ class PromptRequest(BaseModel):
 
 class StreamMessage(BaseModel):
     """Outbound: server streams this to client over WebSocket."""
-    type: Literal["thinking", "tool_call", "tool_result", "assistant", "done", "error"]
+    type: Literal["thinking", "tool_call", "tool_result", "assistant", "done", "error", "ask_user"]
     text: str | None = None
     tool: str | None = None
     input: dict[str, Any] | None = None
@@ -24,6 +24,10 @@ class StreamMessage(BaseModel):
     session_id: str | None = None
     message: str | None = None
     cost_usd: float | None = None
+    # ask_user fields
+    question: str | None = None
+    options: list[dict[str, str]] | None = None
+    multi_select: bool = False
 
 
 # ── REST Response Models ────────────────────────────────────────

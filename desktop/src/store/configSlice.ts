@@ -52,7 +52,7 @@ export const useConfigStore = create<ConfigState>((set) => ({
 
   removeProfile: (id) =>
     set((state) => ({
-      profiles: state.profiles.filter((p) => !p.id.startsWith('__') || p.id !== id),
+      profiles: state.profiles.filter((p) => p.id.startsWith('__') || p.id !== id),
       activeProfileId: state.activeProfileId === id ? '__deepseek_pro__' : state.activeProfileId,
     })),
 

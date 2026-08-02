@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import json
 import logging
+import re
+import asyncio
 
 from claude_agent_sdk.types import (
     AssistantMessage,
@@ -31,6 +33,11 @@ SdkMessage = (
     AssistantMessage | ResultMessage | StreamEvent | SystemMessage | UserMessage
 )
 
+# Pattern to detect [ASK_USER] ... [/ASK_USER] blocks in assistant text
+ASK_USER_RE = re.compile(
+    r'\[ASK_USER\]\s*\n(.*?)\n\s*\[/ASK_USER\]', re.DOTALL
+)
+
 
 def _block_content_to_text(block) -> str:
     """Extract text content from an SDK content block."""
@@ -46,6 +53,46 @@ def _block_content_to_text(block) -> str:
             return "\n".join(str(item) for item in c)
         return str(c) if c else ""
     return ""
+
+
+def _parse_ask_user(text: str) -> dict | None:
+    """Try to extract an [ASK_USER] marker from text. Returns parsed dict or None."""
+    m = ASK_USER_RE.search(text)
+    if not m:
+        return None
+    body = m.group(1)
+    question = ""
+    options = []
+    multi_select = False
+    for line in body.split("\n"):
+        line = line.strip()
+        if line.startswith("Question:"):
+            question = line[len("Question:"):].strip()
+        elif line.startswith("- label:") or line.startswith("- label："):
+            # Extract label
+            label = line.split(":", 1)[1].strip() if ":" in line else line.split("：", 1)[1].strip()
+            options.append({"label": label, "description": ""})
+        elif line.startswith("description:") or line.startswith("description："):
+            desc = line.split(":", 1)[1].strip() if ":" in line else line.split("：", 1)[1].strip()
+            if options:
+                options[-1]["description"] = desc
+        elif line.startswith("MultiSelect:"):
+            val = line.split(":", 1)[1].strip().lower()
+            multi_select = val == "true"
+
+    if not question or not options:
+        return None
+
+    return {
+        "question": question,
+        "options": options,
+        "multi_select": multi_select,
+    }
+
+
+def _strip_ask_user_markers(text: str) -> str:
+    """Remove [ASK_USER] blocks from text, returning clean text for display."""
+    return ASK_USER_RE.sub("", text).strip()
 
 
 def format_sdk_message(msg: SdkMessage) -> StreamMessage | None:
@@ -122,6 +169,22 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
         agent = None
         stop_flag = False
 
+        async def _send_ask_user_and_wait(parsed: dict) -> dict | None:
+            """Send ask_user to client and wait for response. Returns selected answers or None."""
+            await websocket.send_json({
+                "type": "ask_user",
+                "question": parsed["question"],
+                "options": parsed["options"],
+                "multi_select": parsed.get("multi_select", False),
+            })
+            try:
+                resp = await asyncio.wait_for(websocket.receive_json(), timeout=300.0)
+                if resp.get("type") == "ask_user_response":
+                    return resp
+            except asyncio.TimeoutError:
+                pass
+            return None
+
         try:
             async for raw in websocket.iter_json():
                 msg_type = raw.get("type")
@@ -150,20 +213,41 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                     try:
                         async with Agent(config) as agent_instance:
                             agent = agent_instance
+                            pending_text = ""
                             async for sdk_msg in agent.stream(prompt_text):
                                 if stop_flag or is_stop_requested(session_id):
                                     break
                                 ui_msg = format_sdk_message(sdk_msg)
                                 if ui_msg is not None:
+                                    # Check assistant text for [ASK_USER] markers
+                                    if ui_msg.type == "assistant" and ui_msg.text:
+                                        pending_text += ui_msg.text
+                                        parsed = _parse_ask_user(pending_text)
+                                        if parsed:
+                                            # Send the text BEFORE the marker
+                                            clean = _strip_ask_user_markers(pending_text)
+                                            if clean:
+                                                clean_msg = StreamMessage(type="assistant", text=clean)
+                                                await websocket.send_json(
+                                                    clean_msg.model_dump(exclude_none=True)
+                                                )
+                                            # Now ask the user
+                                            answer = await _send_ask_user_and_wait(parsed)
+                                            pending_text = ""
+                                            if answer:
+                                                # Feed answer back as new prompt (append to existing session)
+                                                selected = answer.get("selected", [])
+                                                feedback = f"User selected: {', '.join(selected) if selected else '(none)'}"
+                                                prompt_text = f"[USER_RESPONSE] {feedback}\n\nContinue based on the user's selection above."
+                                                # Break out of current stream and start a new one
+                                                break
+                                            continue
+
                                     await websocket.send_json(
                                         ui_msg.model_dump(exclude_none=True)
                                     )
                                     # Persist non-ephemeral messages
                                     if ui_msg.type not in ("done",):
-                                        # Map the UI protocol type to the DB's
-                                        # allowed CHECK constraint values
-                                        # ('text','thinking','tool_call',
-                                        #  'tool_result','error').
                                         db_type = (
                                             "text" if ui_msg.type == "assistant" else ui_msg.type
                                         )
@@ -175,6 +259,32 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                                                 ui_msg.model_dump(exclude_none=True)
                                             ),
                                         )
+
+                        # If we broke out for ASK_USER, restart stream with user response
+                        if prompt_text.startswith("[USER_RESPONSE]"):
+                            async with Agent(config) as agent_instance:
+                                agent = agent_instance
+                                async for sdk_msg in agent.stream(prompt_text):
+                                    if stop_flag or is_stop_requested(session_id):
+                                        break
+                                    ui_msg = format_sdk_message(sdk_msg)
+                                    if ui_msg is not None:
+                                        await websocket.send_json(
+                                            ui_msg.model_dump(exclude_none=True)
+                                        )
+                                        if ui_msg.type not in ("done",):
+                                            db_type = (
+                                                "text" if ui_msg.type == "assistant" else ui_msg.type
+                                            )
+                                            await session_manager.save_message(
+                                                session_id,
+                                                "assistant",
+                                                db_type,
+                                                json.dumps(
+                                                    ui_msg.model_dump(exclude_none=True)
+                                                ),
+                                            )
+
                     except BudgetExhaustedError as e:
                         await websocket.send_json(
                             StreamMessage(
