@@ -1,15 +1,79 @@
-import { X, FileText, RefreshCw } from 'lucide-react'
+import { X, Plus, Trash2, Edit3, Check, Globe, GitBranch } from 'lucide-react'
 import { motion } from 'framer-motion'
 import { useConfigStore } from '../store'
-import ModelSwitcher from './ModelSwitcher'
+import { useState } from 'react'
+import type { ModelProfile } from '../types'
 
 interface Props {
   open: boolean
   onClose: () => void
 }
 
+const PERMISSION_OPTIONS: { mode: string; label: string }[] = [
+  { mode: 'default', label: 'Default' },
+  { mode: 'acceptEdits', label: 'Accept Edits' },
+  { mode: 'bypassPermissions', label: 'Super Power' },
+  { mode: 'plan', label: 'Plan Only' },
+]
+
 export default function SettingsPanel({ open: _open, onClose }: Props) {
-  const { settings, updateSettings } = useConfigStore()
+  const {
+    profiles, activeProfileId, setActiveProfile,
+    addProfile, updateProfile, removeProfile,
+    settings, updateSettings, setPermissionMode,
+  } = useConfigStore()
+
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const [adding, setAdding] = useState(false)
+  const [form, setForm] = useState({ name: '', modelId: '', apiKey: '', baseUrl: '' })
+
+  const isDefault = (id: string) => id.startsWith('__')
+
+  const startEdit = (p: ModelProfile) => {
+    setForm({ name: p.name, modelId: p.modelId, apiKey: p.apiKey || '', baseUrl: p.baseUrl || '' })
+    setEditingId(p.id)
+    setAdding(false)
+  }
+
+  const startAdd = () => {
+    setForm({ name: '', modelId: '', apiKey: '', baseUrl: '' })
+    setAdding(true)
+    setEditingId(null)
+  }
+
+  const handleSave = () => {
+    if (!form.name.trim() || !form.modelId.trim()) return
+    if (editingId) {
+      updateProfile(editingId, {
+        name: form.name.trim(),
+        modelId: form.modelId.trim(),
+        apiKey: form.apiKey.trim() || undefined,
+        baseUrl: form.baseUrl.trim() || undefined,
+      })
+      setEditingId(null)
+    } else {
+      addProfile({
+        id: `custom_${Date.now().toString(36)}`,
+        name: form.name.trim(),
+        modelId: form.modelId.trim(),
+        apiKey: form.apiKey.trim() || undefined,
+        baseUrl: form.baseUrl.trim() || undefined,
+      })
+      setAdding(false)
+    }
+    setForm({ name: '', modelId: '', apiKey: '', baseUrl: '' })
+  }
+
+  const handleCancel = () => {
+    setEditingId(null)
+    setAdding(false)
+    setForm({ name: '', modelId: '', apiKey: '', baseUrl: '' })
+  }
+
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter') handleSave()
+    if (e.key === 'Escape') handleCancel()
+  }
 
   return (
     <motion.div
@@ -23,56 +87,142 @@ export default function SettingsPanel({ open: _open, onClose }: Props) {
         initial={{ opacity: 0, scale: 0.95, y: 20 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         transition={{ type: 'spring', stiffness: 300, damping: 25 }}
-        className="glass-panel rounded-2xl w-[420px] max-h-[80vh] overflow-y-auto"
+        className="glass-panel rounded-2xl w-[480px] max-h-[85vh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-ios-border">
+        <div className="flex items-center justify-between px-6 py-4" style={{ borderBottom: '0.5px solid rgba(0,0,0,0.08)' }}>
           <h2 className="text-ui-title">Settings</h2>
           <button onClick={onClose} className="p-1 rounded-full hover:bg-white/10 transition-colors">
             <X size={16} strokeWidth={1.5} />
           </button>
         </div>
 
-        {/* Content */}
         <div className="px-6 py-4 space-y-6">
-          {/* API Section */}
+          {/* Model Profiles */}
           <section>
-            <h3 className="text-ui-caption text-ios-text-secondary uppercase tracking-wider mb-3">API</h3>
-            <div className="space-y-3">
-              <label className="block text-ui-caption text-ios-text-secondary">
-                API Key
-                <input
-                  type="password"
-                  value={settings.anthropicApiKey || ''}
-                  onChange={(e) => updateSettings({ anthropicApiKey: e.target.value })}
-                  className="mt-1 w-full bg-white/5 rounded-lg px-3 py-2 text-ui-body text-ios-text-primary outline-none focus:ring-1 focus:ring-white/20"
-                  placeholder="sk-..."
-                />
-              </label>
-              <label className="block text-ui-caption text-ios-text-secondary">
-                Base URL
-                <input
-                  type="text"
-                  value={settings.anthropicBaseUrl || ''}
-                  onChange={(e) => updateSettings({ anthropicBaseUrl: e.target.value })}
-                  className="mt-1 w-full bg-white/5 rounded-lg px-3 py-2 text-ui-body text-ios-text-primary outline-none focus:ring-1 focus:ring-white/20"
-                  placeholder="https://api.anthropic.com"
-                />
-              </label>
-              <div>
-                <span className="text-ui-caption text-ios-text-secondary">Model</span>
-                <div className="mt-1">
-                  <ModelSwitcher />
+            <h3 className="text-ui-caption text-ios-text-secondary uppercase tracking-wider mb-3">Model Profiles</h3>
+            <div className="space-y-2">
+              {profiles.map((p) => (
+                <div key={p.id}>
+                  {editingId === p.id ? (
+                    <ProfileForm
+                      form={form}
+                      setForm={setForm}
+                      onSave={handleSave}
+                      onCancel={handleCancel}
+                      onKeyDown={handleKeyDown}
+                    />
+                  ) : (
+                    <div
+                      onClick={() => setActiveProfile(p.id)}
+                      className={`flex items-center gap-3 px-3 py-2.5 rounded-xl cursor-pointer transition-all glass-item ${
+                        p.id === activeProfileId ? 'glass-item-active' : ''
+                      }`}
+                    >
+                      <div className="flex-1 min-w-0">
+                        <div className="text-ui-caption text-ios-text-primary truncate">{p.name}</div>
+                        <div className="text-[10px] text-ios-text-secondary font-mono truncate">{p.modelId}</div>
+                        {p.baseUrl && (
+                          <div className="text-[9px] text-ios-text-secondary opacity-50 truncate mt-0.5">{p.baseUrl}</div>
+                        )}
+                      </div>
+                      {!isDefault(p.id) && (
+                        <>
+                          <button
+                            onClick={(e) => { e.stopPropagation(); startEdit(p) }}
+                            className="p-1 text-ios-text-secondary hover:text-ios-text-primary transition-colors"
+                          >
+                            <Edit3 size={12} strokeWidth={1.5} />
+                          </button>
+                          <button
+                            onClick={(e) => { e.stopPropagation(); removeProfile(p.id) }}
+                            className="p-1 text-ios-text-secondary hover:text-red-400 transition-colors"
+                          >
+                            <Trash2 size={12} strokeWidth={1.5} />
+                          </button>
+                        </>
+                      )}
+                      {isDefault(p.id) && (
+                        <span className="text-[9px] text-ios-text-secondary opacity-40">built-in</span>
+                      )}
+                    </div>
+                  )}
                 </div>
-              </div>
+              ))}
+
+              {adding ? (
+                <ProfileForm
+                  form={form}
+                  setForm={setForm}
+                  onSave={handleSave}
+                  onCancel={handleCancel}
+                  onKeyDown={handleKeyDown}
+                />
+              ) : (
+                <button
+                  onClick={startAdd}
+                  className="flex items-center gap-2 w-full px-3 py-2.5 rounded-xl text-ui-caption
+                             glass-item text-ios-text-secondary transition-all duration-150"
+                >
+                  <Plus size={14} strokeWidth={1.5} />
+                  Add Profile
+                </button>
+              )}
             </div>
           </section>
 
-          {/* Budget Section */}
+          {/* Permission Mode */}
+          <section>
+            <h3 className="text-ui-caption text-ios-text-secondary uppercase tracking-wider mb-3">Permission</h3>
+            <div className="flex gap-2">
+              {PERMISSION_OPTIONS.map(({ mode, label }) => (
+                <button
+                  key={mode}
+                  onClick={() => setPermissionMode(mode as typeof settings.permissionMode)}
+                  className={`px-3 py-1.5 rounded-lg text-ui-caption transition-all ${
+                    settings.permissionMode === mode
+                      ? 'bg-white/20 text-ios-text-primary'
+                      : 'glass-item text-ios-text-secondary'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </section>
+
+          {/* Tools */}
+          <section>
+            <h3 className="text-ui-caption text-ios-text-secondary uppercase tracking-wider mb-3">Tools</h3>
+            <div className="space-y-2">
+              <label className="flex items-center gap-3 px-3 py-2 rounded-xl glass-item text-ui-body text-ios-text-primary">
+                <input
+                  type="checkbox"
+                  checked={settings.gitlabEnabled}
+                  onChange={(e) => updateSettings({ gitlabEnabled: e.target.checked })}
+                  className="rounded"
+                />
+                <GitBranch size={14} strokeWidth={1.5} />
+                GitLab
+              </label>
+              <label className="flex items-center gap-3 px-3 py-2 rounded-xl glass-item text-ui-body text-ios-text-primary">
+                <input
+                  type="checkbox"
+                  checked={settings.browserEnabled}
+                  onChange={(e) => updateSettings({ browserEnabled: e.target.checked })}
+                  className="rounded"
+                />
+                <Globe size={14} strokeWidth={1.5} />
+                Browser
+              </label>
+            </div>
+          </section>
+
+          {/* Budget */}
           <section>
             <h3 className="text-ui-caption text-ios-text-secondary uppercase tracking-wider mb-3">Budget</h3>
-            <div className="space-y-3">
+            <div className="grid grid-cols-2 gap-3">
               <label className="block text-ui-caption text-ios-text-secondary">
                 Max Budget (USD)
                 <input
@@ -95,45 +245,73 @@ export default function SettingsPanel({ open: _open, onClose }: Props) {
               </label>
             </div>
           </section>
-
-          {/* Tools Section */}
-          <section>
-            <h3 className="text-ui-caption text-ios-text-secondary uppercase tracking-wider mb-3">Tools</h3>
-            <div className="space-y-2">
-              <label className="flex items-center gap-3 text-ui-body text-ios-text-primary">
-                <input
-                  type="checkbox"
-                  checked={settings.gitlabEnabled}
-                  onChange={(e) => updateSettings({ gitlabEnabled: e.target.checked })}
-                  className="rounded"
-                />
-                GitLab
-              </label>
-              <label className="flex items-center gap-3 text-ui-body text-ios-text-primary">
-                <input
-                  type="checkbox"
-                  checked={settings.browserEnabled}
-                  onChange={(e) => updateSettings({ browserEnabled: e.target.checked })}
-                  className="rounded"
-                />
-                Browser
-              </label>
-            </div>
-          </section>
-
-          {/* Actions */}
-          <section className="space-y-2 pt-2 border-t border-ios-border">
-            <button className="flex items-center gap-2 w-full px-3 py-2.5 rounded-lg text-ui-body text-ios-text-primary hover:bg-white/5 transition-colors">
-              <FileText size={16} strokeWidth={1.5} />
-              Open Config File
-            </button>
-            <button className="flex items-center gap-2 w-full px-3 py-2.5 rounded-lg text-ui-body text-ios-text-primary hover:bg-white/5 transition-colors">
-              <RefreshCw size={16} strokeWidth={1.5} />
-              Reload Config
-            </button>
-          </section>
         </div>
       </motion.div>
     </motion.div>
+  )
+}
+
+/** Inline form for adding/editing a model profile */
+function ProfileForm({
+  form, setForm, onSave, onCancel, onKeyDown,
+}: {
+  form: { name: string; modelId: string; apiKey: string; baseUrl: string }
+  setForm: (f: typeof form) => void
+  onSave: () => void
+  onCancel: () => void
+  onKeyDown: (e: React.KeyboardEvent) => void
+}) {
+  return (
+    <div className="space-y-2 p-3 rounded-xl glass-item">
+      <input
+        type="text"
+        value={form.name}
+        onChange={(e) => setForm({ ...form, name: e.target.value })}
+        onKeyDown={onKeyDown}
+        placeholder="Display name (e.g. My DeepSeek)"
+        className="w-full bg-white/5 rounded-lg px-3 py-2 text-ui-caption text-ios-text-primary outline-none focus:ring-1 focus:ring-white/20"
+        autoFocus
+      />
+      <input
+        type="text"
+        value={form.modelId}
+        onChange={(e) => setForm({ ...form, modelId: e.target.value })}
+        onKeyDown={onKeyDown}
+        placeholder="Model ID (e.g. deepseek-v4-pro)"
+        className="w-full bg-white/5 rounded-lg px-3 py-2 text-ui-caption text-ios-text-primary outline-none focus:ring-1 focus:ring-white/20"
+      />
+      <input
+        type="password"
+        value={form.apiKey}
+        onChange={(e) => setForm({ ...form, apiKey: e.target.value })}
+        onKeyDown={onKeyDown}
+        placeholder="API Key (optional, overrides global)"
+        className="w-full bg-white/5 rounded-lg px-3 py-2 text-ui-caption text-ios-text-primary outline-none focus:ring-1 focus:ring-white/20"
+      />
+      <input
+        type="text"
+        value={form.baseUrl}
+        onChange={(e) => setForm({ ...form, baseUrl: e.target.value })}
+        onKeyDown={onKeyDown}
+        placeholder="Base URL (optional, overrides global)"
+        className="w-full bg-white/5 rounded-lg px-3 py-2 text-ui-caption text-ios-text-primary outline-none focus:ring-1 focus:ring-white/20"
+      />
+      <div className="flex gap-2">
+        <button
+          onClick={onSave}
+          disabled={!form.name.trim() || !form.modelId.trim()}
+          className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white/15 text-ui-caption text-ios-text-primary hover:bg-white/25 disabled:opacity-30 transition-colors"
+        >
+          <Check size={14} strokeWidth={1.5} />
+          Save
+        </button>
+        <button
+          onClick={onCancel}
+          className="px-3 py-2 rounded-lg text-ui-caption text-ios-text-secondary hover:text-ios-text-primary transition-colors"
+        >
+          Cancel
+        </button>
+      </div>
+    </div>
   )
 }

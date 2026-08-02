@@ -1,8 +1,10 @@
-import { useState, useCallback, useEffect } from 'react'
+import { useState, useCallback, useEffect, useRef } from 'react'
 import { ArrowUp } from 'lucide-react'
-import { useChatStore, useConnectionStore } from '../store'
+import { useChatStore, useConnectionStore, useConfigStore } from '../store'
 import { showToast } from './Toast'
 import { useWebSocket } from '../hooks/useWebSocket'
+import { useGlassShine } from '../hooks/useGlassShine'
+import { useCardControls } from '../hooks/useCardControls'
 import TextInput from './TextInput'
 import StopButton from './StopButton'
 import ModelSwitcher from './ModelSwitcher'
@@ -10,56 +12,122 @@ import ContextIndicator from './ContextIndicator'
 
 const WS_URL = import.meta.env.VITE_WS_URL || 'ws://localhost:8000/ws/chat'
 
+// These are hoisted outside the component so the WS callback never sees stale closures
+function handleIncomingMessage(data: Record<string, unknown>) {
+  const state = useChatStore.getState()
+  const msg = data
+  const msgSessionId = (msg.session_id as string) || state.streamingSessionId
+
+  if (msg.type === 'done') {
+    const finishedId = (msg.session_id as string) || state.streamingSessionId
+    if (finishedId && state.activeSessionId === finishedId) {
+      state.saveCurrentSession()
+    }
+    state.setStreaming(false)
+    state.setStreamingSession(null)
+    return
+  }
+
+  if (msg.type === 'error') {
+    state.setStreaming(false)
+    state.setStreamingSession(null)
+    const errorMsg = {
+      id: Date.now().toString() + Math.random().toString(36).slice(2),
+      type: 'error' as const,
+      text: (msg.message as string) || 'Unknown error',
+      message: (msg.message as string) || 'Unknown error',
+      costUsd: msg.cost_usd as number | undefined,
+      role: 'assistant' as const,
+      timestamp: new Date().toISOString(),
+    }
+    if (msgSessionId) {
+      state.addMessageToSession(msgSessionId, errorMsg)
+    } else {
+      state.addMessage(errorMsg)
+    }
+    showToast((msg.message as string) || 'Error', 'error')
+    return
+  }
+
+  if (msg.type === 'thinking') {
+    const thinkingText = (msg.text as string) || ''
+    if (msgSessionId) {
+      state.mergeThinkingToSession(msgSessionId, thinkingText)
+    } else {
+      state.mergeThinking(thinkingText)
+    }
+    return
+  }
+
+  const newMsg = {
+    id: Date.now().toString() + Math.random().toString(36).slice(2),
+    type: msg.type as string as 'thinking' | 'tool_call' | 'tool_result' | 'assistant',
+    text: (msg.text as string) || '',
+    tool: msg.tool as string | undefined,
+    input: msg.input as Record<string, unknown> | undefined,
+    output: msg.output as string | undefined,
+    toolUseId: msg.tool_use_id as string | undefined,
+    role: 'assistant' as const,
+    timestamp: new Date().toISOString(),
+  }
+
+  if (msgSessionId) {
+    state.addMessageToSession(msgSessionId, newMsg)
+  } else {
+    state.addMessage(newMsg)
+  }
+}
+
 export default function InputArea() {
   const [value, setValue] = useState('')
   const streaming = useChatStore((s) => s.streaming)
+  const activeSessionId = useChatStore((s) => s.activeSessionId)
+  const streamingSessionId = useChatStore((s) => s.streamingSessionId)
   const addMessage = useChatStore((s) => s.addMessage)
   const setStreaming = useChatStore((s) => s.setStreaming)
+  const setStreamingSession = useChatStore((s) => s.setStreamingSession)
+  const saveCurrentSession = useChatStore((s) => s.saveCurrentSession)
   const status = useConnectionStore((s) => s.status)
+  const setStatus = useConnectionStore((s) => s.setStatus)
+  const profiles = useConfigStore((s) => s.profiles)
+  const activeProfileId = useConfigStore((s) => s.activeProfileId)
+  const permissionMode = useConfigStore((s) => s.settings.permissionMode)
+  const activeProfile = profiles.find((p) => p.id === activeProfileId)
+  const currentModel = activeProfile?.modelId || 'deepseek-v4-pro'
 
-  const { send, lastMessage } = useWebSocket(WS_URL)
+  const { send, status: wsStatus } = useWebSocket(WS_URL, handleIncomingMessage)
+  const shineRef = useGlassShine()
+  const controlsRef = useCardControls({
+    resizeEdges: ['left', 'right', 'top', 'bottom'],
+    minWidth: 320,
+    maxWidth: 800,
+    minHeight: 80,
+    maxHeight: 400,
+    storageKey: 'input',
+    defaultW: 576,
+  })
 
-  // Process incoming WebSocket messages into chat state
+  // Auto-save messages periodically
+  const saveTimerRef = useRef<ReturnType<typeof setInterval>>()
   useEffect(() => {
-    if (!lastMessage) return
-    const msg = lastMessage as Record<string, unknown>
+    saveTimerRef.current = setInterval(() => {
+      saveCurrentSession()
+    }, 3000)
+    return () => clearInterval(saveTimerRef.current)
+  }, [saveCurrentSession])
 
-    if (msg.type === 'done') {
-      setStreaming(false)
-      return
-    }
-
-    if (msg.type === 'error') {
-      setStreaming(false)
-      addMessage({
-        id: Date.now().toString() + Math.random().toString(36).slice(2),
-        type: 'error',
-        text: (msg.message as string) || 'Unknown error',
-        message: (msg.message as string) || 'Unknown error',
-        costUsd: msg.cost_usd as number | undefined,
-        role: 'assistant',
-        timestamp: new Date().toISOString(),
-      })
-      showToast((msg.message as string) || 'Error', 'error')
-      return
-    }
-
-    addMessage({
-      id: Date.now().toString() + Math.random().toString(36).slice(2),
-      type: msg.type as string as 'thinking' | 'tool_call' | 'tool_result' | 'assistant',
-      text: (msg.text as string) || '',
-      tool: msg.tool as string | undefined,
-      input: msg.input as Record<string, unknown> | undefined,
-      output: msg.output as string | undefined,
-      toolUseId: msg.tool_use_id as string | undefined,
-      role: 'assistant',
-      timestamp: new Date().toISOString(),
-    })
-  }, [lastMessage, addMessage, setStreaming])
+  // Sync WebSocket connection status to the connection store
+  useEffect(() => {
+    setStatus(wsStatus)
+  }, [wsStatus, setStatus])
 
   const handleSubmit = useCallback(() => {
     const text = value.trim()
-    if (!text || streaming) return
+    // Block if any session is currently streaming
+    if (!text || streaming || streamingSessionId) return
+
+    // Use active session ID or generate a new one
+    const sid = activeSessionId || `sess_${Date.now().toString(36)}`
 
     addMessage({
       id: Date.now().toString() + Math.random().toString(36).slice(2),
@@ -70,29 +138,40 @@ export default function InputArea() {
     })
     setValue('')
     setStreaming(true)
+    setStreamingSession(sid)
 
-    send({ type: 'prompt', text })
-  }, [value, streaming, addMessage, send, setStreaming])
+    // Pass permission mode via REST config
+    fetch('http://localhost:8000/config', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ permission_mode: permissionMode }),
+    }).catch(() => {})
+    send({ type: 'prompt', text, model: currentModel, session_id: sid })
+  }, [value, streaming, activeSessionId, addMessage, send, setStreaming, setStreamingSession, currentModel, permissionMode])
 
   const handleStop = useCallback(() => {
     send({ type: 'stop' })
+    fetch('http://localhost:8000/stop', { method: 'POST' }).catch(() => {})
     setStreaming(false)
-  }, [send, setStreaming])
+    setStreamingSession(null)
+  }, [send, setStreaming, setStreamingSession])
 
   return (
-    <div className="border-t border-ios-border px-4 py-3">
-      {/* Connection banner */}
-      {status === 'disconnected' && (
-        <div className="text-ui-caption text-amber-400 mb-2 text-center">
-          Reconnecting...
-        </div>
-      )}
-      <div className="flex items-center gap-2 mb-2">
-        <ModelSwitcher />
+    <div ref={controlsRef} className="flex-shrink-0 mx-auto mb-10" style={{ width: '576px' }}>
+      <div ref={shineRef} className="glass-card glass-input-bar px-4 py-2.5 w-full h-full">
+      <div className="relative z-10">
+        {/* Connection banner */}
+        {status === 'disconnected' && (
+          <div className="text-ui-caption text-amber-400 mb-1.5 text-center">
+            Reconnecting...
+          </div>
+        )}
+        <div className="flex items-center gap-2 mb-2">
+        <ModelSwitcher onOpenSettings={useConfigStore.getState().openSettings} />
         <div className="flex-1" />
         <ContextIndicator usedTokens={0} maxTokens={200000} />
       </div>
-      <div className="flex items-end gap-2 glass-bubble px-3 py-1">
+      <div className="flex items-end gap-2 px-2 py-0.5">
         <TextInput value={value} onChange={setValue} onSubmit={handleSubmit} disabled={streaming} />
         {streaming ? (
           <StopButton onClick={handleStop} />
@@ -101,11 +180,13 @@ export default function InputArea() {
             onClick={handleSubmit}
             disabled={!value.trim()}
             className="flex items-center justify-center w-8 h-8 rounded-full
-                       bg-white/90 text-black disabled:opacity-30 transition-opacity"
+                       glass-item text-ios-text-primary disabled:opacity-30 transition-all"
           >
             <ArrowUp size={16} strokeWidth={2} />
           </button>
         )}
+      </div>
+      </div>
       </div>
     </div>
   )

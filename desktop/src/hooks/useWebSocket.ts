@@ -8,18 +8,21 @@ const BACKOFF_MULTIPLIER = 2
 interface UseWebSocketReturn {
   status: ConnectionStatus
   error: string | null
-  lastMessage: Record<string, unknown> | null
   send: (data: Record<string, unknown>) => void
   reconnect: () => void
   disconnect: () => void
 }
 
-export function useWebSocket(url: string): UseWebSocketReturn {
+export function useWebSocket(
+  url: string,
+  onMessage: (data: Record<string, unknown>) => void,
+): UseWebSocketReturn {
   const wsRef = useRef<WebSocket | null>(null)
   const backoffRef = useRef(INITIAL_BACKOFF)
+  const onMessageRef = useRef(onMessage)
+  onMessageRef.current = onMessage
   const [status, setStatus] = useState<ConnectionStatus>('disconnected')
   const [error, setError] = useState<string | null>(null)
-  const [lastMessage, setLastMessage] = useState<Record<string, unknown> | null>(null)
   const mountedRef = useRef(true)
   const intentionalCloseRef = useRef(false)
 
@@ -44,7 +47,7 @@ export function useWebSocket(url: string): UseWebSocketReturn {
       if (!mountedRef.current) return
       try {
         const data = JSON.parse(event.data)
-        setLastMessage(data)
+        onMessageRef.current(data)
       } catch {
         // ignore malformed messages
       }
@@ -59,7 +62,6 @@ export function useWebSocket(url: string): UseWebSocketReturn {
       if (!mountedRef.current) return
       setStatus('disconnected')
       if (!intentionalCloseRef.current) {
-        // Auto-reconnect with exponential backoff
         const delay = backoffRef.current
         backoffRef.current = Math.min(delay * BACKOFF_MULTIPLIER, MAX_BACKOFF)
         setTimeout(() => {
@@ -91,7 +93,6 @@ export function useWebSocket(url: string): UseWebSocketReturn {
     connect()
   }, [connect, disconnect])
 
-  // Connect on mount
   useEffect(() => {
     mountedRef.current = true
     connect()
@@ -102,5 +103,5 @@ export function useWebSocket(url: string): UseWebSocketReturn {
     }
   }, [connect])
 
-  return { status, error, lastMessage, send, reconnect, disconnect }
+  return { status, error, send, reconnect, disconnect }
 }

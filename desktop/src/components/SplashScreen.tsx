@@ -21,7 +21,7 @@ export default function SplashScreen({ onComplete }: Props) {
   return (
     <motion.div
       onClick={() => setSkip(true)}
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-[#1C1C1E] cursor-pointer"
+      className="fixed inset-0 z-[100] flex items-center justify-center chat-bg cursor-pointer"
       exit={{ opacity: 0 }}
     >
       <AnimatePresence>
@@ -31,7 +31,7 @@ export default function SplashScreen({ onComplete }: Props) {
               initial={{ scale: 0.8, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               transition={{ type: 'spring', stiffness: 200, damping: 15 }}
-              className="w-16 h-16 mx-auto mb-4 rounded-2xl bg-white/10 flex items-center justify-center"
+              className="w-16 h-16 mx-auto mb-4 rounded-2xl bg-gray-100 flex items-center justify-center shadow-sm"
             >
               <span className="text-2xl">⚡</span>
             </motion.div>

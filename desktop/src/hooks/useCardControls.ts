@@ -1,0 +1,218 @@
+import { useEffect, useRef } from 'react'
+
+interface CardControlsOptions {
+  resizeEdges?: ('left' | 'right' | 'top' | 'bottom')[]
+  minWidth?: number
+  maxWidth?: number
+  minHeight?: number
+  maxHeight?: number
+  /** localStorage key for auto-save. Also used for one-click reset. */
+  storageKey?: string
+  /** Default position/size for reset */
+  defaultX?: number
+  defaultY?: number
+  defaultW?: number
+  defaultH?: number
+}
+
+const EDGE = 7
+
+type Edge = 'left' | 'right' | 'top' | 'bottom' | 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right'
+
+function detectEdge(
+  e: MouseEvent, el: HTMLElement,
+  edges: ('left' | 'right' | 'top' | 'bottom')[],
+): Edge | null {
+  const r = el.getBoundingClientRect()
+  const L = e.clientX - r.left < EDGE && edges.includes('left')
+  const R = r.right - e.clientX < EDGE && edges.includes('right')
+  const T = e.clientY - r.top < EDGE && edges.includes('top')
+  const B = r.bottom - e.clientY < EDGE && edges.includes('bottom')
+  if (L && T) return 'top-left'
+  if (R && T) return 'top-right'
+  if (L && B) return 'bottom-left'
+  if (R && B) return 'bottom-right'
+  if (L) return 'left'
+  if (R) return 'right'
+  if (T) return 'top'
+  if (B) return 'bottom'
+  return null
+}
+
+function cursorFor(edge: Edge | null, dragging: boolean): string {
+  if (edge) {
+    if (edge === 'left' || edge === 'right') return 'ew-resize'
+    if (edge === 'top' || edge === 'bottom') return 'ns-resize'
+    if (edge === 'top-left' || edge === 'bottom-right') return 'nwse-resize'
+    return 'nesw-resize'
+  }
+  return dragging ? 'grabbing' : 'grab'
+}
+
+function loadLayout(key: string) {
+  try {
+    const raw = localStorage.getItem(`layout:${key}`)
+    if (raw) return JSON.parse(raw)
+  } catch {}
+  return null
+}
+
+function saveLayout(key: string, data: { x: number; y: number; w: number; h: number }) {
+  try {
+    localStorage.setItem(`layout:${key}`, JSON.stringify(data))
+  } catch {}
+}
+
+export function useCardControls(options: CardControlsOptions = {}) {
+  const {
+    resizeEdges = [],
+    minWidth = 120, maxWidth = Infinity,
+    minHeight = 60, maxHeight = Infinity,
+    storageKey,
+    defaultX = 0, defaultY = 0,
+    defaultW = 0, defaultH = 0,
+  } = options
+
+  const ref = useRef<HTMLDivElement>(null)
+  const state = useRef({
+    offsetX: defaultX,
+    offsetY: defaultY,
+    dragging: false,
+    resizing: null as Edge | null,
+    startX: 0, startY: 0,
+    startW: 0, startH: 0,
+    startOX: 0, startOY: 0,
+    saved: false,
+  })
+
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+
+    // Restore saved layout
+    if (storageKey && !state.current.saved) {
+      const saved = loadLayout(storageKey)
+      if (saved) {
+        state.current.offsetX = saved.x
+        state.current.offsetY = saved.y
+        if (saved.w) el.style.width = `${saved.w}px`
+        if (saved.h) el.style.height = `${saved.h}px`
+        state.current.saved = true
+      }
+    }
+
+    const persist = () => {
+      if (!storageKey) return
+      const rect = el.getBoundingClientRect()
+      saveLayout(storageKey, {
+        x: state.current.offsetX,
+        y: state.current.offsetY,
+        w: rect.width,
+        h: rect.height,
+      })
+    }
+
+    const apply = () => {
+      el.style.transform = `translate(${state.current.offsetX}px, ${state.current.offsetY}px)`
+    }
+
+    const onElMouseMove = (e: MouseEvent) => {
+      if (state.current.dragging || state.current.resizing) return
+      el.style.cursor = cursorFor(detectEdge(e, el, resizeEdges), false)
+    }
+
+    const onMouseDown = (e: MouseEvent) => {
+      const target = e.target as HTMLElement
+      if (target.closest('button, input, textarea, select, a, [role="button"]')) return
+
+      const edge = detectEdge(e, el, resizeEdges)
+
+      if (edge) {
+        e.preventDefault()
+        e.stopPropagation()
+        const s = state.current
+        s.resizing = edge
+        s.startX = e.clientX; s.startY = e.clientY
+        s.startW = el.getBoundingClientRect().width
+        s.startH = el.getBoundingClientRect().height
+        s.startOX = s.offsetX; s.startOY = s.offsetY
+        el.style.cursor = cursorFor(edge, false)
+      } else {
+        e.preventDefault()
+        state.current.dragging = true
+        state.current.startX = e.clientX - state.current.offsetX
+        state.current.startY = e.clientY - state.current.offsetY
+        el.style.cursor = 'grabbing'
+      }
+    }
+
+    const onWindowMouseMove = (e: MouseEvent) => {
+      const s = state.current
+      if (s.resizing) {
+        const dx = e.clientX - s.startX
+        const dy = e.clientY - s.startY
+        let w = s.startW, h = s.startH, ox = s.startOX, oy = s.startOY
+        if (s.resizing.includes('right')) w = Math.min(maxWidth, Math.max(minWidth, s.startW + dx))
+        if (s.resizing.includes('left')) {
+          const clamped = Math.min(maxWidth, Math.max(minWidth, s.startW - dx))
+          ox = s.startOX + (s.startW - clamped); w = clamped
+        }
+        if (s.resizing.includes('bottom')) h = Math.min(maxHeight, Math.max(minHeight, s.startH + dy))
+        if (s.resizing.includes('top')) {
+          const clamped = Math.min(maxHeight, Math.max(minHeight, s.startH - dy))
+          oy = s.startOY + (s.startH - clamped); h = clamped
+        }
+        s.offsetX = ox; s.offsetY = oy
+        el.style.width = `${w}px`; el.style.height = `${h}px`
+        apply()
+      } else if (s.dragging) {
+        s.offsetX = e.clientX - s.startX
+        s.offsetY = e.clientY - s.startY
+        apply()
+      }
+    }
+
+    const onWindowMouseUp = () => {
+      const s = state.current
+      if (s.dragging || s.resizing) persist()
+      s.dragging = false
+      s.resizing = null
+      el.style.cursor = 'grab'
+    }
+
+    // One-click reset
+    const onReset = () => {
+      state.current.offsetX = defaultX
+      state.current.offsetY = defaultY
+      if (defaultW) el.style.width = `${defaultW}px`
+      if (defaultH) el.style.height = `${defaultH}px`
+      apply()
+      if (storageKey) {
+        try { localStorage.removeItem(`layout:${storageKey}`) } catch {}
+      }
+    }
+
+    apply()
+    el.style.cursor = 'grab'
+    el.addEventListener('mousemove', onElMouseMove)
+    el.addEventListener('mousedown', onMouseDown)
+    window.addEventListener('mousemove', onWindowMouseMove)
+    window.addEventListener('mouseup', onWindowMouseUp)
+    window.addEventListener('reset-layout', onReset)
+
+    return () => {
+      el.removeEventListener('mousemove', onElMouseMove)
+      el.removeEventListener('mousedown', onMouseDown)
+      window.removeEventListener('mousemove', onWindowMouseMove)
+      window.removeEventListener('mouseup', onWindowMouseUp)
+      window.removeEventListener('reset-layout', onReset)
+    }
+  }, [resizeEdges, minWidth, maxWidth, minHeight, maxHeight, storageKey, defaultX, defaultY, defaultW, defaultH])
+
+  return ref
+}
+
+/** Dispatch to reset all cards to their default layout. */
+export function resetAllLayouts() {
+  window.dispatchEvent(new CustomEvent('reset-layout'))
+}

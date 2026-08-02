@@ -6,23 +6,35 @@ import { useConfigStore } from '../store'
 describe('ModelSwitcher', () => {
   beforeEach(() => {
     useConfigStore.setState({
-      models: [
-        { id: 'claude-fable-5', name: 'Claude Fable 5', available: true },
-        { id: 'claude-opus-5', name: 'Claude Opus 5', available: true },
+      activeProfileId: '__deepseek_pro__',
+      profiles: [
+        { id: '__deepseek_pro__', name: 'DeepSeek V4 Pro', modelId: 'deepseek-v4-pro' },
+        { id: '__sonnet__', name: 'Claude Sonnet 5', modelId: 'claude-sonnet-5' },
       ],
-      currentModel: 'claude-fable-5',
-      settings: { gitlabEnabled: false, browserEnabled: false },
+      settings: {
+        gitlabEnabled: false,
+        browserEnabled: false,
+        permissionMode: 'default',
+        theme: 'light' as const,
+      },
     })
   })
 
-  it('displays current model name', () => {
+  it('displays active profile name', () => {
     render(<ModelSwitcher />)
-    expect(screen.getByText('Claude Fable 5')).toBeTruthy()
+    expect(screen.getByText('DeepSeek V4 Pro')).toBeTruthy()
   })
 
-  it('opens dropdown on click', () => {
+  it('opens model dropdown on click', () => {
     render(<ModelSwitcher />)
-    fireEvent.click(screen.getByText('Claude Fable 5'))
-    expect(screen.getByText('Claude Opus 5')).toBeTruthy()
+    fireEvent.click(screen.getByText('DeepSeek V4 Pro'))
+    expect(screen.getByText('Manage Profiles in Settings')).toBeTruthy()
+  })
+
+  it('can switch between profiles', () => {
+    render(<ModelSwitcher />)
+    fireEvent.click(screen.getByText('DeepSeek V4 Pro'))
+    fireEvent.click(screen.getByText('Claude Sonnet 5'))
+    expect(useConfigStore.getState().activeProfileId).toBe('__sonnet__')
   })
 })

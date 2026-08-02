@@ -1,3 +1,4 @@
+use std::process::Command as StdCommand;
 use std::sync::Mutex;
 use tokio::process::Command;
 
@@ -29,6 +30,17 @@ pub async fn status() -> SidecarStatus {
 }
 
 pub async fn start() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+    // Kill any existing process on port 8000 before starting
+    let _ = std::process::Command::new("lsof")
+        .args(["-ti:8000"])
+        .output()
+        .map(|out| {
+            let pids = String::from_utf8_lossy(&out.stdout);
+            for pid in pids.split_whitespace() {
+                let _ = std::process::Command::new("kill").arg("-9").arg(pid).output();
+            }
+        });
+
     let child = Command::new("uvicorn")
         .args([
             "your_agent.service.app:app",

@@ -70,18 +70,29 @@ describe('SessionStore', () => {
 
 describe('ConfigStore', () => {
   beforeEach(() => {
-    useConfigStore.setState({ models: [], currentModel: 'claude-fable-5', settings: { gitlabEnabled: false, browserEnabled: false } })
+    useConfigStore.setState({
+      activeProfileId: '__deepseek_pro__',
+      settings: { gitlabEnabled: false, browserEnabled: false, permissionMode: 'default', theme: 'light' as const },
+    })
   })
 
-  it('sets model', () => {
-    useConfigStore.getState().setModel('claude-opus-5')
-    expect(useConfigStore.getState().currentModel).toBe('claude-opus-5')
+  it('sets active profile', () => {
+    useConfigStore.getState().setActiveProfile('__sonnet__')
+    expect(useConfigStore.getState().activeProfileId).toBe('__sonnet__')
   })
 
   it('updates settings partially', () => {
     useConfigStore.getState().updateSettings({ gitlabEnabled: true })
     expect(useConfigStore.getState().settings.gitlabEnabled).toBe(true)
     expect(useConfigStore.getState().settings.browserEnabled).toBe(false)
+  })
+
+  it('adds and removes custom profiles', () => {
+    const profile = { id: 'custom_test', name: 'Test Model', modelId: 'test-model-v1' }
+    useConfigStore.getState().addProfile(profile)
+    expect(useConfigStore.getState().profiles.find(p => p.id === 'custom_test')).toBeTruthy()
+    useConfigStore.getState().removeProfile('custom_test')
+    expect(useConfigStore.getState().profiles.find(p => p.id === 'custom_test')).toBeFalsy()
   })
 })
 
