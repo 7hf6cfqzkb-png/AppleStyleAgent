@@ -1,4 +1,4 @@
-import { useRef, useCallback } from 'react'
+import { useRef, useCallback, forwardRef } from 'react'
 
 interface Props {
   value: string
@@ -8,14 +8,16 @@ interface Props {
   placeholder?: string
 }
 
-export default function TextInput({ value, onChange, onSubmit, disabled, placeholder = 'Ask anything...' }: Props) {
-  const ref = useRef<HTMLTextAreaElement>(null)
+const TextInput = forwardRef<HTMLTextAreaElement, Props>(function TextInput(
+  { value, onChange, onSubmit, disabled, placeholder = 'Ask anything...' },
+  ref,
+) {
+  const innerRef = useRef<HTMLTextAreaElement>(null)
+  const textareaRef = (ref as React.RefObject<HTMLTextAreaElement>) || innerRef
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
       if (e.key === 'Enter' && !e.shiftKey) {
-        // Strict: don't submit during ANY IME composition (pinyin, shuangpin, etc.)
-        // Also check keyCode for older browsers that don't set isComposing reliably
         if (e.nativeEvent.isComposing || e.keyCode === 229) return
         e.preventDefault()
         if (value.trim() && !disabled) onSubmit()
@@ -26,7 +28,7 @@ export default function TextInput({ value, onChange, onSubmit, disabled, placeho
 
   return (
     <textarea
-      ref={ref}
+      ref={textareaRef}
       value={value}
       onChange={(e) => onChange(e.target.value)}
       onKeyDown={handleKeyDown}
@@ -38,4 +40,6 @@ export default function TextInput({ value, onChange, onSubmit, disabled, placeho
                  disabled:opacity-50"
     />
   )
-}
+})
+
+export default TextInput

@@ -9,6 +9,7 @@ import { useLayout } from '../hooks/useLayout'
 import TextInput from './TextInput'
 import StopButton from './StopButton'
 import ModelSwitcher from './ModelSwitcher'
+import SkillSuggest from './SkillSuggest'
 import AskUserModal from './AskUserModal'
 import ContextIndicator from './ContextIndicator'
 
@@ -103,11 +104,13 @@ export default function InputArea() {
   const setStatus = useConnectionStore((s) => s.setStatus)
   const profiles = useConfigStore((s) => s.profiles)
   const activeProfileId = useConfigStore((s) => s.activeProfileId)
+  const setActiveProfile = useConfigStore((s) => s.setActiveProfile)
   const permissionMode = useConfigStore((s) => s.settings.permissionMode)
   const activeProfile = profiles.find((p) => p.id === activeProfileId)
   const currentModel = activeProfile?.modelId || 'deepseek-v4-pro'
   const currentBaseUrl = activeProfile?.baseUrl
   const currentApiKey = activeProfile?.apiKey
+  const textInputRef = useRef<HTMLTextAreaElement>(null)
   const sessionList = useSessionStore((s) => s.list)
   const addSession = useSessionStore((s) => s.addSession)
   const setActive = useSessionStore((s) => s.setActive)
@@ -215,6 +218,23 @@ export default function InputArea() {
     setAskUserData(null)
   }, [setAskUserData])
 
+  const handleSkillSelect = useCallback(
+    (skillName: string, tier: 'flash' | 'pro') => {
+      // Replace the trigger + partial text with the full skill name + space
+      const newValue = value.replace(/(?:^|\s)([/$])\S*$/, skillName + ' ')
+      setValue(newValue)
+      // Auto-switch model tier
+      const targetProfile = profiles.find(
+        (p) => p.id.startsWith('__env_') && (tier === 'pro' ? p.modelId.includes('pro') : p.modelId.includes('flash')),
+      )
+      if (targetProfile && targetProfile.id !== activeProfileId) {
+        setActiveProfile(targetProfile.id)
+      }
+      textInputRef.current?.focus()
+    },
+    [value, profiles, activeProfileId, setActiveProfile],
+  )
+
   return (
     <>
     <div ref={controlsRef} className={`flex-shrink-0 mx-auto mb-[clamp(16px,3vh,40px)] layout-spring ${isNarrow ? 'input-full' : ''}`} style={{ width: inputWidth }}>
@@ -232,7 +252,8 @@ export default function InputArea() {
         <ContextIndicator usedTokens={0} maxTokens={200000} />
       </div>
       <div className="flex items-end gap-2 px-2 py-0.5">
-        <TextInput value={value} onChange={setValue} onSubmit={handleSubmit} disabled={streaming} />
+        <TextInput ref={textInputRef} value={value} onChange={setValue} onSubmit={handleSubmit} disabled={streaming} />
+        <SkillSuggest value={value} onSelect={handleSkillSelect} anchorEl={textInputRef.current} />
         {streaming ? (
           <StopButton onClick={handleStop} />
         ) : (

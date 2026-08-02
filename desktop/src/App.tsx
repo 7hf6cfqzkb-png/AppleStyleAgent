@@ -1,6 +1,5 @@
 import { useState, useEffect, useCallback } from 'react'
 import { AnimatePresence } from 'framer-motion'
-import SplashScreen from './components/SplashScreen'
 import BrandCard from './components/BrandCard'
 import Sidebar from './components/Sidebar'
 import ChatView from './components/ChatView'
@@ -8,6 +7,7 @@ import SettingsPanel from './components/SettingsPanel'
 import Toast from './components/Toast'
 import { useConfigStore, useSessionStore } from './store'
 import { LayoutProvider, useLayout } from './hooks/useLayout'
+import logoSrc from './assets/logo.jpg'
 
 function AppShell() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
@@ -96,7 +96,7 @@ function AppShell() {
         />
       )}
 
-      <BrandCard />
+      <BrandCard logoSrc={logoSrc} />
       <Sidebar
         onOpenSettings={useConfigStore.getState().openSettings}
         overlayOpen={sidebarOpen}
@@ -111,12 +111,6 @@ function AppShell() {
 }
 
 export default function App() {
-  const [showSplash, setShowSplash] = useState(true)
-
-  if (showSplash) {
-    return <SplashScreen onComplete={() => setShowSplash(false)} />
-  }
-
   return (
     <LayoutProvider>
       <AppShell />
