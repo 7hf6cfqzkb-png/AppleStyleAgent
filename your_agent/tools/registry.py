@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from pathlib import Path
+
 from claude_agent_sdk import (
     ClaudeAgentOptions,
     HookMatcher,
@@ -27,20 +29,27 @@ When you need to ask the user a multiple-choice question, output a structured bl
 
 [ASK_USER]
 Question: <your question here>
-Options:
 - label: Option 1
-  description: What this option means
+description: What this option means
 - label: Option 2
-  description: What this option means
+description: What this option means
 MultiSelect: false
 [/ASK_USER]
 
 Rules:
 - Use ONLY when you genuinely need user input to proceed
-- Options: 2-4 items, each with a short label and one-line description
+- Each option line must start with "- label:" followed by the option text
+- Immediately after each label line, put a "description:" line with a one-line explanation
+- Options: 2-4 items
 - MultiSelect: true if user can select multiple, false for single choice
 - After the [/ASK_USER] marker, STOP and wait — do not continue until you receive the user's response
 - The user's selected answer(s) will be provided back to you
+
+IMPORTANT — Multi-question sequencing:
+- If you have MULTIPLE questions to ask, ask them ONE AT A TIME in separate [ASK_USER] blocks
+- After receiving the user's answer to one question, IMMEDIATELY ask the next question in your response
+- Do NOT start working on the task until ALL questions have been answered
+- Group related questions together and ask them in logical order
 """
 
     return {
@@ -48,6 +57,19 @@ Rules:
         "preset": "claude_code",
         "append": append,
     }
+
+
+def _collect_skill_dirs() -> list[str]:
+    """Collect skill directories from user home and project root."""
+    dirs: list[str] = []
+    user_skills = Path.home() / ".claude" / "skills"
+    if user_skills.is_dir():
+        dirs.append(str(user_skills))
+    # Project-level skills (relative to cwd or repo root)
+    project_skills = Path(".claude") / "skills"
+    if project_skills.is_dir():
+        dirs.append(str(project_skills.resolve()))
+    return dirs
 
 
 def build_options(
@@ -94,6 +116,7 @@ def build_options(
         permission_mode=cfg.permission_mode,
         can_use_tool=can_use_tool,
         skills=cfg.skills,
+        add_dirs=_collect_skill_dirs(),
         max_budget_usd=cfg.max_budget_usd,
         max_turns=cfg.max_turns,
         model=cfg.anthropic_model,

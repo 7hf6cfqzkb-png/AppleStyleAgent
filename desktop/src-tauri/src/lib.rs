@@ -2,7 +2,47 @@ pub mod config;
 pub mod sidecar;
 pub mod tray;
 
-use tauri::Emitter;
+use tauri::{Emitter, Manager};
+
+#[cfg(not(target_os = "windows"))]
+fn set_dark_titlebar(_window: &tauri::WebviewWindow) {}
+
+#[cfg(target_os = "windows")]
+fn set_dark_titlebar(window: &tauri::WebviewWindow) {
+    use std::ffi::c_void;
+    #[link(name = "dwmapi")]
+    extern "system" {
+        fn DwmSetWindowAttribute(
+            hwnd: *const c_void,
+            dwAttribute: u32,
+            pvAttribute: *const c_void,
+            cbAttribute: u32,
+        ) -> i32;
+    }
+    const DWMWA_USE_IMMERSIVE_DARK_MODE: u32 = 20;
+    const DWMWA_CAPTION_COLOR: u32 = 35;
+
+    if let Ok(hwnd) = window.hwnd() {
+        let hwnd_ptr = hwnd.0 as *const c_void;
+        let use_dark: i32 = 1;
+        unsafe {
+            DwmSetWindowAttribute(
+                hwnd_ptr,
+                DWMWA_USE_IMMERSIVE_DARK_MODE,
+                &use_dark as *const _ as *const c_void,
+                std::mem::size_of::<i32>() as u32,
+            );
+            // BGR: #1a1a22 → 0x00221a1a
+            let caption_color: u32 = 0x00221a1a;
+            DwmSetWindowAttribute(
+                hwnd_ptr,
+                DWMWA_CAPTION_COLOR,
+                &caption_color as *const _ as *const c_void,
+                std::mem::size_of::<u32>() as u32,
+            );
+        }
+    }
+}
 
 #[tauri::command]
 async fn get_config() -> Result<config::AppConfig, String> {
@@ -36,6 +76,10 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_shell::init())
         .setup(|app| {
+            if let Some(window) = app.get_webview_window("main") {
+                set_dark_titlebar(&window);
+            }
+
             let handle = app.handle().clone();
             let binary = sidecar::find_binary(app.handle());
             tauri::async_runtime::spawn(async move {

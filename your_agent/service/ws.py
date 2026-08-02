@@ -23,7 +23,7 @@ from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
 from your_agent.core.agent import Agent, AgentError, BudgetExhaustedError
 from your_agent.core.config import AgentConfig
-from your_agent.service.models_router import is_stop_requested, request_stop
+from your_agent.service.models_router import is_stop_requested, request_stop, set_active_agent
 from your_agent.service.schemas import StreamMessage
 from your_agent.service.session_manager import SessionManager
 
@@ -35,8 +35,9 @@ SdkMessage = (
 )
 
 # Pattern to detect [ASK_USER] ... [/ASK_USER] blocks in assistant text
+# Matches [ASK_USER] followed by content (possibly multi-line), then [/ASK_USER]
 ASK_USER_RE = re.compile(
-    r'\[ASK_USER\]\s*\n(.*?)\n\s*\[/ASK_USER\]', re.DOTALL
+    r'\[ASK_USER\]\s*(.*?)\s*\[/ASK_USER\]', re.DOTALL
 )
 
 
@@ -171,6 +172,9 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
 
         async def _send_ask_user_and_wait(parsed: dict) -> dict | None:
             """Send ask_user to client and wait for response. Returns selected answers or None."""
+            logger.info("ASK_USER sent: question=%r options=%d multi=%s",
+                        parsed.get("question"), len(parsed.get("options", [])),
+                        parsed.get("multi_select"))
             await websocket.send_json({
                 "type": "ask_user",
                 "question": parsed["question"],
@@ -180,51 +184,93 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
             try:
                 resp = await asyncio.wait_for(websocket.receive_json(), timeout=300.0)
                 if resp.get("type") == "ask_user_response":
+                    selected = resp.get("selected", [])
+                    logger.info("ASK_USER response: selected=%s", selected)
                     return resp
+                logger.warning("ASK_USER: unexpected message type=%s", resp.get("type"))
             except asyncio.TimeoutError:
-                pass
+                logger.warning("ASK_USER: timed out waiting for response")
             return None
 
         async def _stream_and_forward(agent: Agent, prompt_text: str, session_id: str):
             """Stream agent response, handling [ASK_USER] markers inline.
+
+            Uses an iterative loop: each iteration processes one agent turn.
+            If the turn contains an [ASK_USER] marker, the user's answer is
+            fed back as the prompt for the next iteration, keeping the
+            conversation alive until all questions are resolved.
+
             Returns True if the stream completed normally, False if interrupted."""
-            pending_text = ""
-            async for sdk_msg in agent.stream(prompt_text):
-                if is_stop_requested(session_id):
-                    return False
-                ui_msg = format_sdk_message(sdk_msg)
-                if ui_msg is None:
-                    continue
-                # Check assistant text for [ASK_USER] markers
-                if ui_msg.type == "assistant" and ui_msg.text:
-                    pending_text += ui_msg.text
-                    parsed = _parse_ask_user(pending_text)
-                    if parsed:
-                        clean = _strip_ask_user_markers(pending_text)
-                        if clean:
-                            clean_msg = StreamMessage(type="assistant", text=clean)
-                            await websocket.send_json(
-                                clean_msg.model_dump(exclude_none=True)
-                            )
-                        answer = await _send_ask_user_and_wait(parsed)
-                        pending_text = ""
-                        if answer:
+            current_prompt = prompt_text
+            # Guard against infinite loops (safety limit)
+            max_iterations = 20
+            iteration = 0
+
+            while iteration < max_iterations:
+                iteration += 1
+                pending_text = ""
+                found_ask_user = False
+
+                async for sdk_msg in agent.stream(current_prompt):
+                    if is_stop_requested(session_id):
+                        return False
+                    ui_msg = format_sdk_message(sdk_msg)
+                    if ui_msg is None:
+                        continue
+
+                    # Check assistant text for [ASK_USER] markers
+                    if ui_msg.type == "assistant" and ui_msg.text:
+                        pending_text += ui_msg.text
+                        parsed = _parse_ask_user(pending_text)
+                        if parsed:
+                            # Strip markers and send clean text to client first
+                            clean = _strip_ask_user_markers(pending_text)
+                            if clean:
+                                clean_msg = StreamMessage(type="assistant", text=clean)
+                                await websocket.send_json(
+                                    clean_msg.model_dump(exclude_none=True)
+                                )
+                            # Wait for user answer
+                            answer = await _send_ask_user_and_wait(parsed)
+                            if not answer:
+                                # Timeout or unexpected message — treat as cancelled
+                                return True
                             selected = answer.get("selected", [])
-                            feedback = f"User selected: {', '.join(selected) if selected else '(none)'}"
-                            # Continue with same agent — preserves conversation context
-                            continued = await _stream_and_forward(agent, feedback, session_id)
-                            return continued
-                        return True  # user cancelled
-                await websocket.send_json(ui_msg.model_dump(exclude_none=True))
-                # Persist non-ephemeral messages
-                if ui_msg.type not in ("done",):
-                    db_type = "text" if ui_msg.type == "assistant" else ui_msg.type
-                    await session_manager.save_message(
-                        session_id,
-                        "assistant",
-                        db_type,
-                        json.dumps(ui_msg.model_dump(exclude_none=True)),
-                    )
+                            # Build a natural continuation prompt so the model
+                            # knows to keep going and ask any remaining questions
+                            if selected:
+                                current_prompt = (
+                                    f"The user answered your question with: {', '.join(selected)}. "
+                                    f"Continue with the next step. If you have more questions to ask, "
+                                    f"use the [ASK_USER] format now."
+                                )
+                            else:
+                                current_prompt = (
+                                    "The user cancelled the selection. Continue with the next step. "
+                                    "If you have more questions to ask, use the [ASK_USER] format now."
+                                )
+                            found_ask_user = True
+                            break  # Exit inner async-for, continue outer while loop
+
+                    # Forward message to client
+                    await websocket.send_json(ui_msg.model_dump(exclude_none=True))
+                    # Persist non-ephemeral messages
+                    if ui_msg.type not in ("done",):
+                        db_type = "text" if ui_msg.type == "assistant" else ui_msg.type
+                        await session_manager.save_message(
+                            session_id,
+                            "assistant",
+                            db_type,
+                            json.dumps(ui_msg.model_dump(exclude_none=True)),
+                        )
+
+                if not found_ask_user:
+                    # Stream completed normally with no more questions
+                    return True
+
+            # Hit max_iterations guard
+            logger.warning("ASK_USER: max iterations (%d) reached for session %s",
+                           max_iterations, session_id)
             return True
 
         try:
@@ -255,6 +301,11 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                     if api_key_raw:
                         config_kwargs["anthropic_api_key"] = SecretStr(api_key_raw)
 
+                    # Apply permission mode from frontend
+                    perm_mode = raw.get("permission_mode")
+                    if perm_mode:
+                        config_kwargs["permission_mode"] = perm_mode
+
                     config = AgentConfig(**config_kwargs)
                     logger.info(
                         "WS config: model=%s base_url=%s api_key=%s",
@@ -275,8 +326,10 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                                 await agent.__aexit__(None, None, None)
                             except Exception:
                                 pass
+                            set_active_agent(None)
                         agent = Agent(config)
                         await agent.__aenter__()
+                        set_active_agent(agent)
                     session_id = new_session_id
 
                     # Stream agent response (agent stays alive for multi-turn)
@@ -310,7 +363,6 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                 elif msg_type == "stop":
                     if session_id:
                         request_stop(session_id)
-                    break
 
         except WebSocketDisconnect:
             pass  # Agent __aexit__ cleans up
@@ -325,6 +377,7 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
             except Exception:
                 pass
         finally:
+            set_active_agent(None)
             if agent is not None:
                 try:
                     await agent.__aexit__(None, None, None)

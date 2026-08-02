@@ -7,13 +7,16 @@ import SettingsPanel from './components/SettingsPanel'
 import Toast from './components/Toast'
 import { useConfigStore, useSessionStore } from './store'
 import { LayoutProvider, useLayout } from './hooks/useLayout'
-import logoSrc from './assets/logo.jpg'
+import { getThemeImageUrl } from './data/themes'
+import logoSrc from './assets/logo.png'
 
 function AppShell() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const settingsOpen = useConfigStore((s) => s.settingsOpen)
   const closeSettings = useConfigStore((s) => s.closeSettings)
   const theme = useConfigStore((s) => s.settings.theme)
+  const themeId = useConfigStore((s) => s.settings.themeId)
+  const customBg = useConfigStore((s) => s.settings.customBackgroundImage)
   const glassAlpha = useConfigStore((s) => s.settings.glassAlpha)
   const { sidebarOverlay } = useLayout()
 
@@ -27,10 +30,36 @@ function AppShell() {
     useSessionStore.getState().fetchSessions()
   }, [])
 
-  // Sync dark class
+  // Sync dark class and background image
   useEffect(() => {
-    document.documentElement.classList.toggle('dark', theme === 'dark')
-  }, [theme])
+    const r = document.documentElement
+    r.classList.toggle('dark', theme === 'dark')
+
+    // Resolve background image URL
+    let imageUrl: string | undefined
+    if (themeId === 'custom' && customBg) {
+      imageUrl = customBg
+    } else {
+      imageUrl = getThemeImageUrl(themeId)
+    }
+
+    if (imageUrl) {
+      // Preload the image, then apply to avoid flash of missing image
+      const img = new Image()
+      img.onload = () => {
+        r.style.setProperty('--bg-image', `url(${imageUrl})`)
+        document.body.classList.remove('loading-bg')
+      }
+      img.onerror = () => {
+        // Keep current background on error
+        document.body.classList.remove('loading-bg')
+      }
+      document.body.classList.add('loading-bg')
+      img.src = imageUrl
+    } else {
+      r.style.setProperty('--bg-image', 'none')
+    }
+  }, [theme, themeId, customBg])
 
   // Glass alpha: update key rgba values to control overall frost level
   useEffect(() => {

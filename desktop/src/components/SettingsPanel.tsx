@@ -1,8 +1,9 @@
-import { X, Plus, Trash2, Edit3, Check, Globe, GitBranch } from 'lucide-react'
+import { X, Plus, Trash2, Edit3, Check, Globe, GitBranch, Upload } from 'lucide-react'
 import { motion } from 'framer-motion'
 import { useConfigStore } from '../store'
-import { useState } from 'react'
+import { useState, useRef, useCallback } from 'react'
 import type { ModelProfile } from '../types'
+import { THEME_OPTIONS, THEME_CATEGORIES } from '../data/themes'
 
 interface Props {
   open: boolean
@@ -20,7 +21,7 @@ export default function SettingsPanel({ open: _open, onClose }: Props) {
   const {
     profiles, activeProfileId, setActiveProfile,
     addProfile, updateProfile, removeProfile,
-    settings, updateSettings, setPermissionMode,
+    settings, updateSettings, setPermissionMode, setThemeId, setCustomBackgroundImage,
   } = useConfigStore()
 
   const [editingId, setEditingId] = useState<string | null>(null)
@@ -28,6 +29,43 @@ export default function SettingsPanel({ open: _open, onClose }: Props) {
   const [form, setForm] = useState({ name: '', modelId: '', apiKey: '', baseUrl: '' })
 
   const isDefault = (id: string) => id.startsWith('__')
+
+  const fileInputRef = useRef<HTMLInputElement>(null)
+  const [activeCategory, setActiveCategory] = useState<string>(
+    THEME_OPTIONS.find((t) => t.id === settings.themeId)?.category ?? 'landscape'
+  )
+  const [isUploading, setIsUploading] = useState(false)
+
+  const resizeAndStoreImage = useCallback((file: File) => {
+    setIsUploading(true)
+    const reader = new FileReader()
+    reader.onload = () => {
+      const img = new Image()
+      img.onload = () => {
+        const maxW = 1920
+        const scale = Math.min(1, maxW / img.width)
+        const w = Math.round(img.width * scale)
+        const h = Math.round(img.height * scale)
+        const canvas = document.createElement('canvas')
+        canvas.width = w
+        canvas.height = h
+        const ctx = canvas.getContext('2d')!
+        ctx.drawImage(img, 0, 0, w, h)
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.80)
+        setCustomBackgroundImage(dataUrl)
+        setThemeId('custom')
+        setIsUploading(false)
+      }
+      img.onerror = () => setIsUploading(false)
+      img.src = reader.result as string
+    }
+    reader.onerror = () => setIsUploading(false)
+    reader.readAsDataURL(file)
+  }, [setCustomBackgroundImage, setThemeId])
+
+  const handleFilePick = useCallback(() => {
+    fileInputRef.current?.click()
+  }, [])
 
   const startEdit = (p: ModelProfile) => {
     setForm({ name: p.name, modelId: p.modelId, apiKey: p.apiKey || '', baseUrl: p.baseUrl || '' })
@@ -190,6 +228,115 @@ export default function SettingsPanel({ open: _open, onClose }: Props) {
                 </button>
               ))}
             </div>
+          </section>
+
+          {/* Appearance — Image Theme Picker */}
+          <section>
+            <h3 className="text-ui-caption text-ios-text-secondary uppercase tracking-wider mb-3">Appearance</h3>
+
+            {/* Category tabs */}
+            <div className="flex gap-1.5 mb-3">
+              {THEME_CATEGORIES.map(({ id, label }) => (
+                <button
+                  key={id}
+                  onClick={() => setActiveCategory(id)}
+                  className={`px-3 py-1.5 rounded-lg text-ui-caption transition-all ${
+                    activeCategory === id
+                      ? 'bg-white/20 text-ios-text-primary'
+                      : 'glass-item text-ios-text-secondary'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            {/* Theme thumbnails */}
+            {activeCategory === 'custom' ? (
+              <div className="space-y-3">
+                {/* Hidden file input */}
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0]
+                    if (file) resizeAndStoreImage(file)
+                    e.target.value = ''
+                  }}
+                />
+
+                <button
+                  onClick={handleFilePick}
+                  disabled={isUploading}
+                  className="flex items-center gap-2 w-full px-4 py-3 rounded-xl glass-item
+                             text-ui-body text-ios-text-secondary hover:text-ios-text-primary transition-all"
+                >
+                  {isUploading ? (
+                    <>
+                      <span className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
+                      Processing...
+                    </>
+                  ) : (
+                    <>
+                      <Upload size={15} strokeWidth={1.5} />
+                      Choose Image from File Manager
+                    </>
+                  )}
+                </button>
+
+                {settings.customBackgroundImage && settings.themeId === 'custom' && (
+                  <div className="relative rounded-xl overflow-hidden glass-item">
+                    <img
+                      src={settings.customBackgroundImage}
+                      alt="Custom background"
+                      className="w-full h-24 object-cover"
+                    />
+                    <div className="absolute bottom-2 left-2 text-[10px] text-white/70 bg-black/40 px-2 py-0.5 rounded-full">
+                      Current custom image
+                    </div>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 gap-2">
+                {THEME_OPTIONS.filter((t) => t.category === activeCategory).map((theme) => (
+                  <button
+                    key={theme.id}
+                    onClick={() => setThemeId(theme.id)}
+                    className={`relative rounded-xl overflow-hidden transition-all group ${
+                      settings.themeId === theme.id
+                        ? 'ring-2 ring-white/40 shadow-lg'
+                        : 'ring-1 ring-white/10 hover:ring-white/25'
+                    }`}
+                  >
+                    <img
+                      src={theme.thumbnailUrl}
+                      alt={theme.label}
+                      className="w-full h-20 object-cover"
+                      loading="lazy"
+                    />
+                    <div className="absolute inset-0 bg-black/10 group-hover:bg-black/5 transition-colors" />
+                    <div className="absolute bottom-1.5 left-2 text-[10px] text-white/90 bg-black/35 px-2 py-0.5 rounded-full">
+                      {theme.label}
+                    </div>
+                    {settings.themeId === theme.id && (
+                      <div className="absolute top-1.5 right-1.5 w-4 h-4 rounded-full bg-white/90 flex items-center justify-center">
+                        <Check size={10} strokeWidth={2.5} className="text-black/70" />
+                      </div>
+                    )}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {/* Active theme indicator when custom image is in use */}
+            {settings.themeId === 'custom' && activeCategory !== 'custom' && (
+              <p className="text-[10px] text-ios-text-secondary mt-2">
+                Custom image in use. Switch to Custom tab to change or remove it.
+              </p>
+            )}
           </section>
 
           {/* Tools */}

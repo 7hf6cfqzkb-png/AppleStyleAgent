@@ -197,8 +197,8 @@ export default function InputArea() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ permission_mode: permissionMode }),
     }).catch(() => {})
-    console.log('[WS send]', { model: currentModel, base_url: currentBaseUrl, api_key: currentApiKey ? '***' + currentApiKey.slice(-4) : undefined, session_id: sid })
-    send({ type: 'prompt', text, model: currentModel, session_id: sid, base_url: currentBaseUrl, api_key: currentApiKey })
+    console.log('[WS send]', { model: currentModel, base_url: currentBaseUrl, api_key: currentApiKey ? '***' + currentApiKey.slice(-4) : undefined, session_id: sid, permission_mode: permissionMode })
+    send({ type: 'prompt', text, model: currentModel, session_id: sid, base_url: currentBaseUrl, api_key: currentApiKey, permission_mode: permissionMode })
   }, [value, streaming, activeSessionId, addMessage, send, setStreaming, setStreamingSession, currentModel, currentBaseUrl, currentApiKey, permissionMode, sessionList, addSession, setActive, switchSession])
 
   const handleStop = useCallback(() => {

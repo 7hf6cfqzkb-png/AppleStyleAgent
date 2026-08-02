@@ -66,6 +66,8 @@ interface ConfigState {
   initFromConfig: (cfg: BackendConfig) => void
   setPermissionMode: (mode: PermissionMode) => void
   setTheme: (theme: 'light' | 'dark') => void
+  setThemeId: (themeId: string) => void
+  setCustomBackgroundImage: (dataUrl: string) => void
   setGlassAlpha: (glassAlpha: number) => void
   updateSettings: (patch: Partial<AppSettings>) => void
   openSettings: () => void
@@ -80,13 +82,29 @@ function getInitialTheme(): 'light' | 'dark' {
   return 'light'
 }
 
+function getInitialThemeId(): string {
+  try {
+    const stored = localStorage.getItem('themeId')
+    if (stored) return stored
+  } catch {}
+  return 'landscape-lake'
+}
+
+function getInitialCustomBg(): string | undefined {
+  try {
+    return localStorage.getItem('customBgImage') || undefined
+  } catch {
+    return undefined
+  }
+}
+
 const initialProfiles = loadProfiles()
 const initialActiveId = loadActiveProfileId(initialProfiles)
 
 export const useConfigStore = create<ConfigState>((set) => ({
   profiles: initialProfiles,
   activeProfileId: initialActiveId,
-  settings: { gitlabEnabled: false, browserEnabled: false, permissionMode: 'default', theme: getInitialTheme(), glassAlpha: 100 },
+  settings: { gitlabEnabled: false, browserEnabled: false, permissionMode: 'default', theme: getInitialTheme(), themeId: getInitialThemeId(), customBackgroundImage: getInitialCustomBg(), glassAlpha: 100 },
   settingsOpen: false,
 
   initFromConfig: (cfg) =>
@@ -156,6 +174,20 @@ export const useConfigStore = create<ConfigState>((set) => ({
   setTheme: (theme) => {
     localStorage.setItem('theme', theme)
     set((state) => ({ settings: { ...state.settings, theme } }))
+  },
+
+  setThemeId: (themeId) => {
+    localStorage.setItem('themeId', themeId)
+    set((state) => ({ settings: { ...state.settings, themeId } }))
+  },
+
+  setCustomBackgroundImage: (dataUrl) => {
+    try {
+      localStorage.setItem('customBgImage', dataUrl)
+    } catch {
+      // data URL may exceed localStorage quota — stored best-effort
+    }
+    set((state) => ({ settings: { ...state.settings, customBackgroundImage: dataUrl } }))
   },
 
   setGlassAlpha: (glassAlpha) =>

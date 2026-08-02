@@ -44,12 +44,23 @@ export interface ModelProfile {
 }
 
 export type PermissionMode = 'default' | 'acceptEdits' | 'bypassPermissions' | 'plan'
+export type ThemeVariant = 'landscape' | 'cyberpunk' | 'hongkong' | 'custom'
+
+export interface ThemeOption {
+  id: string
+  category: ThemeVariant
+  label: string
+  imageUrl: string
+  thumbnailUrl: string
+}
 
 export interface AppSettings {
   permissionMode: PermissionMode
   gitlabEnabled: boolean
   browserEnabled: boolean
   theme: 'light' | 'dark'
+  themeId: string
+  customBackgroundImage?: string
   glassAlpha: number
   maxBudgetUsd?: number
   maxTurns?: number

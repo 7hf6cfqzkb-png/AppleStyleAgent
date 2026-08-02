@@ -134,6 +134,9 @@
   --body-gradient: radial-gradient(ellipse 900px 500px at 50% -15%, rgba(255,255,255,0.04), transparent 60%), linear-gradient(175deg, #1a1a22 0%, #14141a 45%, #18181e 100%);
 }
 
+/* ── Theme: Aurora (Northern Lights) ────────────────────────── */
+/* Removed — Replaced by image-based backgrounds below */
+
 @layer components {
   /* ── Layout spring transitions ───────────────────────────── */
   .layout-spring {
@@ -145,10 +148,10 @@
                 padding 0.35s cubic-bezier(0.23, 1, 0.32, 1);
   }
 
-  /* ── Unified surface ────────────────────────────────────── */
+  /* ── Unified surface — transparent, body bg image shows through ─ */
   .app-surface,
   .chat-bg {
-    background: var(--surface-gradient);
+    background: transparent;
   }
 
   /* ── Glass card ─────────────────────────────────────────── */
@@ -427,7 +430,9 @@ button:active {
 body {
   margin: 0;
   overflow: hidden;
-  background: var(--body-gradient);
+  background:
+    var(--bg-image, none) center / cover no-repeat fixed,
+    var(--body-gradient);
 }
 
 /* ── Text selection ──────────────────────────────────────── */
@@ -440,25 +445,32 @@ body {
   color: inherit;
 }
 
-/* ── Apple-style background blobs ─────────────────────────── */
+/* ── Background image readability vignette ────────────────── */
 body::before {
   content: '';
   position: fixed;
   inset: 0;
   pointer-events: none;
   z-index: 0;
-  opacity: 0.45;
-  background:
-    radial-gradient(ellipse 600px 500px at 15% 20%, rgba(120, 160, 255, 0.10), transparent 60%),
-    radial-gradient(ellipse 500px 400px at 85% 70%, rgba(180, 140, 220, 0.08), transparent 55%),
-    radial-gradient(ellipse 400px 350px at 50% 90%, rgba(140, 180, 240, 0.07), transparent 50%);
+  background: radial-gradient(ellipse at 50% 30%, transparent 45%, rgba(0,0,0,0.18) 100%);
 }
 .dark body::before {
-  opacity: 0.35;
-  background:
-    radial-gradient(ellipse 600px 500px at 15% 20%, rgba(80, 120, 220, 0.12), transparent 60%),
-    radial-gradient(ellipse 500px 400px at 85% 70%, rgba(140, 100, 200, 0.10), transparent 55%),
-    radial-gradient(ellipse 400px 350px at 50% 90%, rgba(100, 140, 210, 0.08), transparent 50%);
+  background: radial-gradient(ellipse at 50% 30%, transparent 40%, rgba(0,0,0,0.40) 100%);
+}
+
+/* ── Image loading shimmer ────────────────────────────────── */
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--bg-image-fallback, none) center / cover no-repeat fixed;
+  opacity: 0;
+  transition: opacity 0.5s ease;
+}
+body.loading-bg::after {
+  opacity: 1;
 }
 
 /* ── Responsive breakpoints ────────────────────────────────── */

@@ -76,7 +76,7 @@ describe('ConfigStore', () => {
         { id: '__env_fast__', name: 'DeepSeek V4 Flash', modelId: 'deepseek-v4-flash' },
       ],
       activeProfileId: '__env_default__',
-      settings: { gitlabEnabled: false, browserEnabled: false, permissionMode: 'default', theme: 'light' as const, glassAlpha: 100 },
+      settings: { gitlabEnabled: false, browserEnabled: false, permissionMode: 'default', theme: 'light' as const, themeId: 'landscape-lake', glassAlpha: 100 },
     })
   })
 

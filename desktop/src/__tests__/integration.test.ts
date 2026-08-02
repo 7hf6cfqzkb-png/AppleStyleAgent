@@ -12,7 +12,7 @@ describe('Integration: cross-slice flows', () => {
         { id: '__env_default__', name: 'DeepSeek V4 Pro', modelId: 'deepseek-v4-pro' },
         { id: '__env_fast__', name: 'DeepSeek V4 Flash', modelId: 'deepseek-v4-flash' },
       ],
-      settings: { gitlabEnabled: false, browserEnabled: false, permissionMode: 'default', theme: 'light' as const, glassAlpha: 100 },
+      settings: { gitlabEnabled: false, browserEnabled: false, permissionMode: 'default', theme: 'light' as const, themeId: 'landscape-lake', glassAlpha: 100 },
     })
     useConnectionStore.setState({ status: 'disconnected', error: null })
   })

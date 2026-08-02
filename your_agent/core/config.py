@@ -56,7 +56,9 @@ class AgentConfig(BaseSettings):
     memory_dir: Path = Path("./memory")
 
     # ── Permission ────────────────────────────────────────────────────
-    permission_mode: Literal["default", "dontAsk"] = "default"
+    permission_mode: Literal[
+        "default", "acceptEdits", "plan", "bypassPermissions", "dontAsk", "auto"
+    ] = "default"
 
     # ── Budget ────────────────────────────────────────────────────────
     max_budget_usd: float | None = None

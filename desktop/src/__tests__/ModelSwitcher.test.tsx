@@ -16,6 +16,7 @@ describe('ModelSwitcher', () => {
         browserEnabled: false,
         permissionMode: 'default',
         theme: 'light' as const,
+        themeId: 'landscape-lake',
         glassAlpha: 100,
       },
     })

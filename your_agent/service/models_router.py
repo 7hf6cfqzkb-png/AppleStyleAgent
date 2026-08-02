@@ -16,9 +16,25 @@ from your_agent.service.session_manager import SessionManager
 # In-memory stop flags: session_id -> stop_requested
 _stop_flags: dict[str, bool] = {}
 
+# Reference to active agent for forceful disconnection on stop
+_active_agent: object | None = None
+
+
+def set_active_agent(agent: object | None) -> None:
+    global _active_agent
+    _active_agent = agent
+
 
 def request_stop(session_id: str) -> None:
     _stop_flags[session_id] = True
+    # Force-disconnect the active agent to interrupt blocking SDK calls
+    agent = _active_agent
+    if agent is not None and hasattr(agent, "_client") and agent._client is not None:
+        import asyncio
+        try:
+            asyncio.ensure_future(agent._client.disconnect())
+        except Exception:
+            pass
 
 
 def is_stop_requested(session_id: str) -> bool:

@@ -22,7 +22,7 @@ export default function BrandCard({ logoSrc }: Props) {
         ref={shineRef}
         className="glass-card flex items-center gap-3 px-4 py-2.5 select-none"
       >
-        <div className="relative z-10 w-8 h-8 rounded-lg overflow-hidden flex-shrink-0 bg-white/30 flex items-center justify-center">
+        <div className="relative z-10 w-8 h-8 rounded-lg overflow-hidden flex-shrink-0 flex items-center justify-center">
           {logoSrc ? (
             <img src={logoSrc} alt="Logo" className="w-full h-full object-cover" />
           ) : (

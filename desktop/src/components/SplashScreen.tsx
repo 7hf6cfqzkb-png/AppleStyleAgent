@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import logoSrc from '../assets/logo.jpg'
+import logoSrc from '../assets/logo.png'
 
 interface Props {
   onComplete: () => void
@@ -12,10 +12,10 @@ export default function SplashScreen({ onComplete }: Props) {
 
   useEffect(() => {
     if (skip) { onComplete(); return }
-    const t1 = setTimeout(() => setPhase('brand'), 400)
-    const t2 = setTimeout(() => setPhase('expand'), 700)
-    const t3 = setTimeout(() => setPhase('done'), 900)
-    const t4 = setTimeout(() => onComplete(), 1200)
+    const t1 = setTimeout(() => setPhase('brand'), 800)
+    const t2 = setTimeout(() => setPhase('expand'), 1500)
+    const t3 = setTimeout(() => setPhase('done'), 2500)
+    const t4 = setTimeout(() => onComplete(), 3000)
     return () => { clearTimeout(t1); clearTimeout(t2); clearTimeout(t3); clearTimeout(t4) }
   }, [skip, onComplete])
 
@@ -32,7 +32,7 @@ export default function SplashScreen({ onComplete }: Props) {
               initial={{ scale: 0.8, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               transition={{ type: 'spring', stiffness: 200, damping: 15 }}
-              className="w-16 h-16 mx-auto mb-4 rounded-2xl overflow-hidden bg-gray-100 flex items-center justify-center shadow-sm"
+              className="w-16 h-16 mx-auto mb-4 rounded-2xl overflow-hidden flex items-center justify-center shadow-sm"
             >
               <img src={logoSrc} alt="Logo" className="w-full h-full object-cover" />
             </motion.div>
