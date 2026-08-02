@@ -22,7 +22,7 @@ from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
 from your_agent.core.agent import Agent, AgentError, BudgetExhaustedError
 from your_agent.core.config import AgentConfig
-from your_agent.service.models_router import is_stop_requested
+from your_agent.service.models_router import is_stop_requested, request_stop
 from your_agent.service.schemas import StreamMessage
 from your_agent.service.session_manager import SessionManager
 
@@ -193,12 +193,11 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                     prompt_text = raw.get("text", "")
                     session_id = raw.get("session_id") or _generate_session_id()
 
-                    # Get model from session or fall back to config default
-                    session_detail = await session_manager.get_session(session_id)
-                    model = (
+                    # Get model from WebSocket message > session > config default
+                    model = raw.get("model") or (
                         session_detail.session.model
                         if session_detail
-                        else "claude-fable-5"
+                        else "deepseek-v4-pro"
                     )
 
                     # Build config for this session
@@ -312,6 +311,8 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
 
                 elif msg_type == "stop":
                     stop_flag = True
+                    if session_id:
+                        request_stop(session_id)
                     break
 
         except WebSocketDisconnect:

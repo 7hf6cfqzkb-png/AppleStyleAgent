@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { AnimatePresence } from 'framer-motion'
 import SplashScreen from './components/SplashScreen'
 import BrandCard from './components/BrandCard'
@@ -8,18 +8,20 @@ import SettingsPanel from './components/SettingsPanel'
 import TitleBar from './components/TitleBar'
 import Toast from './components/Toast'
 import { useConfigStore } from './store'
+import { LayoutProvider, useLayout } from './hooks/useLayout'
 
 function useIsTauri() {
   return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window
 }
 
-export default function App() {
-  const [showSplash, setShowSplash] = useState(true)
+function AppShell() {
+  const [sidebarOpen, setSidebarOpen] = useState(false)
   const settingsOpen = useConfigStore((s) => s.settingsOpen)
   const closeSettings = useConfigStore((s) => s.closeSettings)
   const theme = useConfigStore((s) => s.settings.theme)
   const glassAlpha = useConfigStore((s) => s.settings.glassAlpha)
   const isTauri = useIsTauri()
+  const { sidebarOverlay } = useLayout()
 
   // Sync dark class
   useEffect(() => {
@@ -51,20 +53,70 @@ export default function App() {
     }
   }, [glassAlpha, theme])
 
-  if (showSplash) {
-    return <SplashScreen onComplete={() => setShowSplash(false)} />
-  }
+  // Close sidebar overlay on breakpoint change (e.g. resize to wide)
+  useEffect(() => {
+    if (!sidebarOverlay) setSidebarOpen(false)
+  }, [sidebarOverlay])
+
+  // Close sidebar overlay on Escape
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setSidebarOpen(false)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
+  const toggleSidebar = useCallback(() => setSidebarOpen((v) => !v), [])
 
   return (
     <div className={`h-screen w-screen flex overflow-hidden min-w-0 app-surface relative ${isTauri ? 'pt-9' : ''}`}>
       <TitleBar />
+
+      {/* Sidebar toggle button — visible on medium/narrow */}
+      <button
+        onClick={toggleSidebar}
+        className="sidebar-toggle-btn hidden absolute top-4 left-4 z-50 w-9 h-9 rounded-full glass-item items-center justify-center text-ios-text-primary"
+        aria-label="Toggle sidebar"
+      >
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
+          <rect x="1.5" y="2" width="13" height="12" rx="2" />
+          <path d="M5.5 2v12" />
+        </svg>
+      </button>
+
+      {/* Sidebar scrim — narrow overlay mode only */}
+      {sidebarOverlay && (
+        <div
+          className={`sidebar-scrim ${sidebarOpen ? 'open' : ''}`}
+          onClick={() => setSidebarOpen(false)}
+        />
+      )}
+
       <BrandCard />
-      <Sidebar onOpenSettings={useConfigStore.getState().openSettings} />
+      <Sidebar
+        onOpenSettings={useConfigStore.getState().openSettings}
+        overlayOpen={sidebarOpen}
+      />
       <ChatView />
       <AnimatePresence>
         {settingsOpen && <SettingsPanel open={settingsOpen} onClose={closeSettings} />}
       </AnimatePresence>
       <Toast />
     </div>
+  )
+}
+
+export default function App() {
+  const [showSplash, setShowSplash] = useState(true)
+
+  if (showSplash) {
+    return <SplashScreen onComplete={() => setShowSplash(false)} />
+  }
+
+  return (
+    <LayoutProvider>
+      <AppShell />
+    </LayoutProvider>
   )
 }

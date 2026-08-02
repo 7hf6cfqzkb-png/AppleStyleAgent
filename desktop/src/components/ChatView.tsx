@@ -3,19 +3,30 @@ import MessageList from './MessageList'
 import InputArea from './InputArea'
 import { useGlassShine } from '../hooks/useGlassShine'
 import { useCardControls } from '../hooks/useCardControls'
+import { useLayout } from '../hooks/useLayout'
 
 export default function ChatView() {
   const messages = useChatStore((s) => s.messages)
   const shineRef = useGlassShine()
+  const { breakpoint } = useLayout()
+
+  const isNarrow = breakpoint === 'narrow'
+  const chatWidth = isNarrow
+    ? 'calc(100vw - 32px)'
+    : `clamp(360px, 65vw, 760px)`
+  const chatHeight = isNarrow
+    ? 'clamp(280px, 50vh, 500px)'
+    : 'clamp(300px, 55vh, 600px)'
+
   const controlsRef = useCardControls({
     resizeEdges: ['left', 'right', 'top', 'bottom'],
     minWidth: 320,
     maxWidth: 960,
     minHeight: 200,
     maxHeight: 900,
-    storageKey: 'messages',
-    defaultW: 720,
-    defaultH: 460,
+    storageKey: `messages-${breakpoint}`,
+    defaultW: isNarrow ? 360 : 720,
+    defaultH: isNarrow ? 360 : 460,
   })
 
   return (
@@ -23,8 +34,8 @@ export default function ChatView() {
       <div className="flex-1 flex items-center justify-center w-full">
         <div
           ref={controlsRef}
-          className="flex-shrink-0"
-          style={{ width: '720px', height: '460px' }}
+          className={`flex-shrink-0 layout-spring ${isNarrow ? 'chat-full' : ''}`}
+          style={{ width: chatWidth, height: chatHeight }}
         >
           <div
             ref={shineRef}

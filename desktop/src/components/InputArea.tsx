@@ -5,6 +5,7 @@ import { showToast } from './Toast'
 import { useWebSocket } from '../hooks/useWebSocket'
 import { useGlassShine } from '../hooks/useGlassShine'
 import { useCardControls } from '../hooks/useCardControls'
+import { useLayout } from '../hooks/useLayout'
 import TextInput from './TextInput'
 import StopButton from './StopButton'
 import ModelSwitcher from './ModelSwitcher'
@@ -115,14 +116,20 @@ export default function InputArea() {
   const askUserData = useChatStore((s) => s.askUserData)
   const setAskUserData = useChatStore((s) => s.setAskUserData)
   const shineRef = useGlassShine()
+  const { breakpoint } = useLayout()
+  const isNarrow = breakpoint === 'narrow'
+  const inputWidth = isNarrow
+    ? 'calc(100vw - 32px)'
+    : `clamp(340px, 55vw, 640px)`
+
   const controlsRef = useCardControls({
     resizeEdges: ['left', 'right', 'top', 'bottom'],
     minWidth: 320,
     maxWidth: 800,
     minHeight: 80,
     maxHeight: 400,
-    storageKey: 'input',
-    defaultW: 576,
+    storageKey: `input-${breakpoint}`,
+    defaultW: isNarrow ? 360 : 576,
   })
 
   // Auto-save messages periodically
@@ -207,7 +214,7 @@ export default function InputArea() {
 
   return (
     <>
-    <div ref={controlsRef} className="flex-shrink-0 mx-auto mb-10" style={{ width: '576px' }}>
+    <div ref={controlsRef} className={`flex-shrink-0 mx-auto mb-[clamp(16px,3vh,40px)] layout-spring ${isNarrow ? 'input-full' : ''}`} style={{ width: inputWidth }}>
       <div ref={shineRef} className="glass-card glass-input-bar px-4 py-2.5 w-full h-full">
       <div className="relative z-10">
         {/* Connection banner */}

@@ -22,6 +22,8 @@ def request_stop(session_id: str) -> None:
 
 
 def is_stop_requested(session_id: str) -> bool:
+    if _stop_flags.pop("__all__", False):
+        return True
     return _stop_flags.pop(session_id, False)
 
 
@@ -40,10 +42,16 @@ def create_rest_router(session_manager: SessionManager) -> APIRouter:
             raise HTTPException(status_code=404, detail="Session not found")
         return detail
 
-    @router.post("/sessions/{session_id}/stop")
-    async def stop_session(session_id: str):
-        request_stop(session_id)
-        return {"status": "stop_requested", "session_id": session_id}
+    @router.post("/stop")
+    async def stop_session_root(body: dict):
+        """Stop the current streaming session. Called by the desktop UI."""
+        session_id = body.get("session_id", "")
+        if session_id:
+            request_stop(session_id)
+        else:
+            # Broadcast stop to all sessions
+            request_stop("__all__")
+        return {"status": "stop_requested"}
 
     @router.get("/models", response_model=ModelListResponse)
     async def list_models():

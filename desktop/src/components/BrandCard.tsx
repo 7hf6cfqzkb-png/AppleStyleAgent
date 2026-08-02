@@ -1,5 +1,6 @@
 import { useGlassShine } from '../hooks/useGlassShine'
 import { useCardControls } from '../hooks/useCardControls'
+import { useLayout } from '../hooks/useLayout'
 
 interface Props {
   logoSrc?: string
@@ -7,12 +8,15 @@ interface Props {
 
 export default function BrandCard({ logoSrc }: Props) {
   const shineRef = useGlassShine()
-  const controlsRef = useCardControls({ storageKey: 'brand' })
+  const { breakpoint } = useLayout()
+  const controlsRef = useCardControls({ storageKey: `brand-${breakpoint}` })
+
+  const isNarrow = breakpoint === 'narrow'
 
   return (
     <div
       ref={controlsRef}
-      className="absolute top-12 left-5 z-40"
+      className={`absolute z-40 layout-spring ${isNarrow ? 'brand-hide-narrow' : 'top-[clamp(32px,5vh,48px)] left-[clamp(12px,2vw,20px)]'}`}
     >
       <div
         ref={shineRef}

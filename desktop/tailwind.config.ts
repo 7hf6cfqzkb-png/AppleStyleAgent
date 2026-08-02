@@ -5,6 +5,10 @@ export default {
   darkMode: 'class',
   theme: {
     extend: {
+      screens: {
+        'sidebar': '900px',
+        'compact': '600px',
+      },
       colors: {
         'ios-bg': 'var(--bg-primary)',
         'ios-sidebar': 'var(--bg-sidebar)',

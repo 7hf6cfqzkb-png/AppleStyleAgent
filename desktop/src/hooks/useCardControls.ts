@@ -91,14 +91,12 @@ export function useCardControls(options: CardControlsOptions = {}) {
     const el = ref.current
     if (!el) return
 
-    // Restore saved layout
+    // Restore saved drag position only (width/height controlled by React responsive styles)
     if (storageKey && !state.current.saved) {
       const saved = loadLayout(storageKey)
       if (saved) {
         state.current.offsetX = saved.x
         state.current.offsetY = saved.y
-        if (saved.w) el.style.width = `${saved.w}px`
-        if (saved.h) el.style.height = `${saved.h}px`
         state.current.saved = true
       }
     }
@@ -202,16 +200,44 @@ export function useCardControls(options: CardControlsOptions = {}) {
       el.style.cursor = 'grab'
     }
 
-    // One-click reset
+    // One-click reset — clear saved position, let React handle size
     const onReset = () => {
       state.current.offsetX = defaultX
       state.current.offsetY = defaultY
-      if (defaultW) el.style.width = `${defaultW}px`
-      if (defaultH) el.style.height = `${defaultH}px`
       apply()
       if (storageKey) {
         try { localStorage.removeItem(`layout:${storageKey}`) } catch {}
       }
+    }
+
+    // Keep card within viewport bounds on window resize
+    let resizeRaf = 0
+    const onWindowResize = () => {
+      cancelAnimationFrame(resizeRaf)
+      resizeRaf = requestAnimationFrame(() => {
+        const s = state.current
+        const rect = el.getBoundingClientRect()
+        const vw = window.innerWidth
+        const vh = window.innerHeight
+        let changed = false
+        // Clamp right edge
+        if (s.offsetX + rect.width > vw - 8) {
+          s.offsetX = Math.max(0, vw - rect.width - 8)
+          changed = true
+        }
+        // Clamp left edge
+        if (s.offsetX < 0) { s.offsetX = 0; changed = true }
+        // Clamp bottom
+        if (s.offsetY + rect.height > vh - 8) {
+          s.offsetY = Math.max(0, vh - rect.height - 8)
+          changed = true
+        }
+        // Clamp top
+        if (s.offsetY < 0) { s.offsetY = 0; changed = true }
+        if (changed) {
+          apply()
+        }
+      })
     }
 
     apply()
@@ -221,6 +247,7 @@ export function useCardControls(options: CardControlsOptions = {}) {
     window.addEventListener('mousemove', onWindowMouseMove)
     window.addEventListener('mouseup', onWindowMouseUp)
     window.addEventListener('reset-layout', onReset)
+    window.addEventListener('resize', onWindowResize)
 
     return () => {
       el.removeEventListener('mousemove', onElMouseMove)
@@ -228,6 +255,8 @@ export function useCardControls(options: CardControlsOptions = {}) {
       window.removeEventListener('mousemove', onWindowMouseMove)
       window.removeEventListener('mouseup', onWindowMouseUp)
       window.removeEventListener('reset-layout', onReset)
+      window.removeEventListener('resize', onWindowResize)
+      cancelAnimationFrame(resizeRaf)
     }
   }, [resizeEdges, minWidth, maxWidth, minHeight, maxHeight, storageKey, defaultX, defaultY, defaultW, defaultH])
 
