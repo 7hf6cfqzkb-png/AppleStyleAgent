@@ -2,6 +2,8 @@ import { create } from 'zustand'
 import type { Session } from '../types'
 import { useChatStore } from './chatSlice'
 
+const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:8000'
+
 interface SessionState {
   list: Session[]
   activeId: string | null
@@ -47,7 +49,7 @@ export const useSessionStore = create<SessionState>((set) => ({
 
   fetchSessions: async () => {
     try {
-      const res = await fetch('http://localhost:8000/sessions')
+      const res = await fetch(`${API_BASE}/sessions`)
       const data = await res.json()
       const sessions: Session[] = (data.sessions || []).map((s: Record<string, string>) => ({
         id: s.id,

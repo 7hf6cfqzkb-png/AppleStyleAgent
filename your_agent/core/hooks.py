@@ -56,8 +56,9 @@ async def audit_gate(
     # Red-line checks for Bash commands
     command = tool_input.get("command", "")
     if tool_name == "Bash":
+        cmd_lower = command.lower()
         for flag in COMMAND_RED_FLAGS:
-            if flag in command:
+            if flag in cmd_lower:
                 logger.warning("RED LINE denied: %s in '%s'", flag, command[:120])
                 return _build_denial(
                     f"RED LINE: command contains '{flag}' — operation blocked."
@@ -65,7 +66,7 @@ async def audit_gate(
 
     # Red-line checks for file paths (Write / Edit)
     if tool_name in ("Write", "Edit"):
-        file_path = tool_input.get("file_path", "")
+        file_path = tool_input.get("file_path", "").lower()
         for flag in PATH_RED_FLAGS:
             if flag in file_path:
                 logger.warning("RED LINE denied: path '%s' matches '%s'", file_path, flag)
