@@ -514,15 +514,33 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                         await websocket.send_json(error_msg)
                     except Exception as e:
                         invalidate_agent = True
-                        logger.exception("Unexpected stream error for session %s: %s", session_id, e)
-                        try:
-                            await websocket.send_json(
-                                StreamMessage(type="error", message=str(e)).model_dump(
-                                    exclude_none=True
-                                )
+                        # A user-initiated stop kills the subprocess via
+                        # request_stop → process.kill(), which makes the
+                        # SDK raise "Command failed with exit code 1". That
+                        # isn't a real failure — surface nothing to the
+                        # client (the `done` signal below ends the turn).
+                        # The stop flag survives here because _drain_stream
+                        # raised before reaching its post-loop
+                        # is_stop_requested check, so popping it now also
+                        # serves as cleanup.
+                        if is_stop_requested(session_id):
+                            logger.info(
+                                "Stream aborted by stop for session %s: %s",
+                                session_id, e,
                             )
-                        except Exception:
-                            pass
+                        else:
+                            logger.exception(
+                                "Unexpected stream error for session %s: %s",
+                                session_id, e,
+                            )
+                            try:
+                                await websocket.send_json(
+                                    StreamMessage(
+                                        type="error", message=str(e)
+                                    ).model_dump(exclude_none=True)
+                                )
+                            except Exception:
+                                pass
 
                     if invalidate_agent:
                         try:

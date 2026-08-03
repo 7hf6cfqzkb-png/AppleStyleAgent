@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 
 from claude_agent_sdk import (
@@ -12,6 +13,25 @@ from your_agent.core.config import AgentConfig
 from your_agent.core.hooks import audit_gate, compact_guide
 from your_agent.memory.store import read_index
 from your_agent.memory.tools import build_memory_tools
+
+
+def _resolve_cli_path() -> str | None:
+    """Point the SDK at the bundled native claude.exe.
+
+    In frozen (PyInstaller) mode, the SDK's own ``_find_bundled_cli()`` can
+    fail because ``__file__`` for PYZ-bundled modules doesn't resolve on disk,
+    so the SDK falls back to ``shutil.which("claude")`` — on a machine that
+    installed Claude Code via npm that returns ``claude.CMD``, which the SDK
+    refuses to execute on Windows (cmd.exe injection risk). Setting
+    ``cli_path`` explicitly to the bundled .exe (shipped by the spec at
+    ``_MEIPASS/claude_agent_sdk/_bundled/claude.exe``) bypasses PATH discovery.
+
+    Dev mode returns None so the SDK auto-discovers the venv's bundled exe.
+    """
+    if not getattr(sys, "frozen", False):
+        return None
+    p = Path(sys._MEIPASS) / "claude_agent_sdk" / "_bundled" / "claude.exe"
+    return str(p) if p.exists() else None
 
 
 def build_system_prompt(cfg: AgentConfig) -> dict:
@@ -135,6 +155,7 @@ def build_options(
               cfg.anthropic_model, cfg.thinking_mode, effort)
 
     return ClaudeAgentOptions(
+        cli_path=_resolve_cli_path(),
         tools={"type": "preset", "preset": "claude_code"},
         mcp_servers=mcp_servers,
         system_prompt=build_system_prompt(cfg),

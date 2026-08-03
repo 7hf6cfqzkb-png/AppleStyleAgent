@@ -34,14 +34,31 @@ def set_active_agent(agent: object | None) -> None:
 def request_stop(session_id: str) -> None:
     _stop_flags[session_id] = True
     # Force-disconnect the active agent to interrupt blocking SDK calls.
-    # The disconnect runs asynchronously — clear _active_agent first so a
-    # subsequent stop in the same turn (or a stop arriving after the agent
-    # already self-terminated) doesn't try to disconnect an already-gone
-    # subprocess (AttributeError: 'NoneType' object has no attribute
-    # 'returncode' from subprocess_cli.py:914 when self._process is None).
+    # Clear _active_agent synchronously so a subsequent stop in the same
+    # turn (or one arriving after the agent already self-terminated)
+    # doesn't try to disconnect an already-gone subprocess.
     agent = _active_agent
     set_active_agent(None)
-    if agent is not None and hasattr(agent, "_client") and agent._client is not None:
+    if agent is None:
+        return
+
+    # Bypass the SDK's graceful close() escalation. SubprocessCLITransport.
+    #close() waits up to 5s for the subprocess to exit on stdin EOF, then
+    # 5s SIGTERM, then 5s SIGKILL — worst case ~15s before the stream
+    # actually unblocks. When the subprocess is mid API call (e.g. waiting
+    # on a slow model response) it won't honor stdin EOF for the full
+    # grace window, so the user sees a 5-10s hang between clicking stop
+    # and the next prompt being serviceable. We kill the process directly
+    # — synchronous, immediate — and let the agent's __aexit__ handle
+    # transport cleanup (which is a no-op once the process is gone).
+    try:
+        client = getattr(agent, "_client", None)
+        transport = getattr(client, "_transport", None) if client else None
+        process = getattr(transport, "_process", None) if transport else None
+        if process is not None and process.returncode is None:
+            process.kill()
+    except Exception:
+        # Fall back to scheduling disconnect() — slower but still correct.
         try:
             asyncio.ensure_future(agent._client.disconnect())
         except Exception:
