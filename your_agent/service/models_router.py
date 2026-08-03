@@ -73,7 +73,7 @@ def create_rest_router(session_manager: SessionManager) -> APIRouter:
         """Scan skill directories and return [{name, description}]."""
         skills: list[dict[str, str]] = []
         seen: set[str] = set()
-        for base in (Path.home() / ".claude" / "skills", Path(".claude") / "skills"):
+        for base in (Path(".claude") / "skills",):
             if not base.is_dir():
                 continue
             for entry in sorted(base.iterdir()):

@@ -23,3 +23,21 @@ desktop/dist/
 
 # Secrets and credentials
 .env
+.claude/settings.local.json
+
+# Claude runtime state (project-local, regenerable)
+.claude/projects/
+.claude/sessions/
+.claude/tasks/
+.claude/plans/
+.claude/file-history/
+.claude/backups/
+.claude/shell-snapshots/
+.claude/telemetry/
+.claude/ide/
+.claude/session-env/
+.claude/.last-cleanup
+.claude/worktrees/
+
+# Agent session database (chat history)
+.your_agent/

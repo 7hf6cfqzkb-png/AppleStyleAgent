@@ -67,12 +67,12 @@ Rules:
 
 
 def _collect_skill_dirs() -> list[str]:
-    """Collect skill directories from user home and project root."""
+    """Collect skill directories from the project's .claude/skills.
+
+    With CLAUDE_CONFIG_DIR pointed at the project .claude/ dir, the user-level
+    skills path is the project-local one (or a symlink to ~/.claude/skills).
+    """
     dirs: list[str] = []
-    user_skills = Path.home() / ".claude" / "skills"
-    if user_skills.is_dir():
-        dirs.append(str(user_skills))
-    # Project-level skills (relative to cwd or repo root)
     project_skills = Path(".claude") / "skills"
     if project_skills.is_dir():
         dirs.append(str(project_skills.resolve()))
@@ -122,11 +122,23 @@ def build_options(
         effort = "high"
         max_thinking_tokens = 16000
 
+    # Log the env that will reach the claude.exe subprocess (options.env).
+    # NOTE: claude.exe also reads settings.json/settings.local.json env sections
+    # via CLAUDE_CONFIG_DIR, which can override these.
+    import logging as _logging
+    _log = _logging.getLogger(__name__)
+    _log.info("SDK env (options.env): %s", {
+        k: (v[:8] + "..." if k in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN") and v else v)
+        for k, v in cfg.extra_env.items()
+    })
+    _log.info("SDK model=%s thinking_mode=%s effort=%s setting_sources=user,project,local",
+              cfg.anthropic_model, cfg.thinking_mode, effort)
+
     return ClaudeAgentOptions(
         tools={"type": "preset", "preset": "claude_code"},
         mcp_servers=mcp_servers,
         system_prompt=build_system_prompt(cfg),
-        setting_sources=["user", "project"],
+        setting_sources=["user", "project", "local"],
         permission_mode=cfg.permission_mode,
         can_use_tool=can_use_tool,
         skills=cfg.skills,

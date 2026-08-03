@@ -2,7 +2,7 @@ import { X, Plus, Trash2, Edit3, Check, Globe, GitBranch, Upload, Film, Heart, P
 import { motion } from 'framer-motion'
 import { useConfigStore } from '../store'
 import { useState, useRef, useCallback } from 'react'
-import type { ModelProfile, ThemeVariant, DiscoveredTheme } from '../types'
+import { EMPTY_PROFILE_FORM, type ModelProfile, type ProfileFormData, type ThemeVariant, type DiscoveredTheme } from '../types'
 import {
   THEME_OPTIONS, THEME_CATEGORIES, getCategoryThemes,
   fetchFromNetwork, loadDiscoveredThemes, saveDiscoveredThemes,
@@ -32,7 +32,7 @@ export default function SettingsPanel({ open: _open, onClose }: Props) {
 
   const [editingId, setEditingId] = useState<string | null>(null)
   const [adding, setAdding] = useState(false)
-  const [form, setForm] = useState({ name: '', modelId: '', apiKey: '', baseUrl: '' })
+  const [form, setForm] = useState<ProfileFormData>(EMPTY_PROFILE_FORM)
 
   const isDefault = (id: string) => id.startsWith('__')
 
@@ -128,44 +128,60 @@ export default function SettingsPanel({ open: _open, onClose }: Props) {
   }, [])
 
   const startEdit = (p: ModelProfile) => {
-    setForm({ name: p.name, modelId: p.modelId, apiKey: p.apiKey || '', baseUrl: p.baseUrl || '' })
+    setForm({
+      name: p.name,
+      modelId: p.modelId,
+      apiKey: p.apiKey || '',
+      authToken: p.authToken || '',
+      baseUrl: p.baseUrl || '',
+      haikuModel: p.haikuModel || '',
+      sonnetModel: p.sonnetModel || '',
+      opusModel: p.opusModel || '',
+      subagentModel: p.subagentModel || '',
+      maxContextTokens: p.maxContextTokens != null ? String(p.maxContextTokens) : '',
+    })
     setEditingId(p.id)
     setAdding(false)
   }
 
   const startAdd = () => {
-    setForm({ name: '', modelId: '', apiKey: '', baseUrl: '' })
+    setForm(EMPTY_PROFILE_FORM)
     setAdding(true)
     setEditingId(null)
   }
 
+  // Build the ModelProfile data (minus id) from the current form values.
+  const formToProfile = () => ({
+    name: form.name.trim(),
+    modelId: form.modelId.trim(),
+    apiKey: form.apiKey.trim() || undefined,
+    authToken: form.authToken.trim() || undefined,
+    baseUrl: form.baseUrl.trim() || undefined,
+    haikuModel: form.haikuModel.trim() || undefined,
+    sonnetModel: form.sonnetModel.trim() || undefined,
+    opusModel: form.opusModel.trim() || undefined,
+    subagentModel: form.subagentModel.trim() || undefined,
+    maxContextTokens: form.maxContextTokens.trim()
+      ? Number(form.maxContextTokens.trim())
+      : undefined,
+  })
+
   const handleSave = () => {
     if (!form.name.trim() || !form.modelId.trim()) return
     if (editingId) {
-      updateProfile(editingId, {
-        name: form.name.trim(),
-        modelId: form.modelId.trim(),
-        apiKey: form.apiKey.trim() || undefined,
-        baseUrl: form.baseUrl.trim() || undefined,
-      })
+      updateProfile(editingId, formToProfile())
       setEditingId(null)
     } else {
-      addProfile({
-        id: `custom_${Date.now().toString(36)}`,
-        name: form.name.trim(),
-        modelId: form.modelId.trim(),
-        apiKey: form.apiKey.trim() || undefined,
-        baseUrl: form.baseUrl.trim() || undefined,
-      })
+      addProfile({ id: `custom_${Date.now().toString(36)}`, ...formToProfile() })
       setAdding(false)
     }
-    setForm({ name: '', modelId: '', apiKey: '', baseUrl: '' })
+    setForm(EMPTY_PROFILE_FORM)
   }
 
   const handleCancel = () => {
     setEditingId(null)
     setAdding(false)
-    setForm({ name: '', modelId: '', apiKey: '', baseUrl: '' })
+    setForm(EMPTY_PROFILE_FORM)
   }
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
@@ -654,47 +670,105 @@ function FavoritesGrid({
 function ProfileForm({
   form, setForm, onSave, onCancel, onKeyDown,
 }: {
-  form: { name: string; modelId: string; apiKey: string; baseUrl: string }
-  setForm: (f: typeof form) => void
+  form: ProfileFormData
+  setForm: (f: ProfileFormData) => void
   onSave: () => void
   onCancel: () => void
   onKeyDown: (e: React.KeyboardEvent) => void
 }) {
+  const inputCls =
+    'w-full bg-white/5 rounded-lg px-3 py-2 text-ui-caption text-ios-text-primary outline-none focus:ring-1 focus:ring-white/20'
+  const set = (patch: Partial<ProfileFormData>) => setForm({ ...form, ...patch })
   return (
     <div className="space-y-2 p-3 rounded-xl glass-item">
       <input
         type="text"
         value={form.name}
-        onChange={(e) => setForm({ ...form, name: e.target.value })}
+        onChange={(e) => set({ name: e.target.value })}
         onKeyDown={onKeyDown}
-        placeholder="Display name (e.g. My DeepSeek)"
-        className="w-full bg-white/5 rounded-lg px-3 py-2 text-ui-caption text-ios-text-primary outline-none focus:ring-1 focus:ring-white/20"
+        placeholder="Display name (e.g. Aliyun Qwen)"
+        className={inputCls}
         autoFocus
       />
       <input
         type="text"
         value={form.modelId}
-        onChange={(e) => setForm({ ...form, modelId: e.target.value })}
+        onChange={(e) => set({ modelId: e.target.value })}
         onKeyDown={onKeyDown}
-        placeholder="Model ID (e.g. deepseek-v4-pro)"
-        className="w-full bg-white/5 rounded-lg px-3 py-2 text-ui-caption text-ios-text-primary outline-none focus:ring-1 focus:ring-white/20"
-      />
-      <input
-        type="password"
-        value={form.apiKey}
-        onChange={(e) => setForm({ ...form, apiKey: e.target.value })}
-        onKeyDown={onKeyDown}
-        placeholder="API Key (optional, overrides global)"
-        className="w-full bg-white/5 rounded-lg px-3 py-2 text-ui-caption text-ios-text-primary outline-none focus:ring-1 focus:ring-white/20"
+        placeholder="Model ID (e.g. qwen3.8-max)"
+        className={inputCls}
       />
       <input
         type="text"
         value={form.baseUrl}
-        onChange={(e) => setForm({ ...form, baseUrl: e.target.value })}
+        onChange={(e) => set({ baseUrl: e.target.value })}
         onKeyDown={onKeyDown}
-        placeholder="Base URL (optional, overrides global)"
-        className="w-full bg-white/5 rounded-lg px-3 py-2 text-ui-caption text-ios-text-primary outline-none focus:ring-1 focus:ring-white/20"
+        placeholder="Base URL (e.g. https://…/apps/anthropic)"
+        className={inputCls}
       />
+      <input
+        type="password"
+        value={form.authToken}
+        onChange={(e) => set({ authToken: e.target.value })}
+        onKeyDown={onKeyDown}
+        placeholder="Auth Token — Bearer (ANTHROPIC_AUTH_TOKEN)"
+        className={inputCls}
+      />
+      <input
+        type="password"
+        value={form.apiKey}
+        onChange={(e) => set({ apiKey: e.target.value })}
+        onKeyDown={onKeyDown}
+        placeholder="API Key — x-api-key (ANTHROPIC_API_KEY, optional)"
+        className={inputCls}
+      />
+
+      <p className="text-ui-caption text-ios-text-secondary pt-1">
+        Model tier mapping (optional)
+      </p>
+      <div className="grid grid-cols-2 gap-2">
+        <input
+          type="text"
+          value={form.haikuModel}
+          onChange={(e) => set({ haikuModel: e.target.value })}
+          onKeyDown={onKeyDown}
+          placeholder="Haiku model"
+          className={inputCls}
+        />
+        <input
+          type="text"
+          value={form.sonnetModel}
+          onChange={(e) => set({ sonnetModel: e.target.value })}
+          onKeyDown={onKeyDown}
+          placeholder="Sonnet model"
+          className={inputCls}
+        />
+        <input
+          type="text"
+          value={form.opusModel}
+          onChange={(e) => set({ opusModel: e.target.value })}
+          onKeyDown={onKeyDown}
+          placeholder="Opus model"
+          className={inputCls}
+        />
+        <input
+          type="text"
+          value={form.subagentModel}
+          onChange={(e) => set({ subagentModel: e.target.value })}
+          onKeyDown={onKeyDown}
+          placeholder="Subagent model"
+          className={inputCls}
+        />
+      </div>
+      <input
+        type="number"
+        value={form.maxContextTokens}
+        onChange={(e) => set({ maxContextTokens: e.target.value })}
+        onKeyDown={onKeyDown}
+        placeholder="Max context tokens (e.g. 983616)"
+        className={inputCls}
+      />
+
       <div className="flex gap-2">
         <button
           onClick={onSave}

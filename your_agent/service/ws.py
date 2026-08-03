@@ -387,6 +387,25 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                     if api_key_raw:
                         config_kwargs["anthropic_api_key"] = SecretStr(api_key_raw)
 
+                    # Bearer auth token (endpoints like Aliyun Bailian)
+                    auth_token_raw = raw.get("auth_token")
+                    if auth_token_raw:
+                        config_kwargs["anthropic_auth_token"] = SecretStr(auth_token_raw)
+
+                    # Model-tier mappings → forwarded to subprocess env
+                    for ws_key, cfg_key in (
+                        ("haiku_model", "anthropic_default_haiku_model"),
+                        ("sonnet_model", "anthropic_default_sonnet_model"),
+                        ("opus_model", "anthropic_default_opus_model"),
+                        ("subagent_model", "claude_code_subagent_model"),
+                    ):
+                        tier_val = raw.get(ws_key)
+                        if tier_val:
+                            config_kwargs[cfg_key] = str(tier_val)
+                    max_ctx = raw.get("max_context_tokens")
+                    if max_ctx:
+                        config_kwargs["claude_code_max_context_tokens"] = str(max_ctx)
+
                     # Apply permission mode from frontend
                     perm_mode = raw.get("permission_mode")
                     if perm_mode:

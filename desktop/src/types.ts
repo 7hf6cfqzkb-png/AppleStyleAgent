@@ -39,8 +39,42 @@ export interface ModelProfile {
   id: string
   name: string
   modelId: string
+  /** ANTHROPIC_API_KEY — for endpoints using the x-api-key header */
   apiKey?: string
+  /** ANTHROPIC_AUTH_TOKEN — for endpoints using a Bearer token (e.g. Aliyun Bailian) */
+  authToken?: string
+  /** ANTHROPIC_BASE_URL */
   baseUrl?: string
+  /** ANTHROPIC_DEFAULT_HAIKU_MODEL */
+  haikuModel?: string
+  /** ANTHROPIC_DEFAULT_SONNET_MODEL */
+  sonnetModel?: string
+  /** ANTHROPIC_DEFAULT_OPUS_MODEL */
+  opusModel?: string
+  /** CLAUDE_CODE_SUBAGENT_MODEL */
+  subagentModel?: string
+  /** CLAUDE_CODE_MAX_CONTEXT_TOKENS */
+  maxContextTokens?: number
+}
+
+/** Shape of the inline add/edit profile form (all string inputs). */
+export interface ProfileFormData {
+  name: string
+  modelId: string
+  apiKey: string
+  authToken: string
+  baseUrl: string
+  haikuModel: string
+  sonnetModel: string
+  opusModel: string
+  subagentModel: string
+  maxContextTokens: string
+}
+
+export const EMPTY_PROFILE_FORM: ProfileFormData = {
+  name: '', modelId: '', apiKey: '', authToken: '', baseUrl: '',
+  haikuModel: '', sonnetModel: '', opusModel: '', subagentModel: '',
+  maxContextTokens: '',
 }
 
 export type PermissionMode = 'default' | 'acceptEdits' | 'bypassPermissions' | 'plan'

@@ -115,6 +115,12 @@ export default function InputArea() {
   const currentModel = activeProfile?.modelId || 'deepseek-v4-pro'
   const currentBaseUrl = activeProfile?.baseUrl
   const currentApiKey = activeProfile?.apiKey
+  const currentAuthToken = activeProfile?.authToken
+  const currentHaikuModel = activeProfile?.haikuModel
+  const currentSonnetModel = activeProfile?.sonnetModel
+  const currentOpusModel = activeProfile?.opusModel
+  const currentSubagentModel = activeProfile?.subagentModel
+  const currentMaxContextTokens = activeProfile?.maxContextTokens
   const textInputRef = useRef<HTMLTextAreaElement>(null)
   const sessionList = useSessionStore((s) => s.list)
   const addSession = useSessionStore((s) => s.addSession)
@@ -202,9 +208,37 @@ export default function InputArea() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ permission_mode: permissionMode, thinking_mode: thinkingMode }),
     }).catch(() => {})
-    console.log('[WS send]', { model: currentModel, base_url: currentBaseUrl, api_key: currentApiKey ? '***' + currentApiKey.slice(-4) : undefined, session_id: sid, permission_mode: permissionMode, thinking_mode: thinkingMode })
-    send({ type: 'prompt', text, model: currentModel, session_id: sid, base_url: currentBaseUrl, api_key: currentApiKey, permission_mode: permissionMode, thinking_mode: thinkingMode })
-  }, [value, streaming, activeSessionId, addMessage, send, setStreaming, setStreamingSession, currentModel, currentBaseUrl, currentApiKey, permissionMode, thinkingMode, sessionList, addSession, setActive, switchSession])
+    console.log('[WS send]', {
+      model: currentModel,
+      base_url: currentBaseUrl,
+      api_key: currentApiKey ? '***' + currentApiKey.slice(-4) : undefined,
+      auth_token: currentAuthToken ? '***' + currentAuthToken.slice(-4) : undefined,
+      haiku_model: currentHaikuModel,
+      sonnet_model: currentSonnetModel,
+      opus_model: currentOpusModel,
+      subagent_model: currentSubagentModel,
+      max_context_tokens: currentMaxContextTokens,
+      session_id: sid,
+      permission_mode: permissionMode,
+      thinking_mode: thinkingMode,
+    })
+    send({
+      type: 'prompt',
+      text,
+      model: currentModel,
+      session_id: sid,
+      base_url: currentBaseUrl,
+      api_key: currentApiKey,
+      auth_token: currentAuthToken,
+      haiku_model: currentHaikuModel,
+      sonnet_model: currentSonnetModel,
+      opus_model: currentOpusModel,
+      subagent_model: currentSubagentModel,
+      max_context_tokens: currentMaxContextTokens,
+      permission_mode: permissionMode,
+      thinking_mode: thinkingMode,
+    })
+  }, [value, streaming, activeSessionId, addMessage, send, setStreaming, setStreamingSession, currentModel, currentBaseUrl, currentApiKey, currentAuthToken, currentHaikuModel, currentSonnetModel, currentOpusModel, currentSubagentModel, currentMaxContextTokens, permissionMode, thinkingMode, sessionList, addSession, setActive, switchSession])
 
   const handleStop = useCallback(() => {
     send({ type: 'stop' })

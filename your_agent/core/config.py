@@ -40,6 +40,29 @@ class AgentConfig(BaseSettings):
         validation_alias="ANTHROPIC_FAST_MODEL",
         description="Fast/fallback model. Reads from ANTHROPIC_FAST_MODEL.",
     )
+    anthropic_auth_token: SecretStr | None = Field(
+        default=None,
+        validation_alias="ANTHROPIC_AUTH_TOKEN",
+        description="Bearer auth token for endpoints that use Authorization: Bearer "
+        "(e.g. Aliyun Bailian). Reads from ANTHROPIC_AUTH_TOKEN.",
+    )
+
+    # ── Model-tier mappings (forwarded to the claude subprocess env) ──
+    anthropic_default_haiku_model: str | None = Field(
+        default=None, validation_alias="ANTHROPIC_DEFAULT_HAIKU_MODEL",
+    )
+    anthropic_default_sonnet_model: str | None = Field(
+        default=None, validation_alias="ANTHROPIC_DEFAULT_SONNET_MODEL",
+    )
+    anthropic_default_opus_model: str | None = Field(
+        default=None, validation_alias="ANTHROPIC_DEFAULT_OPUS_MODEL",
+    )
+    claude_code_subagent_model: str | None = Field(
+        default=None, validation_alias="CLAUDE_CODE_SUBAGENT_MODEL",
+    )
+    claude_code_max_context_tokens: str | None = Field(
+        default=None, validation_alias="CLAUDE_CODE_MAX_CONTEXT_TOKENS",
+    )
 
     # ── GitLab ────────────────────────────────────────────────────────
     gitlab_enabled: bool = False
@@ -72,10 +95,39 @@ class AgentConfig(BaseSettings):
 
     @property
     def extra_env(self) -> dict[str, str]:
-        """Build the env dict for ClaudeAgentOptions from credential fields."""
+        """Build the env dict for ClaudeAgentOptions from credential/model fields.
+
+        These are injected into the spawned ``claude`` subprocess. When a key is
+        absent it is simply not set, so the subprocess falls back to whatever the
+        project ``.claude/settings.json`` (or inherited env) provides.
+        """
         env: dict[str, str] = {}
+        if self.anthropic_auth_token:
+            env["ANTHROPIC_AUTH_TOKEN"] = self.anthropic_auth_token.get_secret_value()
         if self.anthropic_api_key:
             env["ANTHROPIC_API_KEY"] = self.anthropic_api_key.get_secret_value()
         if self.anthropic_base_url:
             env["ANTHROPIC_BASE_URL"] = self.anthropic_base_url
+        if self.anthropic_model:
+            env["ANTHROPIC_MODEL"] = self.anthropic_model
+        if self.anthropic_default_haiku_model:
+            env["ANTHROPIC_DEFAULT_HAIKU_MODEL"] = self.anthropic_default_haiku_model
+        if self.anthropic_default_sonnet_model:
+            env["ANTHROPIC_DEFAULT_SONNET_MODEL"] = self.anthropic_default_sonnet_model
+        if self.anthropic_default_opus_model:
+            env["ANTHROPIC_DEFAULT_OPUS_MODEL"] = self.anthropic_default_opus_model
+        if self.claude_code_subagent_model:
+            env["CLAUDE_CODE_SUBAGENT_MODEL"] = self.claude_code_subagent_model
+        if self.claude_code_max_context_tokens:
+            env["CLAUDE_CODE_MAX_CONTEXT_TOKENS"] = str(
+                self.claude_code_max_context_tokens
+            )
+        # Redirect all Claude state (settings, projects, sessions, tasks,
+        # history) into the project's .claude/ dir for self-containment.
+        env["CLAUDE_CONFIG_DIR"] = str(self.claude_config_dir)
         return env
+
+    @property
+    def claude_config_dir(self) -> Path:
+        """Project-local Claude config dir (replaces ~/.claude)."""
+        return (Path(__file__).resolve().parent.parent.parent / ".claude").resolve()

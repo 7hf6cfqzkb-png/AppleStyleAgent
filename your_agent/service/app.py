@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import os
 import sys
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -57,7 +58,14 @@ _frontend_dir = _find_frontend_dir()
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     global _session_manager
-    db_path = Path.home() / ".your_agent" / "sessions.db"
+    # Redirect all Claude state (settings, sessions, projects, history) into
+    # the project's .claude/ dir before any Agent is constructed — the SDK reads
+    # CLAUDE_CONFIG_DIR from os.environ for its own session management.
+    _project_root = Path(__file__).resolve().parent.parent.parent
+    os.environ.setdefault(
+        "CLAUDE_CONFIG_DIR", str((_project_root / ".claude").resolve())
+    )
+    db_path = _project_root / ".your_agent" / "sessions.db"
     _session_manager = SessionManager(str(db_path))
 
     # Mount API routes first
