@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import uuid
 from pathlib import Path
 
@@ -11,6 +12,8 @@ from your_agent.service.schemas import (
     SessionDetailResponse,
     SessionResponse,
 )
+
+logger = logging.getLogger(__name__)
 
 _SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS sessions (
@@ -83,28 +86,36 @@ class SessionManager:
         """Insert or update a session row. Used by the desktop UI to persist
         session metadata when a new chat is created locally, so the sidebar
         list survives reloads."""
-        db = await self._ensure_db()
-        trimmed_title = (title or "New Chat")[:MAX_TITLE_LENGTH]
-        await db.execute(
-            "INSERT INTO sessions (id, title, model) VALUES (?, ?, ?) "
-            "ON CONFLICT(id) DO UPDATE SET "
-            "title=excluded.title, model=excluded.model, updated_at=datetime('now')",
-            (session_id, trimmed_title, model),
-        )
-        await db.commit()
+        try:
+            db = await self._ensure_db()
+            trimmed_title = (title or "New Chat")[:MAX_TITLE_LENGTH]
+            await db.execute(
+                "INSERT INTO sessions (id, title, model) VALUES (?, ?, ?) "
+                "ON CONFLICT(id) DO UPDATE SET "
+                "title=excluded.title, model=excluded.model, updated_at=datetime('now')",
+                (session_id, trimmed_title, model),
+            )
+            await db.commit()
+        except Exception:
+            logger.exception("DB op upsert_session failed session=%s", session_id)
+            raise
 
     async def ensure_session(self, session_id: str, default_title: str, model: str) -> None:
         """Insert a session row if it doesn't already exist. Used by the WS
         handler so that messages always have a parent session row, regardless
         of how the session_id was created on the frontend. Does NOT overwrite
         an existing row (preserves any title the frontend already persisted)."""
-        db = await self._ensure_db()
-        trimmed_title = (default_title or "New Chat")[:MAX_TITLE_LENGTH]
-        await db.execute(
-            "INSERT OR IGNORE INTO sessions (id, title, model) VALUES (?, ?, ?)",
-            (session_id, trimmed_title, model),
-        )
-        await db.commit()
+        try:
+            db = await self._ensure_db()
+            trimmed_title = (default_title or "New Chat")[:MAX_TITLE_LENGTH]
+            await db.execute(
+                "INSERT OR IGNORE INTO sessions (id, title, model) VALUES (?, ?, ?)",
+                (session_id, trimmed_title, model),
+            )
+            await db.commit()
+        except Exception:
+            logger.exception("DB op ensure_session failed session=%s", session_id)
+            raise
 
     async def save_message(
         self,
@@ -115,26 +126,33 @@ class SessionManager:
         meta: dict | None = None,
     ) -> None:
         """Append a message to a session. seq auto-increments per session."""
-        db = await self._ensure_db()
-        # Get next seq for this session
-        row = await db.execute(
-            "SELECT COALESCE(MAX(seq), 0) + 1 AS next_seq "
-            "FROM messages WHERE session_id = ?",
-            (session_id,),
-        )
-        next_row = await row.fetchone()
-        next_seq = next_row["next_seq"] if next_row else 1
-        meta_json = json.dumps(meta) if meta else None
-        await db.execute(
-            "INSERT INTO messages (session_id, seq, role, type, content, meta) "
-            "VALUES (?, ?, ?, ?, ?, ?)",
-            (session_id, next_seq, role, type, content, meta_json),
-        )
-        await db.execute(
-            "UPDATE sessions SET updated_at = datetime('now') WHERE id = ?",
-            (session_id,),
-        )
-        await db.commit()
+        try:
+            db = await self._ensure_db()
+            # Get next seq for this session
+            row = await db.execute(
+                "SELECT COALESCE(MAX(seq), 0) + 1 AS next_seq "
+                "FROM messages WHERE session_id = ?",
+                (session_id,),
+            )
+            next_row = await row.fetchone()
+            next_seq = next_row["next_seq"] if next_row else 1
+            meta_json = json.dumps(meta) if meta else None
+            await db.execute(
+                "INSERT INTO messages (session_id, seq, role, type, content, meta) "
+                "VALUES (?, ?, ?, ?, ?, ?)",
+                (session_id, next_seq, role, type, content, meta_json),
+            )
+            await db.execute(
+                "UPDATE sessions SET updated_at = datetime('now') WHERE id = ?",
+                (session_id,),
+            )
+            await db.commit()
+        except Exception:
+            logger.exception(
+                "DB op save_message failed session=%s role=%s type=%s",
+                session_id, role, type,
+            )
+            raise
 
     async def list_sessions(self, include_deleted: bool = False) -> list[SessionResponse]:
         """List all sessions, most recent first."""
@@ -203,12 +221,16 @@ class SessionManager:
         )
 
     async def soft_delete(self, session_id: str) -> None:
-        db = await self._ensure_db()
-        await db.execute(
-            "UPDATE sessions SET is_deleted = 1, updated_at = datetime('now') WHERE id = ?",
-            (session_id,),
-        )
-        await db.commit()
+        try:
+            db = await self._ensure_db()
+            await db.execute(
+                "UPDATE sessions SET is_deleted = 1, updated_at = datetime('now') WHERE id = ?",
+                (session_id,),
+            )
+            await db.commit()
+        except Exception:
+            logger.exception("DB op soft_delete failed session=%s", session_id)
+            raise
 
     async def rename(self, session_id: str, title: str) -> None:
         db = await self._ensure_db()

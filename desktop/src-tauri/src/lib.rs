@@ -60,6 +60,16 @@ async fn open_config_file() -> Result<(), String> {
     opener::open(&path).map_err(|e| format!("Failed to open config file: {}", e))
 }
 
+/// Open an arbitrary filesystem path in the OS file explorer / default
+/// handler. Used by the Settings panel's "Open Logs Directory" button,
+/// which first fetches the path from the backend's
+/// `/diagnostics/logs-path` endpoint. Generic so it can be reused for
+/// any path the frontend obtains from the backend.
+#[tauri::command]
+async fn open_path(path: String) -> Result<(), String> {
+    opener::open(&path).map_err(|e| format!("Failed to open path {}: {}", path, e))
+}
+
 #[tauri::command]
 async fn restart_sidecar(app_handle: tauri::AppHandle) -> Result<(), String> {
     let binary = sidecar::find_binary(&app_handle);
@@ -92,6 +102,7 @@ pub fn run() {
             get_config,
             update_config,
             open_config_file,
+            open_path,
             restart_sidecar,
             sidecar_status,
         ])

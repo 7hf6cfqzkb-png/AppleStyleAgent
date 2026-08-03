@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException
@@ -19,6 +20,8 @@ from your_agent.service.schemas import (
 )
 from your_agent.service.session_manager import SessionManager
 
+logger = logging.getLogger(__name__)
+
 # In-memory stop flags: session_id -> stop_requested
 _stop_flags: dict[str, bool] = {}
 
@@ -29,10 +32,12 @@ _active_agent: object | None = None
 def set_active_agent(agent: object | None) -> None:
     global _active_agent
     _active_agent = agent
+    logger.info("set_active_agent=%s", "set" if agent is not None else "clear")
 
 
 def request_stop(session_id: str) -> None:
     _stop_flags[session_id] = True
+    logger.info("stop requested session=%s", session_id)
     # Force-disconnect the active agent to interrupt blocking SDK calls.
     # Clear _active_agent synchronously so a subsequent stop in the same
     # turn (or one arriving after the agent already self-terminated)
@@ -57,6 +62,7 @@ def request_stop(session_id: str) -> None:
         process = getattr(transport, "_process", None) if transport else None
         if process is not None and process.returncode is None:
             process.kill()
+            logger.info("subprocess killed session=%s", session_id)
     except Exception:
         # Fall back to scheduling disconnect() — slower but still correct.
         try:
@@ -88,7 +94,10 @@ def clear_stop_flag(session_id: str) -> None:
     _stop_flags.pop("__all__", None)
 
 
-def create_rest_router(session_manager: SessionManager) -> APIRouter:
+def create_rest_router(
+    session_manager: SessionManager,
+    logs_dir: Path | None = None,
+) -> APIRouter:
     router = APIRouter()
 
     def _parse_skill_frontmatter(md_path: Path) -> dict[str, str]:
@@ -224,5 +233,14 @@ def create_rest_router(session_manager: SessionManager) -> APIRouter:
     @router.get("/skills", response_model=SkillListResponse)
     async def list_skills():
         return SkillListResponse(skills=_collect_skills())
+
+    @router.get("/diagnostics/logs-path")
+    async def get_logs_path():
+        """Return the absolute path to the logs directory so the frontend
+        can hand it to a Tauri `open_path` command. Returns 503 if logging
+        wasn't configured (e.g. startup failed before lifespan finished)."""
+        if logs_dir is None:
+            raise HTTPException(status_code=503, detail="logs not configured")
+        return {"path": str(logs_dir)}
 
     return router

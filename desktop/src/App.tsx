@@ -4,6 +4,7 @@ import BrandCard from './components/BrandCard'
 import Sidebar from './components/Sidebar'
 import ChatView from './components/ChatView'
 import SettingsPanel from './components/SettingsPanel'
+import Splash from './components/Splash'
 import Toast from './components/Toast'
 import { useConfigStore, useSessionStore } from './store'
 import { LayoutProvider, useLayout } from './hooks/useLayout'
@@ -82,6 +83,9 @@ function AppShell() {
       }
       document.body.prepend(video)
       videoRef.current = video
+      // Explicit play() — some browsers won't honor autoplay=true on a
+      // dynamically-inserted element when switching src, even when muted.
+      video.play().catch(() => { /* autoplay blocked; user can interact */ })
     } else {
       // Apply image immediately — browser loads progressively
       r.style.setProperty('--bg-image', `url(${src})`)
@@ -224,6 +228,7 @@ function AppShell() {
 export default function App() {
   return (
     <LayoutProvider>
+      <Splash />
       <AppShell />
     </LayoutProvider>
   )

@@ -1,8 +1,8 @@
 ---
 name: user-profile
-description: 用户的角色和偏好
+description: 用户身份与偏好信息
 metadata:
   type: user
 ---
 
-用户是后端工程师，喜欢 Python 和 Rust。偏好交互式命令行工具，关注代码质量和测试覆盖率。喜欢在交互式 REPL 中完成任务。
+你是后端工程师，偏好 Python 和 Rust，喜欢交互式命令行工具。

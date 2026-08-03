@@ -1,7 +1,8 @@
-import { X, Plus, Trash2, Edit3, Check, Globe, GitBranch, Upload, Film, Heart, Play, Pause, RefreshCw } from 'lucide-react'
+import { X, Plus, Trash2, Edit3, Check, Globe, GitBranch, Upload, Film, Heart, Play, Pause, RefreshCw, FolderOpen } from 'lucide-react'
 import { motion } from 'framer-motion'
 import { useConfigStore } from '../store'
 import { useState, useRef, useCallback } from 'react'
+import { invoke } from '@tauri-apps/api/core'
 import { EMPTY_PROFILE_FORM, type ModelProfile, type ProfileFormData, type ThemeVariant, type DiscoveredTheme } from '../types'
 import { PROVIDER_PRESETS } from '../data/providerPresets'
 import GlassSelect, { type GlassSelectOption } from './GlassSelect'
@@ -10,6 +11,8 @@ import {
   fetchFromNetwork, loadDiscoveredThemes, saveDiscoveredThemes,
   toggleFavorite as toggleFav,
 } from '../data/themes'
+
+const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:8000'
 
 interface Props {
   open: boolean
@@ -35,6 +38,19 @@ export default function SettingsPanel({ open: _open, onClose }: Props) {
   const [editingId, setEditingId] = useState<string | null>(null)
   const [adding, setAdding] = useState(false)
   const [form, setForm] = useState<ProfileFormData>(EMPTY_PROFILE_FORM)
+  const [logsStatus, setLogsStatus] = useState<string | null>(null)
+
+  const openLogs = useCallback(async () => {
+    setLogsStatus(null)
+    try {
+      const r = await fetch(`${API_BASE}/diagnostics/logs-path`)
+      if (!r.ok) throw new Error('backend unavailable')
+      const { path } = await r.json() as { path: string }
+      await invoke('open_path', { path })
+    } catch {
+      setLogsStatus('无法打开日志目录（仅打包后可用；后端需已启动）')
+    }
+  }, [])
 
   const isDefault = (id: string) => id.startsWith('__')
 
@@ -541,6 +557,20 @@ export default function SettingsPanel({ open: _open, onClose }: Props) {
                 <Globe size={14} strokeWidth={1.5} />
                 Browser
               </label>
+            </div>
+          </section>
+
+          {/* Diagnostics */}
+          <section>
+            <h3 className="text-ui-caption text-ios-text-secondary uppercase tracking-wider mb-3">Diagnostics</h3>
+            <div className="space-y-2">
+              <button onClick={openLogs}
+                className="flex items-center gap-2 w-full px-4 py-3 rounded-xl glass-item text-ui-body text-ios-text-secondary hover:text-ios-text-primary transition-all">
+                <FolderOpen size={15} strokeWidth={1.5} /> 打开日志目录
+              </button>
+              {logsStatus && (
+                <p className="text-ui-caption text-ios-text-secondary px-3">{logsStatus}</p>
+              )}
             </div>
           </section>
 

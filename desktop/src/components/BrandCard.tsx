@@ -1,6 +1,7 @@
 import { useGlassShine } from '../hooks/useGlassShine'
 import { useCardControls } from '../hooks/useCardControls'
 import { useLayout } from '../hooks/useLayout'
+import { useConfigStore } from '../store'
 
 interface Props {
   logoSrc?: string
@@ -10,6 +11,8 @@ export default function BrandCard({ logoSrc }: Props) {
   const shineRef = useGlassShine()
   const { breakpoint } = useLayout()
   const controlsRef = useCardControls({ storageKey: `brand-${breakpoint}` })
+  const theme = useConfigStore((s) => s.settings.theme)
+  const companyLogo = theme === 'dark' ? '/company-logo-dark.png' : '/company-logo-light.png'
 
   const isNarrow = breakpoint === 'narrow'
 
@@ -20,18 +23,28 @@ export default function BrandCard({ logoSrc }: Props) {
     >
       <div
         ref={shineRef}
-        className="glass-card flex items-center gap-3 px-4 py-2.5 select-none"
+        className="glass-card flex items-center gap-2.5 px-3 py-2 select-none"
       >
-        <div className="relative z-10 w-8 h-8 rounded-lg overflow-hidden flex-shrink-0 flex items-center justify-center">
+        {/* Grape icon — no background box, floats transparent on the glass */}
+        <div className="relative z-10 w-7 h-7 flex-shrink-0 flex items-center justify-center">
           {logoSrc ? (
-            <img src={logoSrc} alt="Logo" className="w-full h-full object-cover" />
+            <img
+              src={logoSrc}
+              alt="Logo"
+              className="w-full h-full object-contain"
+              style={{ filter: 'drop-shadow(0 2px 4px rgba(0,0,0,0.18))' }}
+            />
           ) : (
             <span className="text-lg">⚡</span>
           )}
         </div>
-        <span className="relative z-10 text-ui-title font-semibold tracking-tight text-ios-text-primary whitespace-nowrap">
-          Your Agent
-        </span>
+        {/* Company logo — theme-aware variant, transparent */}
+        <img
+          src={companyLogo}
+          alt="Company"
+          className="relative z-10 h-5 w-auto object-contain"
+          style={{ filter: 'drop-shadow(0 1px 2px rgba(0,0,0,0.12))' }}
+        />
       </div>
     </div>
   )

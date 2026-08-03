@@ -41,3 +41,6 @@ desktop/dist/
 
 # Agent session database (chat history)
 .your_agent/
+
+# Backend runtime logs (agent.log, errors.log + rotations)
+logs/

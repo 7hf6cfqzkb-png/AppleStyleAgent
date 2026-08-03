@@ -477,6 +477,10 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                         agent = Agent(config)
                         await agent.__aenter__()
                         set_active_agent(agent)
+                        logger.info(
+                            "agent create session=%s model=%s",
+                            new_session_id, model,
+                        )
                     session_id = new_session_id
 
                     # Stream agent response (agent stays alive for multi-turn
@@ -488,13 +492,18 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                     # silently-queued prompts whose responses arrive shifted
                     # by one (request N+1 returns request N's response).
                     invalidate_agent = False
+                    invalidation_reason: str | None = None
+                    success = False
+                    logger.info("stream start session=%s", session_id)
                     try:
                         success = await _stream_and_forward(agent, prompt_text, session_id)
                         if not success:
                             # Stopped mid-stream — subprocess was force-disconnected.
                             invalidate_agent = True
+                            invalidation_reason = "stop"
                     except BudgetExhaustedError as e:
                         invalidate_agent = True
+                        invalidation_reason = "budget"
                         await websocket.send_json(
                             StreamMessage(
                                 type="error",
@@ -508,6 +517,7 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                         )
                     except AgentError as e:
                         invalidate_agent = True
+                        invalidation_reason = "agent_error"
                         error_msg = StreamMessage(
                             type="error", message=str(e)
                         ).model_dump(exclude_none=True)
@@ -524,11 +534,13 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                         # is_stop_requested check, so popping it now also
                         # serves as cleanup.
                         if is_stop_requested(session_id):
+                            invalidation_reason = "stop"
                             logger.info(
                                 "Stream aborted by stop for session %s: %s",
                                 session_id, e,
                             )
                         else:
+                            invalidation_reason = "exception"
                             logger.exception(
                                 "Unexpected stream error for session %s: %s",
                                 session_id, e,
@@ -542,6 +554,10 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                             except Exception:
                                 pass
 
+                    logger.info(
+                        "stream done session=%s success=%s",
+                        session_id, success,
+                    )
                     if invalidate_agent:
                         try:
                             await agent.__aexit__(None, None, None)
@@ -549,6 +565,10 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                             pass
                         agent = None
                         set_active_agent(None)
+                        logger.info(
+                            "agent destroy session=%s reason=%s",
+                            session_id, invalidation_reason,
+                        )
 
                     # Send done
                     done_msg = StreamMessage(
@@ -562,7 +582,7 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                         request_stop(session_id)
 
         except WebSocketDisconnect:
-            pass  # Agent __aexit__ cleans up
+            logger.info("ws disconnect session=%s", session_id)
         except Exception as e:
             logger.exception("WebSocket error: %s", e)
             try:
@@ -574,11 +594,12 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
             except Exception:
                 pass
         finally:
-            set_active_agent(None)
             if agent is not None:
                 try:
                     await agent.__aexit__(None, None, None)
                 except Exception:
                     pass
+                logger.info("agent destroy session=%s reason=ws_disconnect", session_id)
+            set_active_agent(None)
 
     return router

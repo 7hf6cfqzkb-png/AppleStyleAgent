@@ -6,23 +6,23 @@ import sys
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-# Ensure application loggers are visible in uvicorn output
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s %(levelname)-5s %(name)s | %(message)s",
-    datefmt="%H:%M:%S",
-    stream=sys.stderr,
-)
-
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from your_agent.paths import ensure_persistent_state, get_project_root
+from your_agent.service.logging_config import configure_logging
 from your_agent.service.models_router import create_rest_router
 from your_agent.service.session_manager import SessionManager
 from your_agent.service.ws import create_ws_router
+
+# Configured inside lifespan once the project root is known (so the logs
+# dir lands next to the .exe in frozen mode). Exposed to the REST router
+# via create_rest_router(logs_dir=...).
+_logs_dir: Path | None = None
+
+logger = logging.getLogger(__name__)
 
 _session_manager: SessionManager | None = None
 
@@ -65,6 +65,11 @@ async def lifespan(app: FastAPI):
 
     # Persistent project root — next to the .exe when frozen, repo root in dev.
     _project_root = get_project_root()
+    # Configure file logging before any Agent is constructed so its
+    # startup messages hit the file. Lives at <project_root>/logs/.
+    global _logs_dir
+    _logs_dir = configure_logging(_project_root)
+    logger.info("Backend started; logs_dir=%s", _logs_dir)
     # Redirect all Claude state (settings, sessions, projects, history) into
     # the project's .claude/ dir before any Agent is constructed — the SDK reads
     # CLAUDE_CONFIG_DIR from os.environ for its own session management.
@@ -80,7 +85,7 @@ async def lifespan(app: FastAPI):
     for route in ws_router.routes:
         app.router.routes.append(route)
 
-    rest_router = create_rest_router(_session_manager)
+    rest_router = create_rest_router(_session_manager, _logs_dir)
     for route in rest_router.routes:
         app.router.routes.append(route)
 
@@ -92,6 +97,11 @@ async def lifespan(app: FastAPI):
 
         @app.get("/{full_path:path}")
         async def spa_fallback(full_path: str):
+            # Serve real static files at the frontend root (grape.png,
+            # company-logo-*.png, favicon.*, etc.) before falling back to index.html.
+            candidate = _frontend_dir / full_path
+            if full_path and candidate.is_file():
+                return FileResponse(str(candidate))
             index = _frontend_dir / "index.html"
             if index.exists():
                 return FileResponse(str(index))

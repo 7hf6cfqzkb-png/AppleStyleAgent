@@ -593,3 +593,86 @@ body.loading-bg::after {
     display: none !important;
   }
 }
+
+/* ── Startup splash ────────────────────────────────────────
+   Apple-style "grape bloom": deep plum gradient, grape-tinted halo
+   blooming behind a transparent-background grape icon, drop-shadow
+   for floating depth. pointer-events locked ~2s while the app
+   underneath mounts undisturbed. */
+.splash-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 28px;
+  /* Soft white — not flat #fff, a subtle cool gradient so the icon has
+     depth to sit against. Faint grape-tinted vignette at the edges. */
+  background:
+    radial-gradient(ellipse 70% 55% at 50% 48%, rgba(168, 110, 210, 0.08) 0%, transparent 60%),
+    radial-gradient(ellipse 120% 100% at 50% 50%, #ffffff 0%, #f7f5fa 70%, #efeaf3 100%);
+  pointer-events: all;
+  will-change: opacity;
+}
+
+.splash-halo {
+  position: absolute;
+  width: 360px;
+  height: 360px;
+  left: 50%;
+  top: 50%;
+  margin-left: -180px;
+  margin-top: -180px;
+  border-radius: 50%;
+  /* Grape-tinted soft glow — reads through the icon's transparent areas */
+  background: radial-gradient(
+    circle,
+    rgba(168, 110, 210, 0.30) 0%,
+    rgba(120, 70, 170, 0.14) 35%,
+    transparent 68%
+  );
+  will-change: transform, opacity, filter;
+  pointer-events: none;
+}
+
+.splash-icon-wrap {
+  position: relative;
+  display: inline-flex;
+  /* Drop-shadow on the wrapper (parent of the animated img) so framer's
+     filter:blur on the img doesn't override it. Soft + diffuse on the
+     white bg — apple "floating, not stamped" feel. */
+  filter: drop-shadow(0 18px 32px rgba(120, 80, 150, 0.18))
+          drop-shadow(0 6px 14px rgba(60, 30, 80, 0.10));
+  will-change: transform;
+}
+
+.splash-grape {
+  width: 168px;
+  height: 168px;
+  object-fit: contain;
+  user-select: none;
+  -webkit-user-drag: none;
+  will-change: transform, opacity, filter;
+}
+
+/* Company logo below the grape — transparent, no box, soft depth shadow.
+   Width-constrained so wide logo variants sit comfortably under the icon. */
+.splash-company-logo {
+  width: min(52vw, 320px);
+  height: auto;
+  max-height: 40px;
+  object-fit: contain;
+  user-select: none;
+  -webkit-user-drag: none;
+  filter: drop-shadow(0 6px 14px rgba(60, 30, 80, 0.12));
+  will-change: transform, opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .splash-overlay { transition: opacity 0.3s ease; }
+  .splash-grape { transition: opacity 0.3s ease; filter: none !important; }
+  .splash-icon-wrap { filter: none !important; transform: none !important; }
+  .splash-company-logo { transition: opacity 0.3s ease; }
+}

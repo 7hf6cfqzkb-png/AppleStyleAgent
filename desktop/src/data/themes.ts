@@ -104,12 +104,19 @@ export const THEME_OPTIONS: ThemeOption[] = [
   },
 
   // ── Video — looping ambient videos ─────────────
+  // Sourced from mixkit.co (stable direct mp4 CDN, no token required).
+  // Previously used coverr.co URLs but that CDN now 301-redirects all
+  // direct mp4 requests to its homepage paywall, so the <video> element
+  // loaded an HTML page instead of a video and could not play. 720p is
+  // a deliberate choice: ~4-9 MB per clip vs 50-90 MB for 1080p, and the
+  // background sits under a translucent glass scrim so the extra
+  // resolution isn't visible anyway.
   {
     id: 'video-rain',
     category: 'video',
     label: 'Rain Window',
     themeType: 'video',
-    src: 'https://cdn.coverr.co/videos/coverr-rain-on-a-window-1853/1080p.mp4',
+    src: 'https://assets.mixkit.co/videos/18312/18312-720.mp4',
     thumbnailUrl: 'https://picsum.photos/id/943/300/200',
   },
   {
@@ -117,7 +124,7 @@ export const THEME_OPTIONS: ThemeOption[] = [
     category: 'video',
     label: 'Neon Nights',
     themeType: 'video',
-    src: 'https://cdn.coverr.co/videos/coverr-city-traffic-at-night-6177/1080p.mp4',
+    src: 'https://assets.mixkit.co/videos/50453/50453-720.mp4',
     thumbnailUrl: 'https://picsum.photos/id/48/300/200',
   },
   {
@@ -125,7 +132,7 @@ export const THEME_OPTIONS: ThemeOption[] = [
     category: 'video',
     label: 'Ocean Waves',
     themeType: 'video',
-    src: 'https://cdn.coverr.co/videos/coverr-waves-crashing-on-the-rocks-7889/1080p.mp4',
+    src: 'https://assets.mixkit.co/videos/44392/44392-720.mp4',
     thumbnailUrl: 'https://picsum.photos/id/146/300/200',
   },
   {
@@ -133,7 +140,7 @@ export const THEME_OPTIONS: ThemeOption[] = [
     category: 'video',
     label: 'Mountain Fog',
     themeType: 'video',
-    src: 'https://cdn.coverr.co/videos/coverr-mountain-fog-3292/1080p.mp4',
+    src: 'https://assets.mixkit.co/videos/22728/22728-720.mp4',
     thumbnailUrl: 'https://picsum.photos/id/1015/300/200',
   },
 ]
