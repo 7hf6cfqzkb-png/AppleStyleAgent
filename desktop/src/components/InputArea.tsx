@@ -114,7 +114,6 @@ export default function InputArea() {
   const activeProfile = profiles.find((p) => p.id === activeProfileId)
   const currentModel = activeProfile?.modelId || 'deepseek-v4-pro'
   const currentBaseUrl = activeProfile?.baseUrl
-  const currentApiKey = activeProfile?.apiKey
   const currentAuthToken = activeProfile?.authToken
   const currentHaikuModel = activeProfile?.haikuModel
   const currentSonnetModel = activeProfile?.sonnetModel
@@ -211,7 +210,6 @@ export default function InputArea() {
     console.log('[WS send]', {
       model: currentModel,
       base_url: currentBaseUrl,
-      api_key: currentApiKey ? '***' + currentApiKey.slice(-4) : undefined,
       auth_token: currentAuthToken ? '***' + currentAuthToken.slice(-4) : undefined,
       haiku_model: currentHaikuModel,
       sonnet_model: currentSonnetModel,
@@ -228,7 +226,6 @@ export default function InputArea() {
       model: currentModel,
       session_id: sid,
       base_url: currentBaseUrl,
-      api_key: currentApiKey,
       auth_token: currentAuthToken,
       haiku_model: currentHaikuModel,
       sonnet_model: currentSonnetModel,
@@ -238,7 +235,7 @@ export default function InputArea() {
       permission_mode: permissionMode,
       thinking_mode: thinkingMode,
     })
-  }, [value, streaming, activeSessionId, addMessage, send, setStreaming, setStreamingSession, currentModel, currentBaseUrl, currentApiKey, currentAuthToken, currentHaikuModel, currentSonnetModel, currentOpusModel, currentSubagentModel, currentMaxContextTokens, permissionMode, thinkingMode, sessionList, addSession, setActive, switchSession])
+  }, [value, streaming, activeSessionId, addMessage, send, setStreaming, setStreamingSession, currentModel, currentBaseUrl, currentAuthToken, currentHaikuModel, currentSonnetModel, currentOpusModel, currentSubagentModel, currentMaxContextTokens, permissionMode, thinkingMode, sessionList, addSession, setActive, switchSession])
 
   const handleStop = useCallback(() => {
     send({ type: 'stop' })

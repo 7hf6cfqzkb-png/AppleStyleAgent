@@ -3,6 +3,8 @@ import { motion } from 'framer-motion'
 import { useConfigStore } from '../store'
 import { useState, useRef, useCallback } from 'react'
 import { EMPTY_PROFILE_FORM, type ModelProfile, type ProfileFormData, type ThemeVariant, type DiscoveredTheme } from '../types'
+import { PROVIDER_PRESETS } from '../data/providerPresets'
+import GlassSelect, { type GlassSelectOption } from './GlassSelect'
 import {
   THEME_OPTIONS, THEME_CATEGORIES, getCategoryThemes,
   fetchFromNetwork, loadDiscoveredThemes, saveDiscoveredThemes,
@@ -131,7 +133,6 @@ export default function SettingsPanel({ open: _open, onClose }: Props) {
     setForm({
       name: p.name,
       modelId: p.modelId,
-      apiKey: p.apiKey || '',
       authToken: p.authToken || '',
       baseUrl: p.baseUrl || '',
       haikuModel: p.haikuModel || '',
@@ -154,7 +155,6 @@ export default function SettingsPanel({ open: _open, onClose }: Props) {
   const formToProfile = () => ({
     name: form.name.trim(),
     modelId: form.modelId.trim(),
-    apiKey: form.apiKey.trim() || undefined,
     authToken: form.authToken.trim() || undefined,
     baseUrl: form.baseUrl.trim() || undefined,
     haikuModel: form.haikuModel.trim() || undefined,
@@ -363,32 +363,37 @@ export default function SettingsPanel({ open: _open, onClose }: Props) {
             {/* Slideshow interval (visible when slideshow is on) */}
             {settings.themeMode === 'slideshow' && (
               <div className="mb-3 p-3 rounded-xl glass-item space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] text-ios-text-secondary">Change every</span>
-                  <select
-                    value={settings.slideshowInterval}
-                    onChange={(e) => setSlideshowInterval(Number(e.target.value))}
-                    className="bg-white/10 rounded-md px-2 py-1 text-[11px] text-ios-text-primary outline-none"
-                  >
-                    <option value={15}>15 sec</option>
-                    <option value={30}>30 sec</option>
-                    <option value={60}>60 sec</option>
-                    <option value={120}>2 min</option>
-                    <option value={300}>5 min</option>
-                    <option value={600}>10 min</option>
-                  </select>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] text-ios-text-secondary flex-shrink-0">Change every</span>
+                  <GlassSelect
+                    size="sm"
+                    value={String(settings.slideshowInterval)}
+                    onChange={(v) => setSlideshowInterval(Number(v))}
+                    options={[
+                      { value: '15', label: '15 sec' },
+                      { value: '30', label: '30 sec' },
+                      { value: '60', label: '60 sec' },
+                      { value: '120', label: '2 min' },
+                      { value: '300', label: '5 min' },
+                      { value: '600', label: '10 min' },
+                    ]}
+                    align="right"
+                    className="w-24"
+                  />
                 </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] text-ios-text-secondary">Category</span>
-                  <select
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] text-ios-text-secondary flex-shrink-0">Category</span>
+                  <GlassSelect
+                    size="sm"
                     value={settings.slideshowCategory}
-                    onChange={(e) => setSlideshowCategory(e.target.value as ThemeVariant)}
-                    className="bg-white/10 rounded-md px-2 py-1 text-[11px] text-ios-text-primary outline-none"
-                  >
-                    {THEME_CATEGORIES.filter((c) => c.id !== 'custom').map((c) => (
-                      <option key={c.id} value={c.id}>{c.label}</option>
-                    ))}
-                  </select>
+                    onChange={(v) => setSlideshowCategory(v as ThemeVariant)}
+                    options={THEME_CATEGORIES.filter((c) => c.id !== 'custom').map((c) => ({
+                      value: c.id,
+                      label: c.label,
+                    }))}
+                    align="right"
+                    className="w-32"
+                  />
                 </div>
               </div>
             )}
@@ -679,8 +684,100 @@ function ProfileForm({
   const inputCls =
     'w-full bg-white/5 rounded-lg px-3 py-2 text-ui-caption text-ios-text-primary outline-none focus:ring-1 focus:ring-white/20'
   const set = (patch: Partial<ProfileFormData>) => setForm({ ...form, ...patch })
+  const [presetId, setPresetId] = useState('')
+  const [useCustomModel, setUseCustomModel] = useState(false)
+  const [customTier, setCustomTier] = useState<{ haiku: boolean; sonnet: boolean; opus: boolean; subagent: boolean }>({
+    haiku: false, sonnet: false, opus: false, subagent: false,
+  })
+  const activePreset = PROVIDER_PRESETS.find((p) => p.id === presetId)
+
+  const presetOptions: GlassSelectOption[] = [
+    { value: '', label: '— 从供应商预设填充(可选)—' },
+    ...PROVIDER_PRESETS.map((p) => ({ value: p.id, label: p.label })),
+  ]
+
+  const applyPreset = (id: string) => {
+    setPresetId(id)
+    setUseCustomModel(false)
+    setCustomTier({ haiku: false, sonnet: false, opus: false, subagent: false })
+    if (!id) return
+    const preset = PROVIDER_PRESETS.find((p) => p.id === id)
+    if (!preset) return
+    set({
+      name: preset.label,
+      baseUrl: preset.baseUrl,
+      modelId: preset.models[0],
+    })
+  }
+
+  const modelOptions: GlassSelectOption[] = activePreset
+    ? [
+        { value: '__custom__', label: '✎ 自定义 Model ID…' },
+        ...activePreset.models.map((m) => ({ value: m, label: m })),
+      ]
+    : []
+
+  const tierOptions: GlassSelectOption[] = activePreset
+    ? [
+        { value: '__custom__', label: '✎ 自定义…' },
+        { value: '', label: '— 不映射 —' },
+        ...activePreset.models.map((m) => ({ value: m, label: m })),
+      ]
+    : []
+
+  const handleModelChange = (v: string) => {
+    if (v === '__custom__') {
+      setUseCustomModel(true)
+      set({ modelId: '' })
+      return
+    }
+    setUseCustomModel(false)
+    set({ modelId: v })
+  }
+
+  const tierFieldKey = (field: 'haikuModel' | 'sonnetModel' | 'opusModel' | 'subagentModel') =>
+    field === 'haikuModel' ? 'haiku' : field === 'sonnetModel' ? 'sonnet' : field === 'opusModel' ? 'opus' : 'subagent'
+
+  const handleTierChange = (
+    field: 'haikuModel' | 'sonnetModel' | 'opusModel' | 'subagentModel',
+    v: string,
+    setCustom: (b: boolean) => void,
+  ) => {
+    if (v === '__custom__') {
+      setCustom(true)
+      set({ [field]: '' } as Partial<ProfileFormData>)
+      return
+    }
+    setCustom(false)
+    set({ [field]: v } as Partial<ProfileFormData>)
+  }
+
   return (
     <div className="space-y-2 p-3 rounded-xl glass-item">
+      <GlassSelect
+        value={presetId}
+        onChange={applyPreset}
+        options={presetOptions}
+        placeholder="— 从供应商预设填充(可选)—"
+      />
+      {activePreset?.notes && (
+        <p className="text-[10px] text-ios-text-secondary leading-snug">{activePreset.notes}</p>
+      )}
+      {activePreset?.baseUrlInstructions && (
+        <p className="text-[10px] text-amber-300 leading-snug">
+          {activePreset.baseUrlInstructions}
+        </p>
+      )}
+      {activePreset?.apiKeyUrl && (
+        <a
+          href={activePreset.apiKeyUrl}
+          target="_blank"
+          rel="noreferrer"
+          className="inline-block text-[10px] text-ios-text-secondary underline hover:text-ios-text-primary"
+        >
+          获取 API Key →
+        </a>
+      )}
       <input
         type="text"
         value={form.name}
@@ -690,14 +787,23 @@ function ProfileForm({
         className={inputCls}
         autoFocus
       />
-      <input
-        type="text"
-        value={form.modelId}
-        onChange={(e) => set({ modelId: e.target.value })}
-        onKeyDown={onKeyDown}
-        placeholder="Model ID (e.g. qwen3.8-max)"
-        className={inputCls}
-      />
+      {activePreset && !useCustomModel ? (
+        <GlassSelect
+          value={form.modelId && activePreset.models.includes(form.modelId) ? form.modelId : '__custom__'}
+          onChange={handleModelChange}
+          options={modelOptions}
+          placeholder="选择 Model ID"
+        />
+      ) : (
+        <input
+          type="text"
+          value={form.modelId}
+          onChange={(e) => set({ modelId: e.target.value })}
+          onKeyDown={onKeyDown}
+          placeholder="Model ID (e.g. qwen3.8-max)"
+          className={inputCls}
+        />
+      )}
       <input
         type="text"
         value={form.baseUrl}
@@ -714,51 +820,45 @@ function ProfileForm({
         placeholder="Auth Token — Bearer (ANTHROPIC_AUTH_TOKEN)"
         className={inputCls}
       />
-      <input
-        type="password"
-        value={form.apiKey}
-        onChange={(e) => set({ apiKey: e.target.value })}
-        onKeyDown={onKeyDown}
-        placeholder="API Key — x-api-key (ANTHROPIC_API_KEY, optional)"
-        className={inputCls}
-      />
 
       <p className="text-ui-caption text-ios-text-secondary pt-1">
         Model tier mapping (optional)
       </p>
       <div className="grid grid-cols-2 gap-2">
-        <input
-          type="text"
-          value={form.haikuModel}
-          onChange={(e) => set({ haikuModel: e.target.value })}
-          onKeyDown={onKeyDown}
-          placeholder="Haiku model"
-          className={inputCls}
-        />
-        <input
-          type="text"
-          value={form.sonnetModel}
-          onChange={(e) => set({ sonnetModel: e.target.value })}
-          onKeyDown={onKeyDown}
-          placeholder="Sonnet model"
-          className={inputCls}
-        />
-        <input
-          type="text"
-          value={form.opusModel}
-          onChange={(e) => set({ opusModel: e.target.value })}
-          onKeyDown={onKeyDown}
-          placeholder="Opus model"
-          className={inputCls}
-        />
-        <input
-          type="text"
-          value={form.subagentModel}
-          onChange={(e) => set({ subagentModel: e.target.value })}
-          onKeyDown={onKeyDown}
-          placeholder="Subagent model"
-          className={inputCls}
-        />
+        {(['haikuModel', 'sonnetModel', 'opusModel', 'subagentModel'] as const).map((field) => {
+          const tierKey = tierFieldKey(field)
+          const isCustom = customTier[tierKey]
+          const setCustom = (b: boolean) => setCustomTier((s) => ({ ...s, [tierKey]: b }))
+          const currentVal = form[field]
+          const isInList = activePreset?.models.includes(currentVal)
+          const shouldUseSelect = activePreset && !isCustom && (isInList || currentVal === '')
+          const selectValue = isInList ? currentVal : currentVal === '' ? '' : '__custom__'
+          const placeholder =
+            field === 'haikuModel' ? 'Haiku model'
+            : field === 'sonnetModel' ? 'Sonnet model'
+            : field === 'opusModel' ? 'Opus model'
+            : 'Subagent model'
+          return shouldUseSelect ? (
+            <GlassSelect
+              key={field}
+              value={selectValue}
+              onChange={(v) => handleTierChange(field, v, setCustom)}
+              options={tierOptions}
+              placeholder={placeholder}
+              size="sm"
+            />
+          ) : (
+            <input
+              key={field}
+              type="text"
+              value={currentVal}
+              onChange={(e) => set({ [field]: e.target.value } as Partial<ProfileFormData>)}
+              onKeyDown={onKeyDown}
+              placeholder={placeholder}
+              className={inputCls}
+            />
+          )
+        })}
       </div>
       <input
         type="number"

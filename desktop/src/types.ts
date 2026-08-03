@@ -39,9 +39,7 @@ export interface ModelProfile {
   id: string
   name: string
   modelId: string
-  /** ANTHROPIC_API_KEY — for endpoints using the x-api-key header */
-  apiKey?: string
-  /** ANTHROPIC_AUTH_TOKEN — for endpoints using a Bearer token (e.g. Aliyun Bailian) */
+  /** ANTHROPIC_AUTH_TOKEN — Bearer token (all listed providers use this) */
   authToken?: string
   /** ANTHROPIC_BASE_URL */
   baseUrl?: string
@@ -61,7 +59,6 @@ export interface ModelProfile {
 export interface ProfileFormData {
   name: string
   modelId: string
-  apiKey: string
   authToken: string
   baseUrl: string
   haikuModel: string
@@ -72,7 +69,7 @@ export interface ProfileFormData {
 }
 
 export const EMPTY_PROFILE_FORM: ProfileFormData = {
-  name: '', modelId: '', apiKey: '', authToken: '', baseUrl: '',
+  name: '', modelId: '', authToken: '', baseUrl: '',
   haikuModel: '', sonnetModel: '', opusModel: '', subagentModel: '',
   maxContextTokens: '',
 }
