@@ -19,6 +19,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
+from your_agent.paths import ensure_persistent_state, get_project_root
 from your_agent.service.models_router import create_rest_router
 from your_agent.service.session_manager import SessionManager
 from your_agent.service.ws import create_ws_router
@@ -38,7 +39,7 @@ def _find_frontend_dir() -> Path | None:
         if (bundled / "index.html").exists():
             return bundled
 
-    dev = Path(__file__).resolve().parent.parent.parent / "desktop" / "dist"
+    dev = get_project_root() / "desktop" / "dist"
     if (dev / "index.html").exists():
         return dev
 
@@ -58,14 +59,20 @@ _frontend_dir = _find_frontend_dir()
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     global _session_manager
+    # First-run: copy bundled .claude/ and .memory/ to the persistent project
+    # root so a fresh-computer install gets working defaults.
+    ensure_persistent_state()
+
+    # Persistent project root — next to the .exe when frozen, repo root in dev.
+    _project_root = get_project_root()
     # Redirect all Claude state (settings, sessions, projects, history) into
     # the project's .claude/ dir before any Agent is constructed — the SDK reads
     # CLAUDE_CONFIG_DIR from os.environ for its own session management.
-    _project_root = Path(__file__).resolve().parent.parent.parent
     os.environ.setdefault(
         "CLAUDE_CONFIG_DIR", str((_project_root / ".claude").resolve())
     )
     db_path = _project_root / ".your_agent" / "sessions.db"
+    db_path.parent.mkdir(parents=True, exist_ok=True)
     _session_manager = SessionManager(str(db_path))
 
     # Mount API routes first

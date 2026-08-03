@@ -45,6 +45,13 @@ class SessionListResponse(BaseModel):
     sessions: list[SessionResponse]
 
 
+class SessionUpsertRequest(BaseModel):
+    """Inbound: create or update a session's metadata (title, model)."""
+    id: str
+    title: str
+    model: str
+
+
 class MessageResponse(BaseModel):
     """A single message record."""
     id: int

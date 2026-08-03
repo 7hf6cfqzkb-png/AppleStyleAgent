@@ -24,7 +24,12 @@ from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
 from your_agent.core.agent import Agent, AgentError, BudgetExhaustedError
 from your_agent.core.config import AgentConfig
-from your_agent.service.models_router import is_stop_requested, request_stop, set_active_agent
+from your_agent.service.models_router import (
+    clear_stop_flag,
+    is_stop_requested,
+    request_stop,
+    set_active_agent,
+)
 from your_agent.service.schemas import StreamMessage
 from your_agent.service.session_manager import SessionManager
 
@@ -261,6 +266,14 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                             db_type,
                             json.dumps(ui_msg.model_dump(exclude_none=True)),
                         )
+            # A stop may have arrived after the SDK stream exhausted normally
+            # but before the next prompt. The disconnect task scheduled by
+            # request_stop fires asynchronously and leaves the agent in a
+            # half-dead state — the next prompt would hit "ProcessTransport
+            # is not ready for writing" or silently hang. Treat any stop
+            # flag set during this turn as invalidating.
+            if is_stop_requested(session_id):
+                return full_text, True
             return full_text, False
 
         async def _stream_and_forward(agent: Agent, prompt_text: str, session_id: str):
@@ -363,6 +376,17 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                         continue
                     new_session_id = raw.get("session_id") or _generate_session_id()
 
+                    # Clear any stale stop flag left over from the previous
+                    # turn. If the previous turn's stream raised an
+                    # exception during disconnect (the common stop path),
+                    # the lazy-pop is_stop_requested checks in _drain_stream
+                    # never ran, leaving the flag sitting in the dict. The
+                    # next prompt would hit that stale flag on its first
+                    # stream iteration, return empty+stopped=True, silently
+                    # invalidate the agent, and produce no response —
+                    # exactly the "request 2 has no response" symptom.
+                    clear_stop_flag(new_session_id)
+
                     # Dump full WS message for debugging config flow
                     _api_key_raw = raw.get("api_key")
                     _ak_display: str | None = None
@@ -430,6 +454,13 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                         else None,
                     )
 
+                    # Ensure the session row exists before saving messages,
+                    # in case the frontend created the session_id locally
+                    # without calling POST /sessions (e.g. via NewChatButton).
+                    await session_manager.ensure_session(
+                        new_session_id, "New Chat", raw.get("model") or "unknown"
+                    )
+
                     # Save user message
                     await session_manager.save_message(
                         new_session_id, "user", "text", prompt_text
@@ -448,10 +479,22 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                         set_active_agent(agent)
                     session_id = new_session_id
 
-                    # Stream agent response (agent stays alive for multi-turn)
+                    # Stream agent response (agent stays alive for multi-turn
+                    # ONLY when the previous turn completed normally). Any stop
+                    # or error invalidates the agent — the SDK's subprocess
+                    # transport is torn down by `request_stop` (force-disconnect)
+                    # and reusing a half-dead agent produces "ProcessTransport
+                    # is not ready for writing" on the next prompt, followed by
+                    # silently-queued prompts whose responses arrive shifted
+                    # by one (request N+1 returns request N's response).
+                    invalidate_agent = False
                     try:
-                        await _stream_and_forward(agent, prompt_text, session_id)
+                        success = await _stream_and_forward(agent, prompt_text, session_id)
+                        if not success:
+                            # Stopped mid-stream — subprocess was force-disconnected.
+                            invalidate_agent = True
                     except BudgetExhaustedError as e:
+                        invalidate_agent = True
                         await websocket.send_json(
                             StreamMessage(
                                 type="error",
@@ -464,10 +507,30 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                             ).model_dump(exclude_none=True)
                         )
                     except AgentError as e:
+                        invalidate_agent = True
                         error_msg = StreamMessage(
                             type="error", message=str(e)
                         ).model_dump(exclude_none=True)
                         await websocket.send_json(error_msg)
+                    except Exception as e:
+                        invalidate_agent = True
+                        logger.exception("Unexpected stream error for session %s: %s", session_id, e)
+                        try:
+                            await websocket.send_json(
+                                StreamMessage(type="error", message=str(e)).model_dump(
+                                    exclude_none=True
+                                )
+                            )
+                        except Exception:
+                            pass
+
+                    if invalidate_agent:
+                        try:
+                            await agent.__aexit__(None, None, None)
+                        except Exception:
+                            pass
+                        agent = None
+                        set_active_agent(None)
 
                     # Send done
                     done_msg = StreamMessage(

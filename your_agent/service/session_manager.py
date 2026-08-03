@@ -79,6 +79,33 @@ class SessionManager:
         await db.commit()
         return sid
 
+    async def upsert_session(self, session_id: str, title: str, model: str) -> None:
+        """Insert or update a session row. Used by the desktop UI to persist
+        session metadata when a new chat is created locally, so the sidebar
+        list survives reloads."""
+        db = await self._ensure_db()
+        trimmed_title = (title or "New Chat")[:MAX_TITLE_LENGTH]
+        await db.execute(
+            "INSERT INTO sessions (id, title, model) VALUES (?, ?, ?) "
+            "ON CONFLICT(id) DO UPDATE SET "
+            "title=excluded.title, model=excluded.model, updated_at=datetime('now')",
+            (session_id, trimmed_title, model),
+        )
+        await db.commit()
+
+    async def ensure_session(self, session_id: str, default_title: str, model: str) -> None:
+        """Insert a session row if it doesn't already exist. Used by the WS
+        handler so that messages always have a parent session row, regardless
+        of how the session_id was created on the frontend. Does NOT overwrite
+        an existing row (preserves any title the frontend already persisted)."""
+        db = await self._ensure_db()
+        trimmed_title = (default_title or "New Chat")[:MAX_TITLE_LENGTH]
+        await db.execute(
+            "INSERT OR IGNORE INTO sessions (id, title, model) VALUES (?, ?, ?)",
+            (session_id, trimmed_title, model),
+        )
+        await db.commit()
+
     async def save_message(
         self,
         session_id: str,

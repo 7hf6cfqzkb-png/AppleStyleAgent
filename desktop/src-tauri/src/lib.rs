@@ -2,7 +2,7 @@ pub mod config;
 pub mod sidecar;
 pub mod tray;
 
-use tauri::{Emitter, Manager};
+use tauri::Manager;
 
 #[cfg(not(target_os = "windows"))]
 fn set_dark_titlebar(_window: &tauri::WebviewWindow) {}
@@ -80,14 +80,11 @@ pub fn run() {
                 set_dark_titlebar(&window);
             }
 
-            let handle = app.handle().clone();
-            let binary = sidecar::find_binary(app.handle());
-            tauri::async_runtime::spawn(async move {
-                if let Err(e) = sidecar::start(binary).await {
-                    eprintln!("Failed to start sidecar: {}", e);
-                }
-                handle.emit("sidecar-ready", ()).ok();
-            });
+            // Standalone mode: the FastAPI backend is launched and owned by the
+            // PyInstaller wrapper (your-agent.exe). Do NOT auto-start a sidecar
+            // here — sidecar::start would kill_port_8000 and clobber the already
+            // running backend. The sidecar_* commands below stay available so the
+            // tray / config UI can still restart it on demand.
             tray::setup_tray(app.handle())?;
             Ok(())
         })

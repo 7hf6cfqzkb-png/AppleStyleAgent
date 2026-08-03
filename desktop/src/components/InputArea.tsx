@@ -124,6 +124,7 @@ export default function InputArea() {
   const sessionList = useSessionStore((s) => s.list)
   const addSession = useSessionStore((s) => s.addSession)
   const setActive = useSessionStore((s) => s.setActive)
+  const persistSession = useSessionStore((s) => s.persistSession)
 
   const { send, status: wsStatus } = useWebSocket(WS_URL, handleIncomingMessage)
   const sendRef = useRef(send)
@@ -188,6 +189,7 @@ export default function InputArea() {
       })
       setActive(sid)
       switchSession(sid)
+      persistSession(sid, title, currentModel)
     }
 
     addMessage(sid, {
@@ -235,7 +237,7 @@ export default function InputArea() {
       permission_mode: permissionMode,
       thinking_mode: thinkingMode,
     })
-  }, [value, streaming, activeSessionId, addMessage, send, setStreaming, setStreamingSession, currentModel, currentBaseUrl, currentAuthToken, currentHaikuModel, currentSonnetModel, currentOpusModel, currentSubagentModel, currentMaxContextTokens, permissionMode, thinkingMode, sessionList, addSession, setActive, switchSession])
+  }, [value, streaming, activeSessionId, addMessage, send, setStreaming, setStreamingSession, currentModel, currentBaseUrl, currentAuthToken, currentHaikuModel, currentSonnetModel, currentOpusModel, currentSubagentModel, currentMaxContextTokens, permissionMode, thinkingMode, sessionList, addSession, setActive, switchSession, persistSession])
 
   const handleStop = useCallback(() => {
     send({ type: 'stop' })

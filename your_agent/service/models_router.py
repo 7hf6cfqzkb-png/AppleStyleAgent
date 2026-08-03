@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException
@@ -12,6 +13,7 @@ from your_agent.service.schemas import (
     ModelListResponse,
     SessionDetailResponse,
     SessionListResponse,
+    SessionUpsertRequest,
     SkillItem,
     SkillListResponse,
 )
@@ -31,10 +33,15 @@ def set_active_agent(agent: object | None) -> None:
 
 def request_stop(session_id: str) -> None:
     _stop_flags[session_id] = True
-    # Force-disconnect the active agent to interrupt blocking SDK calls
+    # Force-disconnect the active agent to interrupt blocking SDK calls.
+    # The disconnect runs asynchronously — clear _active_agent first so a
+    # subsequent stop in the same turn (or a stop arriving after the agent
+    # already self-terminated) doesn't try to disconnect an already-gone
+    # subprocess (AttributeError: 'NoneType' object has no attribute
+    # 'returncode' from subprocess_cli.py:914 when self._process is None).
     agent = _active_agent
+    set_active_agent(None)
     if agent is not None and hasattr(agent, "_client") and agent._client is not None:
-        import asyncio
         try:
             asyncio.ensure_future(agent._client.disconnect())
         except Exception:
@@ -45,6 +52,23 @@ def is_stop_requested(session_id: str) -> bool:
     if _stop_flags.pop("__all__", False):
         return True
     return _stop_flags.pop(session_id, False)
+
+
+def clear_stop_flag(session_id: str) -> None:
+    """Discard any stale stop flag for *session_id* (and the broadcast ``__all__``).
+
+    Stops are *meaningful* only when set during an active stream. If a stop
+    arrived during a turn whose stream then raised (disconnect-induced) an
+    exception, the lazy-pop ``is_stop_requested`` checks in ``_drain_stream``
+    never ran, leaving the flag sitting in the dict. The next prompt would
+    hit that stale flag on its first stream iteration, be wrongly classified
+    as "user stopped", return empty, and silently invalidate the agent —
+    exactly the "request 2 produces no response" symptom.
+
+    Call this at the start of every new prompt to guarantee a clean slate.
+    """
+    _stop_flags.pop(session_id, None)
+    _stop_flags.pop("__all__", None)
 
 
 def create_rest_router(session_manager: SessionManager) -> APIRouter:
@@ -103,6 +127,21 @@ def create_rest_router(session_manager: SessionManager) -> APIRouter:
         if detail is None:
             raise HTTPException(status_code=404, detail="Session not found")
         return detail
+
+    @router.delete("/sessions/{session_id}")
+    async def delete_session(session_id: str):
+        """Soft-delete a session. The row stays in the DB (for audit / undo)
+        but is excluded from GET /sessions. Messages are left in place."""
+        await session_manager.soft_delete(session_id)
+        return {"status": "ok", "id": session_id}
+
+    @router.post("/sessions")
+    async def upsert_session(body: SessionUpsertRequest):
+        """Create or update a session's metadata (id, title, model).
+        Called by the desktop UI when a new chat is created locally, so the
+        sidebar list survives reloads. Idempotent upsert."""
+        await session_manager.upsert_session(body.id, body.title, body.model)
+        return {"status": "ok", "id": body.id}
 
     @router.post("/stop")
     async def stop_session_root(body: dict):

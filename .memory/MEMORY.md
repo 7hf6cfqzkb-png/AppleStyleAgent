@@ -5,3 +5,4 @@
 - [Tauri Build Env](tauri-build-env.md) — Tauri 桌面客户端构建的工具链配置与已知坑
 - [Session Handoff - UI Optimization](session-handoff-ui-optimization.md) — UI 优化专项会话衔接文档
 - [Session Overview](session-overview.md) — 当前会话概述，新对话快速接续
+- [session-date-2026-08-03](session-date-2026-08-03.md) — 用户确认当前会话日期为 2026年8月3日

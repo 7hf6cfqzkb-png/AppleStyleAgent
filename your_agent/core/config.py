@@ -129,5 +129,10 @@ class AgentConfig(BaseSettings):
 
     @property
     def claude_config_dir(self) -> Path:
-        """Project-local Claude config dir (replaces ~/.claude)."""
-        return (Path(__file__).resolve().parent.parent.parent / ".claude").resolve()
+        """Project-local Claude config dir (replaces ~/.claude).
+
+        Frozen (PyInstaller): next to the .exe so state persists.
+        Dev: project root's .claude/ dir.
+        """
+        from your_agent.paths import get_project_root
+        return (get_project_root() / ".claude").resolve()

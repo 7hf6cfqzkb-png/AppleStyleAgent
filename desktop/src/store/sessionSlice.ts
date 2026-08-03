@@ -14,6 +14,7 @@ interface SessionState {
   removeSession: (id: string) => void
   renameSession: (id: string, title: string) => void
   fetchSessions: () => Promise<void>
+  persistSession: (id: string, title: string, model: string) => Promise<void>
 }
 
 export const useSessionStore = create<SessionState>((set) => ({
@@ -41,6 +42,8 @@ export const useSessionStore = create<SessionState>((set) => ({
       list: state.list.filter((s) => s.id !== id),
       activeId: state.activeId === id ? null : state.activeId,
     }))
+    // Persist the delete to the backend so it survives a reload.
+    fetch(`${API_BASE}/sessions/${id}`, { method: 'DELETE' }).catch(() => {})
   },
   renameSession: (id, title) =>
     set((state) => ({
@@ -61,6 +64,18 @@ export const useSessionStore = create<SessionState>((set) => ({
       set({ list: sessions, loaded: true })
     } catch {
       set({ loaded: true })
+    }
+  },
+
+  persistSession: async (id, title, model) => {
+    try {
+      await fetch(`${API_BASE}/sessions`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, title, model }),
+      })
+    } catch {
+      // Backend persistence is best-effort; local state already updated
     }
   },
 }))

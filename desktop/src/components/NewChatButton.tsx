@@ -14,6 +14,7 @@ export default function NewChatButton() {
   const list = useSessionStore((s) => s.list)
   const addSession = useSessionStore((s) => s.addSession)
   const setActive = useSessionStore((s) => s.setActive)
+  const persistSession = useSessionStore((s) => s.persistSession)
   const switchSession = useChatStore((s) => s.switchSession)
   const profiles = useConfigStore((s) => s.profiles)
   const activeProfileId = useConfigStore((s) => s.activeProfileId)
@@ -23,15 +24,17 @@ export default function NewChatButton() {
   const handleNew = () => {
     const num = getNextNum(list)
     const id = `sess_${Date.now().toString(36)}`
+    const title = `New Chat [${num}]`
     addSession({
       id,
-      title: `New Chat [${num}]`,
+      title,
       model: currentModel,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     })
     setActive(id)
     switchSession(id)
+    persistSession(id, title, currentModel)
   }
 
   return (

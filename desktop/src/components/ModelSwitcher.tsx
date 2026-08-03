@@ -1,15 +1,15 @@
 import { useState, useRef, useEffect } from 'react'
 import { createPortal } from 'react-dom'
-import { ChevronDown, Zap, Shield, Check, Settings } from 'lucide-react'
+import { ChevronDown, Zap, Shield, Check, Settings, FileEdit, Map } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useConfigStore } from '../store'
 import type { PermissionMode } from '../types'
 
-const PERMISSION_OPTIONS: { mode: PermissionMode; label: string; icon: typeof Shield }[] = [
-  { mode: 'default', label: 'Default', icon: Shield },
-  { mode: 'acceptEdits', label: 'Accept Edits', icon: Shield },
-  { mode: 'bypassPermissions', label: 'Super', icon: Zap },
-  { mode: 'plan', label: 'Plan', icon: Shield },
+const PERMISSION_OPTIONS: { mode: PermissionMode; label: string; short: string; icon: typeof Shield; activeCls: string }[] = [
+  { mode: 'default', label: 'Default', short: 'DEF', icon: Shield, activeCls: '!bg-blue-400/25 text-blue-600' },
+  { mode: 'acceptEdits', label: 'Accept Edits', short: 'EDIT', icon: FileEdit, activeCls: '!bg-blue-400/25 text-blue-600' },
+  { mode: 'bypassPermissions', label: 'Super Power', short: 'SUPER', icon: Zap, activeCls: '!bg-amber-400/25 text-amber-600' },
+  { mode: 'plan', label: 'Plan Only', short: 'PLAN', icon: Map, activeCls: '!bg-purple-400/25 text-purple-600' },
 ]
 
 interface Props {
@@ -100,24 +100,23 @@ export default function ModelSwitcher({ onOpenSettings }: Props) {
         <ChevronDown size={11} strokeWidth={1.5} />
       </button>
 
-      {/* Permission mode selector */}
-      {PERMISSION_OPTIONS.map(({ mode, label, icon: Icon }) => (
-        <button
-          key={mode}
-          onClick={() => setPermissionMode(mode)}
-          title={label}
-          className={`px-1.5 py-0.5 rounded-lg text-[10px] font-medium transition-all flex items-center gap-0.5 glass-item ${
-            settings.permissionMode === mode
-              ? mode === 'bypassPermissions'
-                ? '!bg-amber-400/25 text-amber-600'
-                : '!bg-blue-400/25 text-blue-600'
-              : 'text-ios-text-secondary'
-          }`}
-        >
-          <Icon size={10} strokeWidth={2} />
-          {mode === 'bypassPermissions' ? 'SUPER' : mode === 'default' ? 'DEF' : mode === 'acceptEdits' ? 'EDIT' : 'PLAN'}
-        </button>
-      ))}
+      {/* Permission mode selector — single cycling toggle, matches thinking-mode style */}
+      {(() => {
+        const idx = PERMISSION_OPTIONS.findIndex((o) => o.mode === settings.permissionMode)
+        const current = PERMISSION_OPTIONS[idx] ?? PERMISSION_OPTIONS[0]
+        const next = PERMISSION_OPTIONS[(idx + 1) % PERMISSION_OPTIONS.length]
+        const Icon = current.icon
+        return (
+          <button
+            onClick={() => setPermissionMode(next.mode)}
+            title={`Permission: ${current.label} (click → ${next.label})`}
+            className={`px-1.5 py-0.5 rounded-lg text-[10px] font-medium transition-all flex items-center gap-0.5 glass-item ${current.activeCls}`}
+          >
+            <Icon size={10} strokeWidth={2} />
+            {current.short}
+          </button>
+        )
+      })()}
 
       {createPortal(
         <AnimatePresence>{dropdown}</AnimatePresence>,

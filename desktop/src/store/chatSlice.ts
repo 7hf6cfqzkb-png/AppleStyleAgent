@@ -151,31 +151,64 @@ export const useChatStore = create<ChatState>((set, get) => ({
       if (!res.ok) throw new Error('Not found')
       const data = await res.json()
       const msgs: Message[] = (data.messages || []).map((m: Record<string, unknown>) => {
-        let text = (m.content as string) || ''
+        const rawContent = (m.content as string) || ''
+        let text = rawContent
         let tool: string | undefined
         let input: Record<string, unknown> | undefined
         let output: string | undefined
         let costUsd: number | undefined
+        let toolUseId: string | undefined
 
-        if (m.type === 'tool_call' || m.type === 'tool_result') {
+        // The backend stores tool_call / tool_result / assistant / thinking
+        // messages as JSON-encoded strings in the `content` column
+        // (see ws.py _drain_stream: json.dumps(ui_msg.model_dump())). Parse
+        // them back into structured fields. User messages stay raw text.
+        //
+        // The DB schema's messages.type CHECK constraint allows
+        // ('text','thinking','tool_call','tool_result','error') — there is
+        // no 'assistant' type. The backend saves assistant text messages
+        // with type='text' (ws.py: `db_type = "text" if ui_msg.type == "assistant" else ui_msg.type`).
+        // The frontend Message union uses 'assistant', so normalize:
+        //   role='assistant' + db_type='text'  →  Message.type='assistant'
+        const role = m.role as 'user' | 'assistant'
+        const rawType = m.type as string
+        let msgType: Message['type']
+        if (rawType === 'text' && role === 'assistant') {
+          msgType = 'assistant'
+        } else if (rawType === 'text' || rawType === 'thinking' || rawType === 'tool_call' || rawType === 'tool_result' || rawType === 'error') {
+          msgType = rawType as Message['type']
+        } else {
+          msgType = 'assistant' // unknown types default to assistant text
+        }
+
+        if (
+          msgType === 'tool_call' ||
+          msgType === 'tool_result' ||
+          msgType === 'assistant' ||
+          msgType === 'thinking'
+        ) {
           try {
-            const parsed = JSON.parse(text)
-            text = parsed.text || ''
-            tool = parsed.tool
-            input = parsed.input
-            output = parsed.output
-            costUsd = parsed.cost_usd
-          } catch {}
+            const parsed = JSON.parse(rawContent) as Record<string, unknown>
+            text = (parsed.text as string) || ''
+            tool = parsed.tool as string | undefined
+            input = parsed.input as Record<string, unknown> | undefined
+            output = parsed.output as string | undefined
+            costUsd = parsed.cost_usd as number | undefined
+            toolUseId = parsed.tool_use_id as string | undefined
+          } catch {
+            // Not JSON — fall back to raw content
+          }
         }
 
         return {
           id: String(m.id),
-          type: m.type as Message['type'],
+          type: msgType,
           text,
           tool,
           input,
           output,
-          role: m.role as 'user' | 'assistant',
+          toolUseId,
+          role,
           timestamp: (m.created_at as string) || new Date().toISOString(),
           costUsd,
         }
