@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect, useRef } from 'react'
-import { ArrowUp } from 'lucide-react'
+import { ArrowUp, Brain, Zap } from 'lucide-react'
 import { useChatStore, useConnectionStore, useConfigStore, useSessionStore } from '../store'
 import { showToast } from './Toast'
 import { useWebSocket } from '../hooks/useWebSocket'
@@ -33,7 +33,8 @@ function handleIncomingMessage(data: Record<string, unknown>) {
   }
 
   if (msg.type === 'ask_user') {
-    console.debug('[WS] ask_user received:', msg.question, 'options:', msg.options?.length)
+    const opts = msg.options as Array<{ label: string; description: string }> | undefined
+    console.debug('[WS] ask_user received:', msg.question, 'options:', opts?.length)
     state.setAskUserData({
       question: (msg.question as string) || '',
       options: (msg.options as Array<{ label: string; description: string }>) || [],
@@ -108,6 +109,8 @@ export default function InputArea() {
   const activeProfileId = useConfigStore((s) => s.activeProfileId)
   const setActiveProfile = useConfigStore((s) => s.setActiveProfile)
   const permissionMode = useConfigStore((s) => s.settings.permissionMode)
+  const thinkingMode = useConfigStore((s) => s.settings.thinkingMode)
+  const setThinkingMode = useConfigStore((s) => s.setThinkingMode)
   const activeProfile = profiles.find((p) => p.id === activeProfileId)
   const currentModel = activeProfile?.modelId || 'deepseek-v4-pro'
   const currentBaseUrl = activeProfile?.baseUrl
@@ -197,11 +200,11 @@ export default function InputArea() {
     fetch(`${API_BASE}/config`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ permission_mode: permissionMode }),
+      body: JSON.stringify({ permission_mode: permissionMode, thinking_mode: thinkingMode }),
     }).catch(() => {})
-    console.log('[WS send]', { model: currentModel, base_url: currentBaseUrl, api_key: currentApiKey ? '***' + currentApiKey.slice(-4) : undefined, session_id: sid, permission_mode: permissionMode })
-    send({ type: 'prompt', text, model: currentModel, session_id: sid, base_url: currentBaseUrl, api_key: currentApiKey, permission_mode: permissionMode })
-  }, [value, streaming, activeSessionId, addMessage, send, setStreaming, setStreamingSession, currentModel, currentBaseUrl, currentApiKey, permissionMode, sessionList, addSession, setActive, switchSession])
+    console.log('[WS send]', { model: currentModel, base_url: currentBaseUrl, api_key: currentApiKey ? '***' + currentApiKey.slice(-4) : undefined, session_id: sid, permission_mode: permissionMode, thinking_mode: thinkingMode })
+    send({ type: 'prompt', text, model: currentModel, session_id: sid, base_url: currentBaseUrl, api_key: currentApiKey, permission_mode: permissionMode, thinking_mode: thinkingMode })
+  }, [value, streaming, activeSessionId, addMessage, send, setStreaming, setStreamingSession, currentModel, currentBaseUrl, currentApiKey, permissionMode, thinkingMode, sessionList, addSession, setActive, switchSession])
 
   const handleStop = useCallback(() => {
     send({ type: 'stop' })
@@ -253,6 +256,19 @@ export default function InputArea() {
         )}
         <div className="flex items-center gap-2 mb-2">
         <ModelSwitcher onOpenSettings={useConfigStore.getState().openSettings} />
+        {/* Thinking mode toggle */}
+        <button
+          onClick={() => setThinkingMode(thinkingMode === 'fast' ? 'pro' : 'fast')}
+          title={thinkingMode === 'pro' ? 'Pro Thinking' : 'Fast Thinking'}
+          className={`px-1.5 py-0.5 rounded-lg text-[10px] font-medium transition-all flex items-center gap-0.5 glass-item ${
+            thinkingMode === 'pro'
+              ? '!bg-purple-400/25 text-purple-600'
+              : 'text-ios-text-secondary'
+          }`}
+        >
+          {thinkingMode === 'pro' ? <Brain size={10} strokeWidth={2} /> : <Zap size={10} strokeWidth={2} />}
+          {thinkingMode === 'pro' ? 'PRO' : 'FAST'}
+        </button>
         <div className="flex-1" />
         <ContextIndicator usedTokens={0} maxTokens={200000} />
       </div>

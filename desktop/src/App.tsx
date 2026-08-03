@@ -8,6 +8,7 @@ import Toast from './components/Toast'
 import { useConfigStore, useSessionStore } from './store'
 import { LayoutProvider, useLayout } from './hooks/useLayout'
 import { getThemeSrc, getThemeType, getCategoryThemes, loadDiscoveredThemes } from './data/themes'
+import { fetchSkills } from './data/skills'
 import logoSrc from './assets/logo.png'
 
 const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:8000'
@@ -35,6 +36,7 @@ function AppShell() {
       .then((r) => r.json())
       .then((cfg) => { useConfigStore.getState().initFromConfig(cfg) })
       .catch(() => {})
+    fetchSkills(API_BASE)
     useSessionStore.getState().fetchSessions()
   }, [])
 

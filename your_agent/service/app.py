@@ -14,6 +14,7 @@ logging.basicConfig(
 )
 
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -86,6 +87,16 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Your Agent Service", version="0.1.0", lifespan=lifespan)
+
+# Allow the Tauri/Vite dev server (port 1420) and the bundled SPA (same origin)
+# to call this API cross-origin during development.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+    allow_credentials=False,
+)
 
 
 @app.get("/health")

@@ -44,6 +44,7 @@ export interface ModelProfile {
 }
 
 export type PermissionMode = 'default' | 'acceptEdits' | 'bypassPermissions' | 'plan'
+export type ThinkingMode = 'fast' | 'pro'
 export type ThemeVariant = 'landscape' | 'cyberpunk' | 'hongkong' | 'video' | 'custom'
 export type ThemeType = 'image' | 'video'
 export type ThemeMode = 'static' | 'slideshow'
@@ -68,6 +69,7 @@ export interface DiscoveredTheme {
 
 export interface AppSettings {
   permissionMode: PermissionMode
+  thinkingMode: ThinkingMode
   gitlabEnabled: boolean
   browserEnabled: boolean
   theme: 'light' | 'dark'

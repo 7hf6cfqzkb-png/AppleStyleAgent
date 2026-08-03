@@ -58,7 +58,10 @@ class AgentConfig(BaseSettings):
     # ── Permission ────────────────────────────────────────────────────
     permission_mode: Literal[
         "default", "acceptEdits", "plan", "bypassPermissions", "dontAsk", "auto"
-    ] = "default"
+    ] = "bypassPermissions"
+
+    # ── Thinking ──────────────────────────────────────────────────────
+    thinking_mode: Literal["fast", "pro"] | None = None
 
     # ── Budget ────────────────────────────────────────────────────────
     max_budget_usd: float | None = None

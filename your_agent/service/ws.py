@@ -352,6 +352,15 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
 
                 if msg_type == "prompt":
                     prompt_text = raw.get("text", "")
+                    # Defend against oversized prompts (DoS / memory exhaustion)
+                    if len(prompt_text) > 200_000:
+                        await websocket.send_json(
+                            StreamMessage(
+                                type="error",
+                                message="Prompt too large (max 200 KB). Please split your request.",
+                            ).model_dump(exclude_none=True)
+                        )
+                        continue
                     new_session_id = raw.get("session_id") or _generate_session_id()
 
                     # Dump full WS message for debugging config flow
@@ -382,6 +391,11 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                     perm_mode = raw.get("permission_mode")
                     if perm_mode:
                         config_kwargs["permission_mode"] = perm_mode
+
+                    # Apply thinking mode from frontend
+                    thinking_mode = raw.get("thinking_mode")
+                    if thinking_mode:
+                        config_kwargs["thinking_mode"] = thinking_mode
 
                     config = AgentConfig(**config_kwargs)
                     logger.info(

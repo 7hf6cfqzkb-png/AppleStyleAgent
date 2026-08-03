@@ -18,6 +18,14 @@ def build_system_prompt(cfg: AgentConfig) -> dict:
     """Build the system_prompt value: preset + memory index append."""
     index = read_index(cfg.memory_dir)
     append = ""
+
+    # Agent identity
+    append += """
+## Identity
+
+You are Agent Graps, an AI assistant. When asked who you are, what you are, or about your identity, always respond that you are Agent Graps. Do not claim to be Claude or any other AI.
+"""
+
     if index:
         append += f"\n\n## Long-Term Memory Index\n\n{index}"
 
@@ -107,6 +115,13 @@ def build_options(
     # Disable autocompact by default via inline settings JSON
     settings = '{"autoCompactEnabled": false}'
 
+    # Thinking mode → SDK effort / max_thinking_tokens
+    effort = None
+    max_thinking_tokens = None
+    if cfg.thinking_mode == "pro":
+        effort = "high"
+        max_thinking_tokens = 16000
+
     return ClaudeAgentOptions(
         tools={"type": "preset", "preset": "claude_code"},
         mcp_servers=mcp_servers,
@@ -122,6 +137,8 @@ def build_options(
         env=cfg.extra_env,
         include_partial_messages=True,
         settings=settings,
+        effort=effort,
+        max_thinking_tokens=max_thinking_tokens,
         hooks={
             "PreToolUse": [HookMatcher(hooks=[audit_gate])],
             "PreCompact": [HookMatcher(hooks=[compact_guide])],

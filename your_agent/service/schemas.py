@@ -83,6 +83,8 @@ class ConfigResponse(BaseModel):
     max_turns: int | None = None
     gitlab_enabled: bool = False
     browser_enabled: bool = False
+    permission_mode: str | None = None
+    thinking_mode: str | None = None
 
 
 class ConfigPatchRequest(BaseModel):
@@ -95,8 +97,20 @@ class ConfigPatchRequest(BaseModel):
     gitlab_enabled: bool | None = None
     browser_enabled: bool | None = None
     permission_mode: str | None = None
+    thinking_mode: str | None = None
 
 
 class ApiError(BaseModel):
     detail: str
     status_code: int = 500
+
+
+# ── Skills ───────────────────────────────────────────────────────
+
+class SkillItem(BaseModel):
+    name: str
+    description: str
+
+
+class SkillListResponse(BaseModel):
+    skills: list[SkillItem]

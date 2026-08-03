@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { ModelProfile, AppSettings, PermissionMode, ThemeVariant, ThemeMode } from '../types'
+import type { ModelProfile, AppSettings, PermissionMode, ThinkingMode, ThemeVariant, ThemeMode } from '../types'
 
 const STORAGE_KEY_PROFILES = 'model_profiles'
 const STORAGE_KEY_ACTIVE = 'active_profile_id'
@@ -52,6 +52,8 @@ interface BackendConfig {
   anthropic_model?: string | null
   anthropic_fast_model?: string | null
   anthropic_base_url?: string | null
+  permission_mode?: string | null
+  thinking_mode?: string | null
 }
 
 interface ConfigState {
@@ -65,6 +67,7 @@ interface ConfigState {
   removeProfile: (id: string) => void
   initFromConfig: (cfg: BackendConfig) => void
   setPermissionMode: (mode: PermissionMode) => void
+  setThinkingMode: (mode: ThinkingMode) => void
   setTheme: (theme: 'light' | 'dark') => void
   setThemeId: (themeId: string) => void
   setCustomBackgroundImage: (dataUrl: string) => void
@@ -154,7 +157,8 @@ export const useConfigStore = create<ConfigState>((set) => ({
   settings: {
     gitlabEnabled: false,
     browserEnabled: false,
-    permissionMode: 'default',
+    permissionMode: 'bypassPermissions',
+    thinkingMode: 'fast' as ThinkingMode,
     theme: getInitialTheme(),
     themeId: getInitialThemeId(),
     customBackgroundImage: getInitialCustomBg(),
@@ -196,8 +200,11 @@ export const useConfigStore = create<ConfigState>((set) => ({
         state.activeProfileId && profiles.length > 0 && profiles.some((p) => p.id === state.activeProfileId)
           ? state.activeProfileId
           : profiles[0]?.id || ""
+      // Apply backend permission/thinking defaults if provided
+      const permissionMode = (cfg.permission_mode as PermissionMode) || state.settings.permissionMode
+      const thinkingMode = (cfg.thinking_mode as ThinkingMode) || state.settings.thinkingMode
       persistProfiles(profiles, activeId)
-      return { profiles, activeProfileId: activeId }
+      return { profiles, activeProfileId: activeId, settings: { ...state.settings, permissionMode, thinkingMode } }
     }),
 
   setActiveProfile: (activeProfileId) =>
@@ -230,6 +237,9 @@ export const useConfigStore = create<ConfigState>((set) => ({
 
   setPermissionMode: (permissionMode) =>
     set((state) => ({ settings: { ...state.settings, permissionMode } })),
+
+  setThinkingMode: (thinkingMode) =>
+    set((state) => ({ settings: { ...state.settings, thinkingMode } })),
 
   setTheme: (theme) => {
     localStorage.setItem('theme', theme)

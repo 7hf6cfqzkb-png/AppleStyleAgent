@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from pathlib import Path
+
 from fastapi import APIRouter, HTTPException
 
 from your_agent.core.config import AgentConfig
@@ -10,6 +12,8 @@ from your_agent.service.schemas import (
     ModelListResponse,
     SessionDetailResponse,
     SessionListResponse,
+    SkillItem,
+    SkillListResponse,
 )
 from your_agent.service.session_manager import SessionManager
 
@@ -45,6 +49,48 @@ def is_stop_requested(session_id: str) -> bool:
 
 def create_rest_router(session_manager: SessionManager) -> APIRouter:
     router = APIRouter()
+
+    def _parse_skill_frontmatter(md_path: Path) -> dict[str, str]:
+        """Parse YAML frontmatter from a SKILL.md file. Returns {name, description}."""
+        try:
+            text = md_path.read_text(encoding="utf-8")
+        except Exception:
+            return {}
+        if not text.startswith("---"):
+            return {}
+        end = text.find("---", 3)
+        if end == -1:
+            return {}
+        result: dict[str, str] = {}
+        for line in text[3:end].strip().split("\n"):
+            line = line.strip()
+            if ":" in line:
+                key, _, val = line.partition(":")
+                result[key.strip()] = val.strip()
+        return result
+
+    def _collect_skills() -> list[dict[str, str]]:
+        """Scan skill directories and return [{name, description}]."""
+        skills: list[dict[str, str]] = []
+        seen: set[str] = set()
+        for base in (Path.home() / ".claude" / "skills", Path(".claude") / "skills"):
+            if not base.is_dir():
+                continue
+            for entry in sorted(base.iterdir()):
+                if entry.is_symlink() or entry.suffix == ".lnk" or entry.suffix == ".zip":
+                    continue
+                if entry.is_dir():
+                    md = entry / "SKILL.md"
+                    if md.exists():
+                        fm = _parse_skill_frontmatter(md)
+                        name = fm.get("name", entry.name)
+                        if name not in seen:
+                            seen.add(name)
+                            skills.append({
+                                "name": name,
+                                "description": fm.get("description", ""),
+                            })
+        return skills
 
     @router.get("/sessions", response_model=SessionListResponse)
     async def list_sessions():
@@ -100,6 +146,8 @@ def create_rest_router(session_manager: SessionManager) -> APIRouter:
             max_turns=cfg.max_turns,
             gitlab_enabled=cfg.gitlab_enabled,
             browser_enabled=cfg.browser_enabled,
+            permission_mode=cfg.permission_mode,
+            thinking_mode=cfg.thinking_mode,
         )
 
     @router.patch("/config", response_model=ConfigResponse)
@@ -116,5 +164,9 @@ def create_rest_router(session_manager: SessionManager) -> APIRouter:
             gitlab_enabled=bool(patch.gitlab_enabled),
             browser_enabled=bool(patch.browser_enabled),
         )
+
+    @router.get("/skills", response_model=SkillListResponse)
+    async def list_skills():
+        return SkillListResponse(skills=_collect_skills())
 
     return router

@@ -1,8 +1,8 @@
-import { useState, useEffect, useRef, useCallback } from 'react'
+import { useState, useEffect, useRef, useCallback, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Zap, Cpu } from 'lucide-react'
-import { matchSkills } from '../data/skills'
+import { matchSkills, subscribeToSkills, getSkillsSnapshot } from '../data/skills'
 
 interface Props {
   value: string
@@ -13,6 +13,9 @@ interface Props {
 export default function SkillSuggest({ value, onSelect, anchorEl }: Props) {
   const [selectedIdx, setSelectedIdx] = useState(0)
   const panelRef = useRef<HTMLDivElement>(null)
+
+  // Subscribe to dynamic skills — re-renders when fetchSkills completes
+  useSyncExternalStore(subscribeToSkills, getSkillsSnapshot)
 
   // Detect / or $ at word start
   const match = value.match(/(?:^|\s)([/$])\S*$/)

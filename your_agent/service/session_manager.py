@@ -41,6 +41,8 @@ CREATE TABLE IF NOT EXISTS app_state (
 );
 """
 
+MAX_TITLE_LENGTH = 200
+
 
 class SessionManager:
     """Manages session metadata and message persistence via SQLite.
@@ -69,7 +71,7 @@ class SessionManager:
         """Create a new session. Returns session ID."""
         db = await self._ensure_db()
         sid = await self._generate_id()
-        trimmed_title = title[:30]
+        trimmed_title = (title or "New Chat")[:MAX_TITLE_LENGTH]
         await db.execute(
             "INSERT INTO sessions (id, title, model) VALUES (?, ?, ?)",
             (sid, trimmed_title, model),
@@ -185,7 +187,7 @@ class SessionManager:
         db = await self._ensure_db()
         await db.execute(
             "UPDATE sessions SET title = ?, updated_at = datetime('now') WHERE id = ?",
-            (title[:30], session_id),
+            ((title or "Untitled")[:MAX_TITLE_LENGTH], session_id),
         )
         await db.commit()
 

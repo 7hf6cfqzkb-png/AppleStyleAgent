@@ -25,7 +25,7 @@ export default function SettingsPanel({ open: _open, onClose }: Props) {
   const {
     profiles, activeProfileId, setActiveProfile,
     addProfile, updateProfile, removeProfile,
-    settings, updateSettings, setPermissionMode, setThemeId,
+    settings, updateSettings, setPermissionMode, setThinkingMode, setThemeId,
     setCustomBackgroundImage, setCustomBackgroundVideo,
     setThemeMode, setSlideshowInterval, setSlideshowCategory, setFavoriteIds,
   } = useConfigStore()
@@ -100,10 +100,23 @@ export default function SettingsPanel({ open: _open, onClose }: Props) {
 
   const handleVideoFile = useCallback((file: File) => {
     setIsUploading(true)
-    const url = URL.createObjectURL(file)
-    setCustomBackgroundVideo(url)
-    setThemeId('custom')
-    setTimeout(() => setIsUploading(false), 500)
+    // Use FileReader for small files (< 50 MB) — blob URLs don't survive page reload
+    if (file.size < 50 * 1024 * 1024) {
+      const reader = new FileReader()
+      reader.onload = () => {
+        setCustomBackgroundVideo(reader.result as string)
+        setThemeId('custom')
+        setIsUploading(false)
+      }
+      reader.onerror = () => setIsUploading(false)
+      reader.readAsDataURL(file)
+    } else {
+      // Large video: use ephemeral blob URL (won't persist across reload)
+      const url = URL.createObjectURL(file)
+      setCustomBackgroundVideo(url)
+      setThemeId('custom')
+      setIsUploading(false)
+    }
   }, [setCustomBackgroundVideo, setThemeId])
 
   const handleFilePick = useCallback(() => {
@@ -272,6 +285,26 @@ export default function SettingsPanel({ open: _open, onClose }: Props) {
                   }`}
                 >
                   {label}
+                </button>
+              ))}
+            </div>
+          </section>
+
+          {/* Thinking Mode */}
+          <section>
+            <h3 className="text-ui-caption text-ios-text-secondary uppercase tracking-wider mb-3">Thinking Mode</h3>
+            <div className="flex gap-2">
+              {(['fast', 'pro'] as const).map((mode) => (
+                <button
+                  key={mode}
+                  onClick={() => setThinkingMode(mode)}
+                  className={`px-3 py-1.5 rounded-lg text-ui-caption transition-all ${
+                    settings.thinkingMode === mode
+                      ? 'bg-white/20 text-ios-text-primary'
+                      : 'glass-item text-ios-text-secondary'
+                  }`}
+                >
+                  {mode === 'pro' ? 'Pro (Deep)' : 'Fast'}
                 </button>
               ))}
             </div>
