@@ -649,12 +649,24 @@ body.loading-bg::after {
 }
 
 .splash-grape {
-  width: 168px;
-  height: 168px;
+  width: 84px;
+  height: 84px;
   object-fit: contain;
   user-select: none;
   -webkit-user-drag: none;
   will-change: transform, opacity, filter;
+}
+
+/* Product wordmark below the grape — Apple-style: system font,
+   semibold, slightly tight tracking at display size. Deep plum-ink on
+   the white gradient so it reads as the brand name, not a caption. */
+.splash-wordmark {
+  font-size: 30px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  color: #2a2135;
+  will-change: transform, opacity;
 }
 
 /* Company logo below the grape — transparent, no box, soft depth shadow.
@@ -674,5 +686,6 @@ body.loading-bg::after {
   .splash-overlay { transition: opacity 0.3s ease; }
   .splash-grape { transition: opacity 0.3s ease; filter: none !important; }
   .splash-icon-wrap { filter: none !important; transform: none !important; }
+  .splash-wordmark { transition: opacity 0.3s ease; }
   .splash-company-logo { transition: opacity 0.3s ease; }
 }

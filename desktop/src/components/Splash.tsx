@@ -87,6 +87,18 @@ export default function Splash() {
             />
           </motion.div>
 
+          {/* Product wordmark — the brand name, fading in just after the
+              grape so the eye reads icon → name → company. */}
+          <motion.div
+            className="splash-wordmark"
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={{ duration: 0.45, ease: [0.42, 0, 0.2, 1], delay: 0.15 }}
+          >
+            Agent Graps
+          </motion.div>
+
           {/* Company logo — fades in right after the grape, no background */}
           <motion.img
             src={companyLogo}
