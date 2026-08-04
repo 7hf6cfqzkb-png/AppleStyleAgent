@@ -38,12 +38,10 @@
           "id": "your-agent-sidebar",
           "title": "Agent Grap",
           "icon": "media/icon.svg"
-        }
-      ],
-      "secondarySidebar": [
+        },
         {
           "id": "your-agent-secondary",
-          "title": "Agent Grap",
+          "title": "Agent Grap (Secondary)",
           "icon": "media/icon.svg"
         }
       ]
