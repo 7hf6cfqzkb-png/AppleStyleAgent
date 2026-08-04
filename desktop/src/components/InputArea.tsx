@@ -1,11 +1,12 @@
 import { useState, useCallback, useEffect, useRef } from 'react'
-import { ArrowUp, Brain, Zap } from 'lucide-react'
+import { ArrowUp, Brain, Zap, Mic, CircleStop } from 'lucide-react'
 import { useChatStore, useConnectionStore, useConfigStore, useSessionStore } from '../store'
 import { showToast } from './Toast'
 import { useWebSocket } from '../hooks/useWebSocket'
 import { useGlassShine } from '../hooks/useGlassShine'
 import { useCardControls } from '../hooks/useCardControls'
 import { useLayout } from '../hooks/useLayout'
+import { useStt } from '../hooks/useStt'
 import TextInput from './TextInput'
 import StopButton from './StopButton'
 import ModelSwitcher from './ModelSwitcher'
@@ -132,6 +133,18 @@ export default function InputArea() {
   const askUserData = useChatStore((s) => s.askUserData)
   const setAskUserData = useChatStore((s) => s.setAskUserData)
   const shineRef = useGlassShine()
+  const { recording: sttRecording, partialText: sttText, error: sttError, start: sttStart, stop: sttStop } = useStt()
+  // Live-paint STT partial/final into the input box so the user sees
+  // transcription in real time and can edit before sending.
+  useEffect(() => {
+    if (sttText) setValue(sttText)
+  }, [sttText, setValue])
+  // Focus the input after recording stops so the user can edit + send.
+  useEffect(() => {
+    if (!sttRecording && sttText) {
+      textInputRef.current?.focus()
+    }
+  }, [sttRecording, sttText])
   const { breakpoint } = useLayout()
   const isNarrow = breakpoint === 'narrow'
   const inputWidth = isNarrow
@@ -308,6 +321,19 @@ export default function InputArea() {
       <div className="flex items-end gap-2 px-2 py-0.5">
         <TextInput ref={textInputRef} value={value} onChange={setValue} onSubmit={handleSubmit} disabled={streaming} />
         <SkillSuggest value={value} onSelect={handleSkillSelect} anchorEl={textInputRef.current} />
+        <button
+          onClick={() => (sttRecording ? sttStop() : sttStart())}
+          disabled={streaming}
+          title={sttRecording ? '停止录音' : '语音输入'}
+          className={`flex items-center justify-center w-8 h-8 rounded-full glass-item transition-all disabled:opacity-30 ${
+            sttRecording ? 'text-red-500' : 'text-ios-text-primary'
+          }`}
+        >
+          {sttRecording ? <CircleStop size={14} strokeWidth={2} /> : <Mic size={14} strokeWidth={2} />}
+        </button>
+        {sttError && (
+          <span className="text-[10px] text-red-500/80 self-center max-w-[40%] truncate">{sttError}</span>
+        )}
         {streaming ? (
           <StopButton onClick={handleStop} />
         ) : (
