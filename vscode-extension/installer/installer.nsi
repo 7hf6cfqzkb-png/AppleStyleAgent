@@ -4,14 +4,18 @@ Name "Your Agent"
 OutFile "YourAgent-Setup.exe"
 Unicode true
 RequestExecutionLevel user
+InstallDir "$PROFILE\YourAgent"
 ShowInstDetails show
 
-; Thin-shell approach: NSIS only self-extracts the payload into $PLUGINSDIR
-; and hands control to install.ps1, which does ALL detection / install /
-; error-handling / logging (see 2026-08-05-universal-installer-design.md).
+; Thin-shell approach: NSIS self-extracts the payload into $PLUGINSDIR and
+; hands control to install.ps1, which does detection / install / error-handling
+; / logging. The DIRECTORY choice uses NSIS's native (reliable) directory page;
+; the chosen $INSTDIR is passed to install.ps1 via -InstallDir so it never
+; depends on a PowerShell folder-picker dialog.
 
-; ---- Pages (no MUI_PAGE_DIRECTORY - install.ps1 shows its own picker) ----
+; ---- Pages ----
 !insertmacro MUI_PAGE_WELCOME
+!insertmacro MUI_PAGE_DIRECTORY
 !insertmacro MUI_PAGE_INSTFILES
 !insertmacro MUI_PAGE_FINISH
 !insertmacro MUI_UNPAGE_CONFIRM
@@ -33,11 +37,11 @@ Section "Install" SecMain
   File "install.ps1"
 
   ; Hand control to the orchestrator. ExecWait = synchronous, so $PLUGINSDIR
-  ; stays valid for the whole run. -STA is required so the WinForms
-  ; FolderBrowserDialog (directory picker) works reliably; in the default MTA
-  ; it can misbehave and return the default path instead of the user's choice.
+  ; stays valid for the whole run. The chosen directory comes from NSIS's
+  ; native directory page ($INSTDIR) - passed as -InstallDir so install.ps1
+  ; never relies on a PowerShell folder-picker dialog.
   DetailPrint "Running install.ps1 orchestrator..."
-  nsExec::ExecToLog 'powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -File "$PLUGINSDIR\install.ps1"'
+  nsExec::ExecToLog 'powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -File "$PLUGINSDIR\install.ps1" -InstallDir "$INSTDIR"'
 
   ; install.ps1 recorded the chosen install dir in the registry. Read it back
   ; and drop the uninstaller there (NSIS does not know the dir itself).

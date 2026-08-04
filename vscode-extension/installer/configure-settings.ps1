@@ -25,4 +25,5 @@ if ($j.yourAgent.PSObject.Properties.Name -contains 'backendPath') {
 }
 
 ($j | ConvertTo-Json -Depth 10) | Out-File $settings -Encoding utf8 -NoNewline
-Write-Host "Set yourAgent.backendPath = $BackendPath"
+Write-Output "settings.json = $settings"
+Write-Output "backendPath   = $BackendPath"

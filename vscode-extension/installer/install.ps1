@@ -158,11 +158,14 @@ function Test-InstallPath {
     if ($Dir.Length -gt 200) {
         Show-Warn "路径过长" "所选路径超过 200 字符，可能导致部分深层文件安装失败。`n建议选择较浅的目录（如 D:\YourAgent）。"
     }
+    # Protected system dirs require admin; this installer runs as a normal
+    # user and cannot write there. HARD BLOCK (not just a warning) so the
+    # user picks a writable dir.
     $prot = @("$env:ProgramFiles", ${env:ProgramFiles(x86)}, "$env:SystemRoot")
     foreach ($p in $prot) {
         if ($p -and $Dir.StartsWith($p, [StringComparison]::OrdinalIgnoreCase)) {
-            Show-Warn "需要管理员权限" "所选目录位于系统受保护位置（$p），本安装器以普通用户运行，可能无法写入。`n建议改到用户目录（如 `$env:USERPROFILE\YourAgent`）。"
-            break
+            Show-Error "不能装到系统目录" "所选目录位于系统受保护位置：`n$Dir`n`n本安装器以普通用户运行，无法写入这里。请重新运行，选择用户目录，例如：`n  $env:USERPROFILE\YourAgent`n  D:\YourAgent"
+            return $false
         }
     }
     return $true
@@ -190,8 +193,18 @@ function Install-Extension {
 function Set-BackendPath {
     param([string]$Dest)
     $exe = Join-Path $Dest "your-agent.exe"
-    & powershell -NoProfile -ExecutionPolicy Bypass -File $CfgScript -BackendPath $exe
+    $out = & powershell -NoProfile -ExecutionPolicy Bypass -File $CfgScript -BackendPath $exe 2>&1
+    foreach ($line in $out) { Write-Log ("    " + $line) }
     if ($LASTEXITCODE -ne 0) { throw "写入 backendPath 失败" }
+    # Read back from the settings file to confirm the value actually landed.
+    $settings = Join-Path $env:APPDATA 'Code\User\settings.json'
+    if (Test-Path -LiteralPath $settings) {
+        $check = (Get-Content -LiteralPath $settings -Raw -Encoding utf8 | ConvertFrom-Json).yourAgent.backendPath
+        Write-Log ("    回读校验 backendPath = " + $check)
+        if ($check -ne $exe) { throw "回读不一致：期望 [$exe]，实际 [$check]" }
+    } else {
+        throw "未找到 settings.json: $settings"
+    }
 }
 
 function New-DesktopShortcut {
@@ -228,7 +241,7 @@ Show-Info "安全提示" "若 Windows SmartScreen 或杀毒软件拦截，请选
 # Directory selection
 $dest = Select-InstallDir
 if (-not $dest) { Write-Log "用户取消（未选目录）"; exit 0 }
-Test-InstallPath -Dir $dest | Out-Null
+if (-not (Test-InstallPath -Dir $dest)) { Write-Log "安装中止（目录不可写/受保护）"; exit 1 }
 Test-DiskSpace -Dir $dest | Out-Null
 Write-Log "安装目录: $dest"
 
