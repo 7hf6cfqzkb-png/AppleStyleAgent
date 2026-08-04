@@ -21,6 +21,10 @@ interface SttState {
   error: string | null
   start: () => Promise<void>
   stop: () => void
+  /** Reset the accumulated-final buffer without stopping the mic.
+   *  Call after sending the recognized text so the next utterance starts
+   *  fresh instead of appending to what was already sent. */
+  resetBuffer: () => void
 }
 
 /**
@@ -42,6 +46,26 @@ export function useStt(): SttState {
   const streamRef = useRef<MediaStream | null>(null)
   const procRef = useRef<ScriptProcessorNode | null>(null)
   const sourceRef = useRef<MediaStreamAudioSourceNode | null>(null)
+  // Accumulated *completed* utterances (each Vosk "final" is just the
+  // current sentence — not a running transcript). Partial text from the
+  // in-progress sentence is appended to this buffer for display, and
+  // committed to the buffer when its final arrives.
+  const finalizedRef = useRef('')
+
+  const commitFinal = useCallback((text: string) => {
+    const clean = text.trim()
+    if (!clean) return
+    finalizedRef.current = finalizedRef.current
+      ? `${finalizedRef.current} ${clean}`
+      : clean
+    setPartialText(finalizedRef.current)
+  }, [])
+
+  const showPartial = useCallback((text: string) => {
+    const clean = text.trim()
+    const base = finalizedRef.current
+    setPartialText(base ? `${base} ${clean}` : clean)
+  }, [])
 
   const stop = useCallback(() => {
     // Tear down audio pipeline. Order matters: disconnect nodes first,
@@ -75,6 +99,7 @@ export function useStt(): SttState {
   const start = useCallback(async () => {
     setError(null)
     setPartialText('')
+    finalizedRef.current = ''  // reset accumulated utterances on new recording
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: {
@@ -106,10 +131,13 @@ export function useStt(): SttState {
         try {
           const d = JSON.parse(ev.data) as { type: string; text?: string; message?: string }
           if (d.type === 'partial' && d.text !== undefined) {
-            setPartialText(d.text)
+            // Current sentence in progress — show on top of accumulated
+            // completed utterances. Does NOT commit to the buffer.
+            showPartial(d.text)
           } else if (d.type === 'final' && d.text !== undefined) {
-            // Final text overwrites — last final is the recognized utterance.
-            setPartialText(d.text)
+            // Sentence boundary — commit to the buffer so the next
+            // partial doesn't overwrite it.
+            commitFinal(d.text)
           } else if (d.type === 'error' && d.message) {
             setError(d.message)
           }
@@ -143,10 +171,15 @@ export function useStt(): SttState {
     }
   }, [stop])
 
+  const resetBuffer = useCallback(() => {
+    finalizedRef.current = ''
+    setPartialText('')
+  }, [])
+
   // Cleanup on unmount
   useEffect(() => {
     return () => stop()
   }, [stop])
 
-  return { recording, partialText, error, start, stop }
+  return { recording, partialText, error, start, stop, resetBuffer }
 }
