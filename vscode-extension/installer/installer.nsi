@@ -27,15 +27,17 @@ Section "Install" SecMain
 
   ; Small extension + helper scripts go to the staging root.
   SetOutPath "$PLUGINSDIR"
-  File "..\your-agent-0.2.5.vsix"
+  File "..\your-agent-0.2.6.vsix"
   File "configure-settings.ps1"
   File "install-extension.ps1"
   File "install.ps1"
 
   ; Hand control to the orchestrator. ExecWait = synchronous, so $PLUGINSDIR
-  ; stays valid for the whole run.
+  ; stays valid for the whole run. -STA is required so the WinForms
+  ; FolderBrowserDialog (directory picker) works reliably; in the default MTA
+  ; it can misbehave and return the default path instead of the user's choice.
   DetailPrint "Running install.ps1 orchestrator..."
-  nsExec::ExecToLog 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$PLUGINSDIR\install.ps1"'
+  nsExec::ExecToLog 'powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -File "$PLUGINSDIR\install.ps1"'
 
   ; install.ps1 recorded the chosen install dir in the registry. Read it back
   ; and drop the uninstaller there (NSIS does not know the dir itself).
