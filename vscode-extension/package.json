@@ -2,7 +2,7 @@
   "name": "your-agent",
   "displayName": "Agent Grap",
   "description": "Apple-style AI agent client — spawns the Agent Grap backend and hosts the chat UI in a webview panel.",
-  "version": "0.2.6",
+  "version": "0.2.7",
   "publisher": "your-agent",
   "license": "MIT",
   "engines": {
@@ -38,10 +38,12 @@
           "id": "your-agent-sidebar",
           "title": "Agent Grap",
           "icon": "media/icon.svg"
-        },
+        }
+      ],
+      "secondarySidebar": [
         {
           "id": "your-agent-secondary",
-          "title": "Agent Grap (Secondary)",
+          "title": "Agent Grap",
           "icon": "media/icon.svg"
         }
       ]
