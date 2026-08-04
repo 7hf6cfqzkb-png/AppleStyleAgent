@@ -1,0 +1,111 @@
+{
+  "name": "your-agent",
+  "displayName": "Agent Grap",
+  "description": "Apple-style AI agent client — spawns the Agent Grap backend and hosts the chat UI in a webview panel.",
+  "version": "0.2.6",
+  "publisher": "your-agent",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.80.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "main": "./out/extension.js",
+  "activationEvents": [
+    "onView:your-agent.chatView",
+    "onCommand:your-agent.open",
+    "onCommand:your-agent.stop"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "your-agent.open",
+        "title": "Agent Grap: Open"
+      },
+      {
+        "command": "your-agent.stop",
+        "title": "Agent Grap: Stop Backend"
+      },
+      {
+        "command": "your-agent.openStandalone",
+        "title": "Agent Grap: Open Standalone Window"
+      }
+    ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "your-agent-sidebar",
+          "title": "Agent Grap",
+          "icon": "media/icon.svg"
+        }
+      ],
+      "secondarySidebar": [
+        {
+          "id": "your-agent-secondary",
+          "title": "Agent Grap",
+          "icon": "media/icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "your-agent-sidebar": [
+        {
+          "type": "webview",
+          "id": "your-agent.chatView",
+          "name": "Chat",
+          "icon": "media/icon.svg",
+          "contextualTitle": "Agent Grap",
+          "visibility": "visible"
+        }
+      ],
+      "your-agent-secondary": [
+        {
+          "type": "webview",
+          "id": "your-agent.chatViewSecondary",
+          "name": "Chat",
+          "icon": "media/icon.svg",
+          "contextualTitle": "Agent Grap",
+          "visibility": "visible"
+        }
+      ]
+    },
+    "configuration": [
+      {
+        "title": "Your Agent",
+        "properties": {
+          "yourAgent.backendPath": {
+            "type": "string",
+            "default": "",
+            "description": "Absolute path to your-agent.exe (from the green package). Leave empty to auto-detect next to the extension, or set explicitly."
+          },
+          "yourAgent.host": {
+            "type": "string",
+            "default": "127.0.0.1",
+            "description": "Backend host"
+          },
+          "yourAgent.port": {
+            "type": "number",
+            "default": 8000,
+            "description": "Backend port"
+          },
+          "yourAgent.autoStartBackend": {
+            "type": "boolean",
+            "default": true,
+            "description": "Spawn the backend automatically when the extension activates. If false, you must start it manually."
+          }
+        }
+      }
+    ]
+  },
+  "scripts": {
+    "compile": "tsc -p ./",
+    "watch": "tsc -p ./ --watch",
+    "package": "vsce package --no-dependencies"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "@types/vscode": "^1.80.0",
+    "typescript": "^5.4.0"
+  }
+}

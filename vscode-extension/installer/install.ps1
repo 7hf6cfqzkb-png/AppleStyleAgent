@@ -1,0 +1,276 @@
+﻿# ============================================================================
+# Your Agent — universal Windows installer orchestrator (Approach B)
+#
+# The NSIS setup extracts the green package + vsix + helper scripts into a
+# staging dir ($PLUGINSDIR) and runs THIS script. All detection, install,
+# error-handling, logging and user prompts live here (not in NSIS), so the
+# logic is easy to test and gives clear Chinese messages.
+#
+# Usage (called by installer.nsi):
+#   powershell -NoProfile -ExecutionPolicy Bypass -File install.ps1
+# Manual / testing:
+#   powershell -NoProfile -ExecutionPolicy Bypass -File install.ps1 -DryRun
+# ============================================================================
+
+param(
+    [switch]$DryRun,
+    [string]$InstallDir = ""   # optional; if empty a folder picker is shown
+)
+
+$ErrorActionPreference = "Stop"
+Add-Type -AssemblyName System.Windows.Forms
+Add-Type -AssemblyName System.Drawing
+
+# Staging dir = wherever this script was extracted (NSIS $PLUGINSDIR).
+$Staging   = $PSScriptRoot
+$BackendSrc = Join-Path $Staging "backend"
+$VsixPath   = Get-ChildItem -Path $Staging -Filter "your-agent-*.vsix" -ErrorAction SilentlyContinue |
+              Select-Object -First 1 -ExpandProperty FullName
+$CfgScript  = Join-Path $Staging "configure-settings.ps1"
+$ExtScript  = Join-Path $Staging "install-extension.ps1"
+
+# install.log lives next to the installed backend (set once InstallDir known).
+$script:LogFile = $null
+$script:Results = New-Object System.Collections.Generic.List[object]
+
+# ----------------------------------------------------------------------------
+# Logging + UI helpers
+# ----------------------------------------------------------------------------
+function Write-Log {
+    param([string]$Msg, [string]$Level = "INFO")
+    $line = "[{0}][{1}] {2}" -f (Get-Date -Format "yyyy-MM-dd HH:mm:ss"), $Level, $Msg
+    Write-Host $line
+    if ($script:LogFile) { Add-Content -LiteralPath $script:LogFile -Value $line -Encoding UTF8 }
+}
+
+function Show-Info    { param([string]$T,[string]$M) [System.Windows.Forms.MessageBox]::Show($M,$T,[System.Windows.Forms.MessageBoxButtons]::OK,[System.Windows.Forms.MessageBoxIcon]::Information) | Out-Null }
+function Show-Warn    { param([string]$T,$M) [System.Windows.Forms.MessageBox]::Show($M,$T,[System.Windows.Forms.MessageBoxButtons]::OK,[System.Windows.Forms.MessageBoxIcon]::Warning) | Out-Null }
+function Show-Error   { param([string]$T,$M) [System.Windows.Forms.MessageBox]::Show($M,$T,[System.Windows.Forms.MessageBoxButtons]::OK,[System.Windows.Forms.MessageBoxIcon]::Error) | Out-Null }
+function Confirm-YesNo {
+    param([string]$T,[string]$M)
+    $r = [System.Windows.Forms.MessageBox]::Show($M,$T,[System.Windows.Forms.MessageBoxButtons]::YesNo,[System.Windows.Forms.MessageBoxIcon]::Question)
+    return ($r -eq [System.Windows.Forms.DialogResult]::Yes)
+}
+
+function Add-Result { param([string]$Name,[bool]$Ok,[string]$Detail="") $script:Results.Add([pscustomobject]@{Name=$Name;Ok=$Ok;Detail=$Detail}) }
+
+# Run a step: log + catch. Returns $true/$false; caller decides abort vs degrade.
+function Invoke-Step {
+    param([string]$Name, [scriptblock]$Body)
+    Write-Log "==> $Name"
+    if ($DryRun) { Write-Log "    (dry-run) 将执行: $Name"; Add-Result $Name $true "(dry-run)"; return $true }
+    try {
+        & $Body
+        Write-Log "    [OK] $Name" "OK"
+        Add-Result $Name $true
+        return $true
+    } catch {
+        Write-Log "    [FAIL] $Name : $($_.Exception.Message)" "FAIL"
+        Add-Result $Name $false $_.Exception.Message
+        return $false
+    }
+}
+
+# ----------------------------------------------------------------------------
+# Pre-flight: detect VS Code stable
+# ----------------------------------------------------------------------------
+function Find-VSCode {
+    $localAppData = $env:LOCALAPPDATA
+    $candidates = @(
+        (Join-Path $localAppData "Programs\Microsoft VS Code\Code.exe"),
+        (Join-Path $env:ProgramFiles "Microsoft VS Code\Code.exe"),
+        (Join-Path ${env:ProgramFiles(x86)} "Microsoft VS Code\Code.exe")
+    )
+    foreach ($c in $candidates) { if ($c -and (Test-Path -LiteralPath $c)) { return $c } }
+    # bin\code.cmd alongside any of the above (CLI signal)
+    foreach ($c in $candidates) {
+        if ($c) {
+            $cmd = Join-Path (Split-Path $c) "bin\code.cmd"
+            if (Test-Path -LiteralPath $cmd) { return $c }
+        }
+    }
+    $inPath = Get-Command code -ErrorAction SilentlyContinue
+    if ($inPath) { return $inPath.Source }
+    return $null
+}
+
+# ----------------------------------------------------------------------------
+# Pre-flight: running backend (file lock)
+# ----------------------------------------------------------------------------
+function Test-RunningBackend {
+    $procs = Get-Process -Name "your-agent","your-agent-desktop" -ErrorAction SilentlyContinue
+    if (-not $procs) { return $true }
+    $ok = Confirm-YesNo "Your Agent 正在运行" "检测到 Your Agent 正在运行，继续安装会因文件被占用而失败。`n`n是否自动关闭它并继续？"
+    if ($ok) {
+        $procs | Stop-Process -Force -ErrorAction SilentlyContinue
+        Start-Sleep -Seconds 1
+        return $true
+    }
+    return $false
+}
+
+# ----------------------------------------------------------------------------
+# Pre-flight: OS / disk
+# ----------------------------------------------------------------------------
+function Test-Environment {
+    $os = Get-CimInstance Win32_OperatingSystem
+    $ver = [Version]$os.Version
+    if ($ver.Major -lt 10) {
+        Show-Warn "系统版本" "当前系统低于 Windows 10。Your Agent 绿色包仅支持 Windows 10/11 x64，可能无法运行。"
+    }
+    if ($env:PROCESSOR_ARCHITECTURE -ne "AMD64") {
+        Show-Warn "架构" "绿色包是 x64，当前架构为 $env:PROCESSOR_ARCHITECTURE，可能无法运行。"
+    }
+    return $true
+}
+
+function Test-DiskSpace {
+    param([string]$Dir)
+    try {
+        $root = [System.IO.Path]::GetPathRoot((Resolve-Path -LiteralPath (Split-Path $Dir -Parent) -ErrorAction SilentlyContinue))
+        if (-not $root) { $root = ($Dir -replace "\\.*$","\") + "\" }
+        $drive = Get-PSDrive ($root.TrimEnd('\')) -ErrorAction SilentlyContinue
+        if ($drive -and $drive.Free) {
+            $freeGB = [math]::Round($drive.Free / 1GB, 1)
+            if ($freeGB -lt 0.6) {
+                Show-Warn "磁盘空间" "目标盘剩余约 ${freeGB}GB，可能不足（后端约需 0.5GB）。建议清理后继续。"
+            }
+        }
+    } catch { }
+    return $true
+}
+
+# ----------------------------------------------------------------------------
+# Directory selection + path validation
+# ----------------------------------------------------------------------------
+function Select-InstallDir {
+    if ($InstallDir) { return $InstallDir }
+    $dlg = New-Object System.Windows.Forms.FolderBrowserDialog
+    $dlg.Description = "选择 Your Agent 后端的安装目录"
+    $dlg.SelectedPath = Join-Path $env:USERPROFILE "YourAgent"
+    $dlg.ShowNewFolderButton = $true
+    if ($dlg.ShowDialog() -ne [System.Windows.Forms.DialogResult]::OK) { return $null }
+    return $dlg.SelectedPath
+}
+
+function Test-InstallPath {
+    param([string]$Dir)
+    if ($Dir.Length -gt 200) {
+        Show-Warn "路径过长" "所选路径超过 200 字符，可能导致部分深层文件安装失败。`n建议选择较浅的目录（如 D:\YourAgent）。"
+    }
+    $prot = @("$env:ProgramFiles", ${env:ProgramFiles(x86)}, "$env:SystemRoot")
+    foreach ($p in $prot) {
+        if ($p -and $Dir.StartsWith($p, [StringComparison]::OrdinalIgnoreCase)) {
+            Show-Warn "需要管理员权限" "所选目录位于系统受保护位置（$p），本安装器以普通用户运行，可能无法写入。`n建议改到用户目录（如 `$env:USERPROFILE\YourAgent`）。"
+            break
+        }
+    }
+    return $true
+}
+
+# ----------------------------------------------------------------------------
+# Execution steps
+# ----------------------------------------------------------------------------
+function Copy-Backend {
+    param([string]$Dest)
+    if (-not (Test-Path -LiteralPath $BackendSrc)) { throw "未找到后端源目录: $BackendSrc" }
+    New-Item -ItemType Directory -Path $Dest -Force | Out-Null
+    # Robocopy handles long paths, spaces, and unicode reliably; /E recurse.
+    $rc = & robocopy $BackendSrc $Dest /E /NFL /NDL /NJH /NJS /NC /NS /NP
+    if ($LASTEXITCODE -ge 8) { throw "复制后端失败 (robocopy exit $LASTEXITCODE)" }
+    if (-not (Test-Path -LiteralPath (Join-Path $Dest "your-agent.exe"))) { throw "复制完成但未找到 your-agent.exe" }
+}
+
+function Install-Extension {
+    if (-not $VsixPath -or -not (Test-Path -LiteralPath $VsixPath)) { throw "未找到 vsix: $VsixPath" }
+    & powershell -NoProfile -ExecutionPolicy Bypass -File $ExtScript -VsixPath $VsixPath
+    if ($LASTEXITCODE -ne 0) { throw "扩展安装失败" }
+}
+
+function Set-BackendPath {
+    param([string]$Dest)
+    $exe = Join-Path $Dest "your-agent.exe"
+    & powershell -NoProfile -ExecutionPolicy Bypass -File $CfgScript -BackendPath $exe
+    if ($LASTEXITCODE -ne 0) { throw "写入 backendPath 失败" }
+}
+
+function New-DesktopShortcut {
+    param([string]$Dest)
+    $exe  = Join-Path $Dest "your-agent.exe"
+    $lnk  = Join-Path ([Environment]::GetFolderPath("Desktop")) "Your Agent.lnk"
+    $wsh  = New-Object -ComObject WScript.Shell
+    $sc   = $wsh.CreateShortcut($lnk)
+    $sc.TargetPath = $exe
+    $sc.WorkingDirectory = $Dest
+    $sc.IconLocation = $exe
+    $sc.Save()
+}
+
+# ----------------------------------------------------------------------------
+# Main
+# ----------------------------------------------------------------------------
+Write-Log "=== Your Agent 安装器启动 $(if($DryRun){'(DRY-RUN)'}) ==="
+
+# Pre-flight checks
+Test-Environment | Out-Null
+$vscode = Find-VSCode
+if ($vscode) {
+    Write-Log "检测到 VS Code: $vscode"
+} else {
+    $cont = Confirm-YesNo "未检测到 VS Code" "未检测到 VS Code（stable）。`n`n点『是』仍要安装独立后端（可用桌面快捷方式启动，但无 VS Code 集成）；`n点『否』请先安装 VS Code 后重新运行。"
+    if (-not $cont) { Write-Log "用户取消（未装 VS Code）"; exit 0 }
+}
+if (-not (Test-RunningBackend)) { Write-Log "用户取消（Your Agent 运行中）"; exit 0 }
+
+# Antivirus / SmartScreen heads-up (once)
+Show-Info "安全提示" "若 Windows SmartScreen 或杀毒软件拦截，请选择『仍要运行 / 允许』。`n绿色包为自包含程序，可能触发误报。"
+
+# Directory selection
+$dest = Select-InstallDir
+if (-not $dest) { Write-Log "用户取消（未选目录）"; exit 0 }
+Test-InstallPath -Dir $dest | Out-Null
+Test-DiskSpace -Dir $dest | Out-Null
+Write-Log "安装目录: $dest"
+
+# Log file lives in the install dir from here on.
+New-Item -ItemType Directory -Path $dest -Force -ErrorAction SilentlyContinue | Out-Null
+$script:LogFile = Join-Path $dest "install.log"
+
+# Step C — backend (hard dependency: abort on fail)
+if (-not (Invoke-Step "复制后端到安装目录" { Copy-Backend -Dest $dest })) {
+    Show-Error "安装失败" "后端复制失败，安装中止。`n详见: $($script:LogFile)"
+    exit 1
+}
+
+# Record the install dir in the registry so the NSIS uninstaller can find it.
+try {
+    New-Item -Path "HKCU:\Software\YourAgent" -Force | Out-Null
+    Set-ItemProperty -Path "HKCU:\Software\YourAgent" -Name "InstallDir" -Value $dest
+    Write-Log "已记录安装目录到注册表: $dest"
+} catch {
+    Write-Log "记录安装目录到注册表失败: $($_.Exception.Message)" "WARN"
+}
+
+# Steps D/E/F — soft dependencies (degrade, keep going)
+$extOk = Invoke-Step "安装 VS Code 扩展" { Install-Extension }
+$cfgOk = Invoke-Step "写入 backendPath 配置" { Set-BackendPath -Dest $dest }
+$lnkOk = Invoke-Step "创建桌面快捷方式" { New-DesktopShortcut -Dest $dest }
+
+# Step G — license activation hint (never auto-activate)
+Show-Info "激活提示" "首次启动需要激活：`n`n1. 打开 Your Agent 后会显示『机器码』`n2. 把机器码发给管理员换取 license`n3. 在激活界面粘贴 license 即可`n`n（每台电脑机器码唯一，需单独激活）"
+
+# Summary
+$lines = @("安装完成！","","后端目录: $dest","")
+foreach ($r in $script:Results) {
+    $mark = if ($r.Ok) { "[OK]  " } else { "[!!]  " }
+    $lines += "$mark $($r.Name)" + $(if ($r.Detail) { " — $($r.Detail)" })
+}
+$lines += ""
+if (-not $extOk) { $lines += "提示: 扩展未装上，但后端可用。可手动安装 vsix 或重跑安装器。" }
+if (-not $cfgOk) { $lines += "提示: backendPath 未写入。请在 VS Code 设置里手动填 yourAgent.backendPath = $(Join-Path $dest 'your-agent.exe')" }
+$lines += ""
+$lines += "下一步: 打开 VS Code → 左侧葡萄图标（若装了扩展），或双击桌面快捷方式。"
+Show-Info "Your Agent 安装结果" ($lines -join "`n")
+
+Write-Log "=== 安装结束 ==="
+exit 0
