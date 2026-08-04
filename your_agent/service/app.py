@@ -17,6 +17,7 @@ from your_agent.service.logging_config import configure_logging
 from your_agent.service.models_router import create_rest_router
 from your_agent.service.session_manager import SessionManager
 from your_agent.service.stt import create_stt_router
+from your_agent.service.license import create_license_router
 from your_agent.service.ws import create_ws_router
 
 # Configured inside lifespan once the project root is known (so the logs
@@ -102,6 +103,19 @@ async def lifespan(app: FastAPI):
     for route in stt_router.routes:
         app.router.routes.append(route)
     logger.info("STT router mounted at /ws/stt")
+
+    license_router = create_license_router()
+    for route in license_router.routes:
+        app.router.routes.append(route)
+
+    # Warm the machine-code disk cache in the background so the frontend's
+    # /license/status call (on the startup path) reads cache instead of
+    # forking wmic synchronously. Non-blocking — daemon thread.
+    import threading
+
+    from your_agent.service.license import get_machine_code
+
+    threading.Thread(target=get_machine_code, daemon=True).start()
 
     # SPA frontend: mount assets + fallback LAST so they don't eat API routes
     if _frontend_dir is not None:
