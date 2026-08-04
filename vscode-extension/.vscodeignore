@@ -1,0 +1,16 @@
+.vscode/**
+src/**
+node_modules/**
+.gitignore
+tsconfig.json
+*.map
+**/.env
+**/.env.*
+**/__pycache__/**
+**/*.pyc
+backend/**
+backend/_internal/**
+installer/**
+**/*.vsix
+**/YourAgent-Setup.exe
+**/*.zip
