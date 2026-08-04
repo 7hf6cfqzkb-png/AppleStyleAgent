@@ -133,7 +133,7 @@ export default function InputArea() {
   const askUserData = useChatStore((s) => s.askUserData)
   const setAskUserData = useChatStore((s) => s.setAskUserData)
   const shineRef = useGlassShine()
-  const { recording: sttRecording, partialText: sttText, error: sttError, start: sttStart, stop: sttStop } = useStt()
+  const { recording: sttRecording, partialText: sttText, error: sttError, start: sttStart, stop: sttStop, resetBuffer: sttResetBuffer } = useStt()
   // Live-paint STT partial/final into the input box so the user sees
   // transcription in real time and can edit before sending.
   useEffect(() => {
@@ -213,6 +213,11 @@ export default function InputArea() {
       timestamp: new Date().toISOString(),
     })
     setValue('')
+    // Reset STT accumulation buffer so the next utterance starts fresh —
+    // the user is still recording (we don't stop the mic on send per their
+    // preference), but the already-sent text shouldn't be prepended to
+    // the next recognized sentence.
+    sttResetBuffer()
     setStreaming(true)
     setStreamingSession(sid)
 
@@ -250,7 +255,7 @@ export default function InputArea() {
       permission_mode: permissionMode,
       thinking_mode: thinkingMode,
     })
-  }, [value, streaming, activeSessionId, addMessage, send, setStreaming, setStreamingSession, currentModel, currentBaseUrl, currentAuthToken, currentHaikuModel, currentSonnetModel, currentOpusModel, currentSubagentModel, currentMaxContextTokens, permissionMode, thinkingMode, sessionList, addSession, setActive, switchSession, persistSession])
+  }, [value, streaming, activeSessionId, addMessage, send, setStreaming, setStreamingSession, currentModel, currentBaseUrl, currentAuthToken, currentHaikuModel, currentSonnetModel, currentOpusModel, currentSubagentModel, currentMaxContextTokens, permissionMode, thinkingMode, sessionList, addSession, setActive, switchSession, persistSession, sttResetBuffer])
 
   const handleStop = useCallback(() => {
     send({ type: 'stop' })

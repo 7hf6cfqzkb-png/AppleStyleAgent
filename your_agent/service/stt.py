@@ -20,6 +20,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import re
 from pathlib import Path
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
@@ -27,6 +28,29 @@ from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from your_agent.paths import get_meipass, get_project_root
 
 logger = logging.getLogger(__name__)
+
+# Match a CJK character, then whitespace, then a CJK character (lookahead).
+# Vosk's Chinese small model emits one token per character with spaces
+# between them ("你好 你 是 谁 啊"); Chinese writing doesn't use intra-CJK
+# spaces, so collapse them. CJK↔latin/number boundaries keep their space
+# ("用 python" stays "用 python").
+_CJK_BETWEEN_SPACES = re.compile(r"([一-鿿])\s+(?=[一-鿿])")
+_TRAILING_PUNCT = "。！？!?.,;；"
+
+
+def _cleanup_text(text: str, is_final: bool) -> str:
+    """Collapse intra-CJK spaces; add a period at sentence boundaries.
+
+    Vosk's small Chinese model returns character-granular tokens separated
+    by spaces and never emits punctuation. Chinese text shouldn't have
+    intra-CJK spaces, and each ``final`` marks a sentence boundary (the
+    recognizer flushed on silence), so a trailing 。 reads better than
+    running the next sentence into it.
+    """
+    cleaned = _CJK_BETWEEN_SPACES.sub(r"\1", text).strip()
+    if is_final and cleaned and cleaned[-1] not in _TRAILING_PUNCT:
+        cleaned += "。"
+    return cleaned
 
 # Module-level singleton; loaded once per process. Loading the 42 MB model
 # is too expensive to repeat per WS connection.
@@ -104,7 +128,7 @@ def create_stt_router() -> APIRouter:
                     text = json.loads(rec.Result()).get("text", "")
                     if text:
                         await websocket.send_json(
-                            {"type": "final", "text": text}
+                            {"type": "final", "text": _cleanup_text(text, is_final=True)}
                         )
                 else:
                     partial = json.loads(rec.PartialResult()).get(
@@ -112,7 +136,7 @@ def create_stt_router() -> APIRouter:
                     )
                     if partial:
                         await websocket.send_json(
-                            {"type": "partial", "text": partial}
+                            {"type": "partial", "text": _cleanup_text(partial, is_final=False)}
                         )
         except WebSocketDisconnect:
             pass
@@ -124,7 +148,9 @@ def create_stt_router() -> APIRouter:
             try:
                 text = json.loads(rec.FinalResult()).get("text", "")
                 if text:
-                    await websocket.send_json({"type": "final", "text": text})
+                    await websocket.send_json(
+                        {"type": "final", "text": _cleanup_text(text, is_final=True)}
+                    )
             except Exception:
                 pass
             logger.info("STT connection stop")
