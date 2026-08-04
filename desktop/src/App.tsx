@@ -5,6 +5,7 @@ import Sidebar from './components/Sidebar'
 import ChatView from './components/ChatView'
 import SettingsPanel from './components/SettingsPanel'
 import Splash from './components/Splash'
+import LicenseGate from './components/LicenseGate'
 import Toast from './components/Toast'
 import { useConfigStore, useSessionStore } from './store'
 import { LayoutProvider, useLayout } from './hooks/useLayout'
@@ -228,8 +229,10 @@ function AppShell() {
 export default function App() {
   return (
     <LayoutProvider>
-      <Splash />
-      <AppShell />
+      <LicenseGate>
+        <Splash />
+        <AppShell />
+      </LicenseGate>
     </LayoutProvider>
   )
 }
