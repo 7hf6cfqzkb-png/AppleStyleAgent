@@ -12,9 +12,11 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from your_agent.paths import ensure_persistent_state, get_project_root
+from your_agent.core.win32_no_window import install as install_no_window
 from your_agent.service.logging_config import configure_logging
 from your_agent.service.models_router import create_rest_router
 from your_agent.service.session_manager import SessionManager
+from your_agent.service.stt import create_stt_router
 from your_agent.service.ws import create_ws_router
 
 # Configured inside lifespan once the project root is known (so the logs
@@ -70,6 +72,10 @@ async def lifespan(app: FastAPI):
     global _logs_dir
     _logs_dir = configure_logging(_project_root)
     logger.info("Backend started; logs_dir=%s", _logs_dir)
+    # Prevent the bundled claude.exe (and any other console-mode child) from
+    # popping up its own console window when the parent has none (windowed
+    # PyInstaller build). Must run before any ClaudeSDKClient.connect().
+    install_no_window()
     # Redirect all Claude state (settings, sessions, projects, history) into
     # the project's .claude/ dir before any Agent is constructed — the SDK reads
     # CLAUDE_CONFIG_DIR from os.environ for its own session management.
@@ -88,6 +94,14 @@ async def lifespan(app: FastAPI):
     rest_router = create_rest_router(_session_manager, _logs_dir)
     for route in rest_router.routes:
         app.router.routes.append(route)
+
+    # Speech-to-text endpoint — Vosk offline recognition over a binary
+    # WS at /ws/stt. Model is lazy-loaded on first connection, so app
+    # startup stays fast even with the 42 MB model bundled.
+    stt_router = create_stt_router()
+    for route in stt_router.routes:
+        app.router.routes.append(route)
+    logger.info("STT router mounted at /ws/stt")
 
     # SPA frontend: mount assets + fallback LAST so they don't eat API routes
     if _frontend_dir is not None:

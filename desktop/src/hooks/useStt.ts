@@ -1,0 +1,152 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+
+const WS_URL = import.meta.env.VITE_STT_WS_URL || 'ws://localhost:8000/ws/stt'
+
+/**
+ * Float32 PCM samples → Int16 PCM (little-endian), the format Vosk's
+ * KaldiRecognizer.AcceptWaveform expects at the configured sample rate.
+ */
+function float32ToInt16(f32: Float32Array): Int16Array {
+  const i16 = new Int16Array(f32.length)
+  for (let i = 0; i < f32.length; i++) {
+    const s = Math.max(-1, Math.min(1, f32[i]))
+    i16[i] = s < 0 ? s * 0x8000 : s * 0x7fff
+  }
+  return i16
+}
+
+interface SttState {
+  recording: boolean
+  partialText: string
+  error: string | null
+  start: () => Promise<void>
+  stop: () => void
+}
+
+/**
+ * Click-to-record speech recognition backed by the Vosk `/ws/stt` endpoint.
+ *
+ * Lifecycle: click start → getUserMedia + AudioContext(16kHz) +
+ * ScriptProcessor → sends Int16 PCM chunks as binary WS messages → server
+ * returns partial/final JSON → click stop → mic stops, WS closes. The
+ * latest partial/final text is exposed via `partialText` so the caller can
+ * live-paint it into an input box.
+ */
+export function useStt(): SttState {
+  const [recording, setRecording] = useState(false)
+  const [partialText, setPartialText] = useState('')
+  const [error, setError] = useState<string | null>(null)
+
+  const wsRef = useRef<WebSocket | null>(null)
+  const ctxRef = useRef<AudioContext | null>(null)
+  const streamRef = useRef<MediaStream | null>(null)
+  const procRef = useRef<ScriptProcessorNode | null>(null)
+  const sourceRef = useRef<MediaStreamAudioSourceNode | null>(null)
+
+  const stop = useCallback(() => {
+    // Tear down audio pipeline. Order matters: disconnect nodes first,
+    // then stop tracks, then close context, then close WS (server sends
+    // its trailing final in its finally block).
+    try {
+      procRef.current?.disconnect()
+      sourceRef.current?.disconnect()
+      streamRef.current?.getTracks().forEach((t) => t.stop())
+      if (ctxRef.current && ctxRef.current.state !== 'closed') {
+        ctxRef.current.close().catch(() => {})
+      }
+    } catch {
+      // ignore — best-effort cleanup
+    }
+    try {
+      if (wsRef.current && wsRef.current.readyState <= 1) {
+        wsRef.current.close()
+      }
+    } catch {
+      // ignore
+    }
+    procRef.current = null
+    sourceRef.current = null
+    streamRef.current = null
+    ctxRef.current = null
+    wsRef.current = null
+    setRecording(false)
+  }, [])
+
+  const start = useCallback(async () => {
+    setError(null)
+    setPartialText('')
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          channelCount: 1,
+          sampleRate: 16000,
+          echoCancellation: true,
+          noiseSuppression: true,
+        },
+      })
+      streamRef.current = stream
+
+      const ctx = new AudioContext({ sampleRate: 16000 })
+      ctxRef.current = ctx
+      const source = ctx.createMediaStreamSource(stream)
+      sourceRef.current = source
+
+      // ScriptProcessor is deprecated but the most broadly supported way
+      // to grab raw PCM in webview2. AudioWorklet would need a separate
+      // worklet file bundled, which complicates the PyInstaller/Tauri
+      // asset pipeline for marginal gain here.
+      const proc = ctx.createScriptProcessor(4096, 1, 1)
+      procRef.current = proc
+
+      const ws = new WebSocket(WS_URL)
+      ws.binaryType = 'arraybuffer'
+      wsRef.current = ws
+
+      ws.onmessage = (ev) => {
+        try {
+          const d = JSON.parse(ev.data) as { type: string; text?: string; message?: string }
+          if (d.type === 'partial' && d.text !== undefined) {
+            setPartialText(d.text)
+          } else if (d.type === 'final' && d.text !== undefined) {
+            // Final text overwrites — last final is the recognized utterance.
+            setPartialText(d.text)
+          } else if (d.type === 'error' && d.message) {
+            setError(d.message)
+          }
+        } catch {
+          // ignore malformed messages
+        }
+      }
+      ws.onerror = () => {
+        setError('语音识别连接失败')
+      }
+
+      proc.onaudioprocess = (e) => {
+        if (!wsRef.current || wsRef.current.readyState !== 1) return
+        const f32 = e.inputBuffer.getChannelData(0)
+        const i16 = float32ToInt16(f32)
+        wsRef.current.send(i16.buffer)
+      }
+
+      // Connect source → proc → destination. The destination connect is
+      // a known web audio quirk: ScriptProcessor only fires onaudioprocess
+      // when connected through to ctx.destination (even though we don't
+      // want to actually play the mic back through the speakers — the
+      // connection just drives the graph to pull).
+      source.connect(proc)
+      proc.connect(ctx.destination)
+
+      setRecording(true)
+    } catch (e) {
+      setError(e instanceof Error ? `无法访问麦克风：${e.message}` : '无法访问麦克风')
+      stop()
+    }
+  }, [stop])
+
+  // Cleanup on unmount
+  useEffect(() => {
+    return () => stop()
+  }, [stop])
+
+  return { recording, partialText, error, start, stop }
+}

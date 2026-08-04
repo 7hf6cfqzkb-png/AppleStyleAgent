@@ -44,3 +44,6 @@ desktop/dist/
 
 # Backend runtime logs (agent.log, errors.log + rotations)
 logs/
+
+# Vosk speech-to-text model (~42 MB, downloaded not committed)
+models/
