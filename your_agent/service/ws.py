@@ -329,6 +329,13 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
             )
 
             # ── Phase 2: ask questions one at a time ─────────────────
+            # Cancel semantics: clicking Cancel sends selected=[] and
+            # SKIPS this question (continue to the next). A real
+            # interruption — stop button, timeout, or unexpected message
+            # — returns None from _send_ask_user_and_wait and ends the
+            # turn (return True). The distinction: Cancel is a user
+            # choice to defer one question; stop is "abort the whole
+            # turn".
             answers: list[dict] = []
             for i, q in enumerate(questions):
                 logger.info(
@@ -337,15 +344,24 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                 )
                 answer = await _send_ask_user_and_wait(q, session_id)
                 if not answer:
+                    # None — stop / timeout / protocol error: abort turn.
                     return True
                 selected = answer.get("selected", [])
                 if not selected:
-                    return True
+                    # Cancel — skip this question, continue to the next.
+                    logger.info(
+                        "Question %d/%d cancelled by user, skipping (session %s)",
+                        i + 1, len(questions), session_id,
+                    )
+                    answers.append({"question": q["question"], "answer": None})
+                    continue
                 answers.append({"question": q["question"], "answer": selected})
 
             # ── Phase 3: feed answers back, let model continue ───────
+            # Skipped questions are surfaced as "(用户跳过)" so the model
+            # knows the user deferred them, not that they didn't apply.
             answers_text = "\n".join(
-                f"Q: {a['question']}\nA: {', '.join(a['answer'])}"
+                f"Q: {a['question']}\nA: {', '.join(a['answer']) if a['answer'] is not None else '(用户跳过)'}"
                 for a in answers
             )
             continuation_prompt = (
@@ -354,7 +370,10 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                 f"Now proceed with the original task using these answers."
             )
             logger.info(
-                "Feeding %d answers back for session %s", len(answers), session_id,
+                "Feeding %d answers (%d skipped) back for session %s",
+                len(answers),
+                sum(1 for a in answers if a["answer"] is None),
+                session_id,
             )
             _, stopped = await _drain_stream(agent, continuation_prompt, session_id)
             return not stopped
