@@ -184,6 +184,21 @@ function Copy-Backend {
     if (-not (Test-Path -LiteralPath (Join-Path $Dest "your-agent.exe"))) { throw "复制完成但未找到 your-agent.exe" }
 }
 
+function Copy-StateDirs {
+    param([string]$Dest)
+    # Surface .claude (settings.json + skills) and .memory at the install root,
+    # mirroring what the backend's ensure_persistent_state does on first run, so
+    # the user sees these folders right after install (not only after first launch).
+    foreach ($name in @('.claude', '.memory')) {
+        $src = Join-Path $Dest "_internal\$name"
+        $dst = Join-Path $Dest $name
+        if ((Test-Path -LiteralPath $src) -and -not (Test-Path -LiteralPath $dst)) {
+            & robocopy $src $dst /E /NFL /NDL /NJH /NJS /NC /NS /NP | Out-Null
+            Write-Log ("    已复制 " + $name + " 到安装目录顶层")
+        }
+    }
+}
+
 function Install-Extension {
     if (-not $VsixPath -or -not (Test-Path -LiteralPath $VsixPath)) { throw "未找到 vsix: $VsixPath" }
     & powershell -NoProfile -ExecutionPolicy Bypass -File $ExtScript -VsixPath $VsixPath
@@ -254,6 +269,9 @@ if (-not (Invoke-Step "复制后端到安装目录" { Copy-Backend -Dest $dest }
     Show-Error "安装失败" "后端复制失败，安装中止。`n详见: $($script:LogFile)"
     exit 1
 }
+
+# Surface .claude (settings.json + skills) and .memory right after install.
+Invoke-Step "复制 .claude / .memory 到安装目录" { Copy-StateDirs -Dest $dest } | Out-Null
 
 # Record the install dir in the registry so the NSIS uninstaller can find it.
 try {
