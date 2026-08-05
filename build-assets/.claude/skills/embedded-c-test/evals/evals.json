@@ -1,0 +1,23 @@
+{
+  "skill_name": "embedded-c-test",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "帮我为以下 C 头文件生成 Unity 单元测试代码，测试所有接口的边界情况：\n\n```c\n// queue.h\n#ifndef QUEUE_H\n#define QUEUE_H\n#include <stdint.h>\n#include <stdbool.h>\n\n#define QUEUE_SIZE 32\n\ntypedef struct {\n    uint8_t data[QUEUE_SIZE];\n    uint8_t head;\n    uint8_t tail;\n    uint8_t count;\n} queue_t;\n\nvoid queue_init(queue_t* q);\nbool queue_push(queue_t* q, uint8_t value);\nbool queue_pop(queue_t* q, uint8_t* value);\nbool queue_is_empty(const queue_t* q);\nbool queue_is_full(const queue_t* q);\nuint8_t queue_count(const queue_t* q);\n\n#endif\n```",
+      "expected_output": "应生成完整的 Unity 测试文件，包含 setUp/tearDown、边界值测试（空队列pop、满队列push）、正常路径测试、状态查询测试，遵循 AAA 模式和命名规范",
+      "files": []
+    },
+    {
+      "id": 2,
+      "prompt": "我的嵌入式项目用的是 STM32 + C 语言，想开始做单元测试。项目没有 Ruby 环境，有什么推荐的测试方案？帮我用 cmocka 写一个 GPIO 驱动接口的测试。",
+      "expected_output": "应推荐 cmocka（因无 Ruby 环境），解释 __wrap_ 机制，生成包含 Mock 的 GPIO 驱动测试代码，展示 will_return/mock 模式和链接器 --wrap 选项",
+      "files": []
+    },
+    {
+      "id": 3,
+      "prompt": "我有一个 I2C 温度传感器驱动模块 sensor.c，依赖 i2c_read 和 i2c_write 函数。帮我用 Ceedling + CMock 生成接口测试，验证传感器初始化序列和读取温度的完整流程。",
+      "expected_output": "应生成 Ceedling 测试文件，使用 MockI2c.h，展示 CMock 的 Expect/ExpectAndReturn/Ignore/ReturnThruPtr API，验证 I2C 调用序列和参数正确性",
+      "files": []
+    }
+  ]
+}
