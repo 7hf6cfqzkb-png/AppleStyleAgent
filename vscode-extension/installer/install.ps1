@@ -200,8 +200,12 @@ function Copy-StateDirs {
                 $skillDst = Join-Path $dst 'skills'
                 if (Test-Path -LiteralPath $skillSrc) {
                     # Remove old skills and replace with bundled ones.
+                    # /MIR mirrors the source: copies new files, DELETES files
+                    # at the destination that don't exist in the source. This
+                    # ensures the skills directory exactly matches the bundled
+                    # set (no leftovers from a previous install).
                     Remove-Item $skillDst -Recurse -Force -ErrorAction SilentlyContinue
-                    & robocopy $skillSrc $skillDst /E /NFL /NDL /NJH /NJS /NC /NS /NP | Out-Null
+                    & robocopy $skillSrc $skillDst /MIR /NFL /NDL /NJH /NJS /NC /NS /NP | Out-Null
                     Write-Log ("    已更新 " + $name + "/skills (覆盖旧版本)")
                 }
             }
