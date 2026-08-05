@@ -1,4 +1,0 @@
-interface:
-  display_name: "GitLab Review Orchestrator"
-  short_description: "Coordinate learning, AI review, selection, and comment push"
-  default_prompt: "Use $gitlab-review-orchestrator to run the closed-loop GitLab MR AI review workflow."
