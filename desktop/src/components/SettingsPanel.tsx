@@ -4,7 +4,6 @@ import { useConfigStore } from '../store'
 import { useState, useRef, useCallback } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { EMPTY_PROFILE_FORM, type ModelProfile, type ProfileFormData, type ThemeVariant, type DiscoveredTheme } from '../types'
-import { PROVIDER_PRESETS } from '../data/providerPresets'
 import GlassSelect, { type GlassSelectOption } from './GlassSelect'
 import {
   THEME_OPTIONS, THEME_CATEGORIES, getCategoryThemes,
@@ -714,16 +713,17 @@ function ProfileForm({
   const inputCls =
     'w-full bg-white/5 rounded-lg px-3 py-2 text-ui-caption text-ios-text-primary outline-none focus:ring-1 focus:ring-white/20'
   const set = (patch: Partial<ProfileFormData>) => setForm({ ...form, ...patch })
+  const presets = useConfigStore((s) => s.presets)
   const [presetId, setPresetId] = useState('')
   const [useCustomModel, setUseCustomModel] = useState(false)
   const [customTier, setCustomTier] = useState<{ haiku: boolean; sonnet: boolean; opus: boolean; subagent: boolean }>({
     haiku: false, sonnet: false, opus: false, subagent: false,
   })
-  const activePreset = PROVIDER_PRESETS.find((p) => p.id === presetId)
+  const activePreset = presets.find((p) => p.id === presetId)
 
   const presetOptions: GlassSelectOption[] = [
     { value: '', label: '— 从供应商预设填充(可选)—' },
-    ...PROVIDER_PRESETS.map((p) => ({ value: p.id, label: p.label })),
+    ...presets.map((p) => ({ value: p.id, label: p.label })),
   ]
 
   const applyPreset = (id: string) => {
@@ -731,7 +731,7 @@ function ProfileForm({
     setUseCustomModel(false)
     setCustomTier({ haiku: false, sonnet: false, opus: false, subagent: false })
     if (!id) return
-    const preset = PROVIDER_PRESETS.find((p) => p.id === id)
+    const preset = presets.find((p) => p.id === id)
     if (!preset) return
     set({
       name: preset.label,
@@ -740,7 +740,7 @@ function ProfileForm({
     })
   }
 
-  const allModels: string[] = [...new Set<string>(PROVIDER_PRESETS.flatMap((p) => p.models))]
+  const allModels: string[] = [...new Set<string>(presets.flatMap((p) => p.models))]
 
   const modelOptions: GlassSelectOption[] = activePreset
     ? [
@@ -828,7 +828,7 @@ function ProfileForm({
       />
       {!useCustomModel ? (
         <GlassSelect
-          value={form.modelId && PROVIDER_PRESETS.flatMap(p => p.models).includes(form.modelId) ? form.modelId : '__custom__'}
+          value={form.modelId && presets.flatMap(p => p.models).includes(form.modelId) ? form.modelId : '__custom__'}
           onChange={handleModelChange}
           options={modelOptions}
           placeholder="选择 Model ID"
