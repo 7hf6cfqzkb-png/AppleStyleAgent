@@ -27,7 +27,7 @@ Section "Install" SecMain
   ; it via $PSScriptRoot\backend). ~460 MB uncompressed.
   SetOutPath "$PLUGINSDIR\backend"
   SetOverwrite ifnewer
-  File /r /x ".claude" /x ".memory" /x ".your_agent" /x "logs" "..\..\dist\your-agent\*.*"
+  File /r /x ".your_agent" /x "logs" "..\..\dist\your-agent\*.*"
 
   ; Small extension + helper scripts go to the staging root.
   SetOutPath "$PLUGINSDIR"
