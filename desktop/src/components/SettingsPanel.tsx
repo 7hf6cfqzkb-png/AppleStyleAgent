@@ -740,12 +740,17 @@ function ProfileForm({
     })
   }
 
+  const allModels: string[] = [...new Set<string>(PROVIDER_PRESETS.flatMap((p) => p.models))]
+
   const modelOptions: GlassSelectOption[] = activePreset
     ? [
         { value: '__custom__', label: '✎ 自定义 Model ID…' },
         ...activePreset.models.map((m) => ({ value: m, label: m })),
       ]
-    : []
+    : [
+        { value: '__custom__', label: '✎ 自定义 Model ID…' },
+        ...allModels.map((m) => ({ value: m, label: m })),
+      ]
 
   const tierOptions: GlassSelectOption[] = activePreset
     ? [
@@ -753,7 +758,11 @@ function ProfileForm({
         { value: '', label: '— 不映射 —' },
         ...activePreset.models.map((m) => ({ value: m, label: m })),
       ]
-    : []
+    : [
+        { value: '__custom__', label: '✎ 自定义…' },
+        { value: '', label: '— 不映射 —' },
+        ...allModels.map((m) => ({ value: m, label: m })),
+      ]
 
   const handleModelChange = (v: string) => {
     if (v === '__custom__') {
@@ -817,9 +826,9 @@ function ProfileForm({
         className={inputCls}
         autoFocus
       />
-      {activePreset && !useCustomModel ? (
+      {!useCustomModel ? (
         <GlassSelect
-          value={form.modelId && activePreset.models.includes(form.modelId) ? form.modelId : '__custom__'}
+          value={form.modelId && PROVIDER_PRESETS.flatMap(p => p.models).includes(form.modelId) ? form.modelId : '__custom__'}
           onChange={handleModelChange}
           options={modelOptions}
           placeholder="选择 Model ID"
@@ -861,32 +870,41 @@ function ProfileForm({
           const setCustom = (b: boolean) => setCustomTier((s) => ({ ...s, [tierKey]: b }))
           const currentVal = form[field]
           const isInList = activePreset?.models.includes(currentVal)
-          const shouldUseSelect = activePreset && !isCustom && (isInList || currentVal === '')
+          const shouldUseSelect = !isCustom && (isInList || currentVal === '')
           const selectValue = isInList ? currentVal : currentVal === '' ? '' : '__custom__'
           const placeholder =
             field === 'haikuModel' ? 'Haiku model'
             : field === 'sonnetModel' ? 'Sonnet model'
             : field === 'opusModel' ? 'Opus model'
             : 'Subagent model'
+          const label =
+            field === 'haikuModel' ? 'Haiku model'
+            : field === 'sonnetModel' ? 'Sonnet model'
+            : field === 'opusModel' ? 'Opus model'
+            : 'Subagent model'
           return shouldUseSelect ? (
-            <GlassSelect
-              key={field}
-              value={selectValue}
-              onChange={(v) => handleTierChange(field, v, setCustom)}
-              options={tierOptions}
-              placeholder={placeholder}
-              size="sm"
-            />
+            <div key={field} className="flex flex-col gap-0.5">
+              <span className="text-[10px] text-ios-text-secondary">{label}</span>
+              <GlassSelect
+                value={selectValue}
+                onChange={(v) => handleTierChange(field, v, setCustom)}
+                options={tierOptions}
+                placeholder={placeholder}
+                size="sm"
+              />
+            </div>
           ) : (
-            <input
-              key={field}
-              type="text"
-              value={currentVal}
-              onChange={(e) => set({ [field]: e.target.value } as Partial<ProfileFormData>)}
-              onKeyDown={onKeyDown}
-              placeholder={placeholder}
-              className={inputCls}
-            />
+            <div key={field} className="flex flex-col gap-0.5">
+              <span className="text-[10px] text-ios-text-secondary">{label}</span>
+              <input
+                type="text"
+                value={currentVal}
+                onChange={(e) => set({ [field]: e.target.value } as Partial<ProfileFormData>)}
+                onKeyDown={onKeyDown}
+                placeholder={placeholder}
+                className={inputCls}
+              />
+            </div>
           )
         })}
       </div>

@@ -9,7 +9,7 @@ from pathlib import Path
 from fastapi import APIRouter, File, HTTPException, UploadFile
 
 from your_agent.core.config import AgentConfig
-from your_agent.paths import get_project_root
+from your_agent.paths import get_meipass, get_project_root
 from your_agent.service.schemas import (
     ConfigPatchRequest,
     ConfigResponse,
@@ -264,5 +264,34 @@ def create_rest_router(
         dest.write_bytes(data)
         logger.info("Uploaded file %s -> %s (%d bytes)", raw_name, dest, len(data))
         return {"path": str(dest), "name": raw_name, "size": len(data)}
+
+    @router.get("/presets")
+    async def get_presets():
+        """Return the provider presets list. Reads from a user-editable JSON
+        file next to the exe (``presets/providerPresets.json``); on first
+        launch copies the built-in presets there so the user can edit them.
+        Falls back to the built-in data if the file is missing or corrupt."""
+        import json as _json
+
+        presets_dir = get_project_root() / "presets"
+        user_file = presets_dir / "providerPresets.json"
+        if user_file.exists():
+            try:
+                return _json.loads(user_file.read_text(encoding="utf-8"))
+            except Exception:
+                pass
+        # First launch / missing file: write the built-in presets so the
+        # user can edit them, then serve them.
+        builtin = get_meipass() or get_project_root()
+        builtin_file = builtin / "presets" / "providerPresets.json"
+        if builtin_file.exists():
+            try:
+                data = _json.loads(builtin_file.read_text(encoding="utf-8"))
+                presets_dir.mkdir(parents=True, exist_ok=True)
+                user_file.write_text(_json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+                return data
+            except Exception:
+                pass
+        return []
 
     return router
