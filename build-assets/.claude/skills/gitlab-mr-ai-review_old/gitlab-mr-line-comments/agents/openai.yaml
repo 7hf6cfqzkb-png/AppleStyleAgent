@@ -1,0 +1,4 @@
+interface:
+  display_name: "GitLab MR Line Comments"
+  short_description: "Push selected findings as GitLab MR line comments"
+  default_prompt: "Use $gitlab-mr-line-comments to push selected_findings.json as GitLab MR line comments."
