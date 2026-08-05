@@ -73,6 +73,10 @@ async def lifespan(app: FastAPI):
     global _logs_dir
     _logs_dir = configure_logging(_project_root)
     logger.info("Backend started; logs_dir=%s", _logs_dir)
+    # Ensure the install dir has a skills/ folder so the user can drop
+    # their own skills in without touching .claude (which is managed by
+    # the SDK). The registry scans both .claude/skills and skills/.
+    (_project_root / "skills").mkdir(parents=True, exist_ok=True)
     # Prevent the bundled claude.exe (and any other console-mode child) from
     # popping up its own console window when the parent has none (windowed
     # PyInstaller build). Must run before any ClaudeSDKClient.connect().

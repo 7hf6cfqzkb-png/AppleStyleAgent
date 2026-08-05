@@ -110,6 +110,29 @@ export default function InputArea() {
   const [attachments, setAttachments] = useState<{ path: string; name: string }[]>([])
   const [uploading, setUploading] = useState(false)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
+  // History navigation: up/down arrow fills previous user messages.
+  const messages = useChatStore((s) => s.messages)
+  const [historyIdx, setHistoryIdx] = useState(-1)
+  const historyDraft = useRef('')
+  const userMessages = messages.filter((m) => m.role === 'user' && m.text)
+  const onUp = useCallback(() => {
+    if (userMessages.length === 0) return
+    const next = historyIdx === -1 ? userMessages.length - 1 : Math.max(0, historyIdx - 1)
+    if (historyIdx === -1) historyDraft.current = value
+    setHistoryIdx(next)
+    setValue(userMessages[next].text || '')
+  }, [userMessages, historyIdx, value])
+  const onDown = useCallback(() => {
+    if (historyIdx === -1) return
+    const next = historyIdx + 1
+    if (next >= userMessages.length) {
+      setHistoryIdx(-1)
+      setValue(historyDraft.current)
+    } else {
+      setHistoryIdx(next)
+      setValue(userMessages[next].text || '')
+    }
+  }, [userMessages, historyIdx])
 
   const pickFiles = () => fileInputRef.current?.click()
 
@@ -141,13 +164,24 @@ export default function InputArea() {
   // attachment (included by default, toggled off via the EyeOff button).
   const [activeFile, setActiveFile] = useState<string | null>(null)
   const [activeFileIncluded, setActiveFileIncluded] = useState(true)
+  // Cursor line attachment — when the user clicks a line in the editor,
+  // the extension sends that line's content as an optional attachment.
+  const [activeLine, setActiveLine] = useState<{ path: string; line: number; text: string } | null>(null)
+  const [activeLineIncluded, setActiveLineIncluded] = useState(true)
   useEffect(() => {
     const onMsg = (e: MessageEvent) => {
-      const d = e.data as { type?: string; path?: string | null } | null
-      if (d && d.type === 'activeFile') {
+      const d = e.data as { type?: string; path?: string | null; line?: number; text?: string } | null
+      if (!d) return
+      if (d.type === 'activeFile') {
         setActiveFile((prev) => {
-          if (prev !== (d.path ?? null)) setActiveFileIncluded(true) // reset on switch
+          if (prev !== (d.path ?? null)) setActiveFileIncluded(true)
           return d.path ?? null
+        })
+      }
+      if (d.type === 'activeLine' && d.path && d.line != null && d.text != null) {
+        setActiveLine((prev) => {
+          if (prev?.line !== d.line || prev?.path !== d.path) setActiveLineIncluded(true)
+          return { path: d.path!, line: d.line!, text: d.text! }
         })
       }
     }
@@ -236,9 +270,10 @@ export default function InputArea() {
   const handleSubmit = useCallback(() => {
     const text = value.trim()
     const hasActiveAttach = Boolean(activeFile && activeFileIncluded)
+    const hasActiveLine = Boolean(activeLine && activeLineIncluded)
     // Allow sending attachments (incl. the VSCode active file) even
     // without text; otherwise require text.
-    if ((!text && attachments.length === 0 && !hasActiveAttach) || streaming || streamingSessionId) return
+    if ((!text && attachments.length === 0 && !hasActiveAttach && !hasActiveLine) || streaming || streamingSessionId) return
 
     // Append uploaded file paths so the agent can open them (its Read
     // tool handles text-based formats; binaries get the path for reference).
@@ -251,7 +286,10 @@ export default function InputArea() {
     const attachNote = allPaths.length
       ? `\n\n[Attached files]\n${allPaths.join('\n')}`
       : ''
-    const sentText = text + attachNote
+    const lineNote = activeLine && activeLineIncluded
+      ? `\n\n[Active line from ${activeLine.path}:${activeLine.line}]\n${activeLine.text}`
+      : ''
+    const sentText = text + attachNote + lineNote
 
     // Auto-create session if none active, or if active session was deleted
     let sid = activeSessionId
@@ -286,6 +324,7 @@ export default function InputArea() {
       timestamp: new Date().toISOString(),
     })
     setValue('')
+    setHistoryIdx(-1)
     setAttachments([])
     // Reset STT accumulation buffer so the next utterance starts fresh —
     // the user is still recording (we don't stop the mic on send per their
@@ -329,7 +368,7 @@ export default function InputArea() {
       permission_mode: permissionMode,
       thinking_mode: thinkingMode,
     })
-  }, [value, attachments, activeFile, activeFileIncluded, streaming, activeSessionId, addMessage, send, setStreaming, setStreamingSession, currentModel, currentBaseUrl, currentAuthToken, currentHaikuModel, currentSonnetModel, currentOpusModel, currentSubagentModel, currentMaxContextTokens, permissionMode, thinkingMode, sessionList, addSession, setActive, switchSession, persistSession, sttResetBuffer])
+  }, [value, attachments, activeFile, activeFileIncluded, activeLine, activeLineIncluded, streaming, activeSessionId, addMessage, send, setStreaming, setStreamingSession, currentModel, currentBaseUrl, currentAuthToken, currentHaikuModel, currentSonnetModel, currentOpusModel, currentSubagentModel, currentMaxContextTokens, permissionMode, thinkingMode, sessionList, addSession, setActive, switchSession, persistSession, sttResetBuffer])
 
   const handleStop = useCallback(() => {
     send({ type: 'stop' })
@@ -422,7 +461,7 @@ export default function InputArea() {
         <ContextIndicator usedTokens={0} maxTokens={200000} />
       </div>
       {/* Attached files chips */}
-      {(attachments.length > 0 || uploading || activeFile) && (
+      {(attachments.length > 0 || uploading || activeFile || activeLine) && (
         <div className="flex flex-wrap items-center gap-1.5 px-2 pb-1.5">
           {/* VSCode active-editor file — default attachment, hide via EyeOff */}
           {activeFile && (
@@ -440,6 +479,26 @@ export default function InputArea() {
                 title={activeFileIncluded ? '不作为附件发送' : '作为附件发送'}
               >
                 <EyeOff size={11} strokeWidth={2} className={activeFileIncluded ? '' : 'text-red-400'} />
+              </button>
+            </span>
+          )}
+          {/* Cursor line — the line the user clicked in the editor */}
+          {activeLine && (
+            <span
+              className={`flex items-center gap-1 px-2 py-1 rounded-lg glass-item text-[11px] ${
+                activeLineIncluded ? 'text-ios-text-primary' : 'text-ios-text-secondary opacity-60'
+              }`}
+              title={`${activeLine.path}:${activeLine.line}\n${activeLine.text}`}
+            >
+              <FileText size={11} strokeWidth={1.5} className="text-ios-text-secondary" />
+              <span className="max-w-[100px] truncate">{activeLine.path.split(/[\\/]/).pop()}:{activeLine.line}</span>
+              <span className="text-ios-text-secondary truncate max-w-[100px]">{activeLine.text.slice(0, 40)}</span>
+              <button
+                onClick={() => setActiveLineIncluded((v) => !v)}
+                className="text-ios-text-secondary hover:text-ios-text-primary transition-colors"
+                title={activeLineIncluded ? '不作为附件发送' : '作为附件发送'}
+              >
+                <EyeOff size={11} strokeWidth={2} className={activeLineIncluded ? '' : 'text-red-400'} />
               </button>
             </span>
           )}
@@ -464,7 +523,7 @@ export default function InputArea() {
       )}
 
       <div className="flex items-end gap-2 px-2 py-0.5">
-        <TextInput ref={textInputRef} value={value} onChange={setValue} onSubmit={handleSubmit} disabled={streaming} />
+        <TextInput ref={textInputRef} value={value} onChange={setValue} onSubmit={handleSubmit} disabled={streaming} onUp={onUp} onDown={onDown} />
         <SkillSuggest value={value} onSelect={handleSkillSelect} anchorEl={textInputRef.current} />
         {/* Attach any file */}
         <input
