@@ -6,6 +6,7 @@ import ChatView from './components/ChatView'
 import SettingsPanel from './components/SettingsPanel'
 import Splash from './components/Splash'
 import LicenseGate from './components/LicenseGate'
+import ContextMenu from './components/ContextMenu'
 import Toast from './components/Toast'
 import { useConfigStore, useSessionStore } from './store'
 import { LayoutProvider, useLayout } from './hooks/useLayout'
@@ -41,6 +42,11 @@ function AppShell() {
     fetchSkills(API_BASE)
     useSessionStore.getState().fetchSessions()
     useConfigStore.getState().fetchPresets()
+    // Notify the VSCode extension that the iframe is ready so it can
+    // re-send the active editor file (the initial send races the load).
+    if (window.parent !== window) {
+      window.parent.postMessage({ type: 'ready' }, '*')
+    }
   }, [])
 
   // Sync background: image or video
@@ -233,6 +239,7 @@ function AppShell() {
         {settingsOpen && <SettingsPanel open={settingsOpen} onClose={closeSettings} />}
       </AnimatePresence>
       <Toast />
+      <ContextMenu />
     </div>
   )
 }

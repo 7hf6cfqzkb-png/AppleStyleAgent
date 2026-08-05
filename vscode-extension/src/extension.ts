@@ -108,6 +108,41 @@ class YourAgentViewProvider implements vscode.WebviewViewProvider {
       vscode.window.onDidChangeActiveTextEditor(sendActiveFile),
     )
 
+    // Respond to the iframe's ready signal — the initial sendActiveFile
+    // above races the iframe load, so the frontend may miss it. When the
+    // app mounts it posts {type:'ready'}; we reply with the current
+    // active file and the cursor line.
+    view.webview.onDidReceiveMessage((msg: any) => {
+      if (msg?.type === 'ready') {
+        sendActiveFile()
+        sendActiveLine()
+      }
+    })
+
+    // When the user clicks a line in the editor, send that line as an
+    // optional attachment (debounced — selection fires on every cursor
+    // move).
+    let lineTimer: ReturnType<typeof setTimeout> | undefined
+    const sendActiveLine = () => {
+      clearTimeout(lineTimer)
+      lineTimer = setTimeout(() => {
+        const ed = vscode.window.activeTextEditor
+        if (!ed) return
+        const line = ed.selection.active.line
+        const text = ed.document.lineAt(line).text
+        view.webview.postMessage({
+          type: 'activeLine',
+          path: ed.document.uri.fsPath,
+          line: line + 1, // 1-based for display
+          text,
+        })
+      }, 400)
+    }
+    this.context.subscriptions.push(
+      vscode.window.onDidChangeTextEditorSelection(sendActiveLine),
+      { dispose: () => clearTimeout(lineTimer) },
+    )
+
     // If the backend comes up later (e.g. the user fixes backendPath),
     // reload the view.
     view.onDidChangeVisibility(() => {
@@ -171,6 +206,7 @@ interface WebviewViewLike {
     html: string
     options: { enableScripts?: boolean }
     postMessage(msg: unknown): Thenable<boolean>
+    onDidReceiveMessage(cb: (msg: unknown) => void): { dispose(): void }
   }
   visible?: boolean
   onDidChangeVisibility(cb: () => void): { dispose(): void }

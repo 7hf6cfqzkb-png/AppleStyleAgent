@@ -87,21 +87,16 @@ Rules:
 
 
 def _collect_skill_dirs() -> list[str]:
-    """Collect skill directories from the project's .claude/skills.
-
-    Resolves ``.claude/skills`` relative to the persistent project root
-    (the .exe directory in frozen mode, the repo root in dev) — NOT the
-    process CWD, which on a fresh machine is not the project root and would
-    otherwise resolve to a stale absolute path from the build host. Skills
-    ship inside the package at ``_internal/.claude/skills`` and are copied to
-    ``<exe_dir>/.claude/skills`` on first run by ``ensure_persistent_state``.
-    """
+    """Collect skill directories from the project's .claude/skills AND
+    the plain ``skills/`` dir next to the exe (so the user can drop their
+    own skills into the install directory without touching .claude)."""
     from your_agent.paths import get_project_root
 
     dirs: list[str] = []
-    project_skills = get_project_root() / ".claude" / "skills"
-    if project_skills.is_dir():
-        dirs.append(str(project_skills.resolve()))
+    root = get_project_root()
+    for d in (root / ".claude" / "skills", root / "skills"):
+        if d.is_dir():
+            dirs.append(str(d.resolve()))
     return dirs
 
 
