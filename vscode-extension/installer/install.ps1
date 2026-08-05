@@ -186,13 +186,26 @@ function Copy-Backend {
 
 function Copy-StateDirs {
     param([string]$Dest)
-    # Surface .claude (settings.json + skills) and .memory at the install root,
-    # mirroring what the backend's ensure_persistent_state does on first run, so
-    # the user sees these folders right after install (not only after first launch).
+    # On first install, surface the entire .claude (settings.json, etc.) and
+    # .memory. On REINSTALL, .claude base is preserved (user state), but
+    # .claude/skills is ALWAYS overwritten so the bundled skills match the
+    # current package version.
     foreach ($name in @('.claude', '.memory')) {
         $src = Join-Path $Dest "_internal\$name"
         $dst = Join-Path $Dest $name
-        if ((Test-Path -LiteralPath $src) -and -not (Test-Path -LiteralPath $dst)) {
+        if (Test-Path -LiteralPath $dst) {
+            # Already exists — only refresh skills, not the whole .claude.
+            if ($name -eq '.claude') {
+                $skillSrc = Join-Path $src 'skills'
+                $skillDst = Join-Path $dst 'skills'
+                if (Test-Path -LiteralPath $skillSrc) {
+                    # Remove old skills and replace with bundled ones.
+                    Remove-Item $skillDst -Recurse -Force -ErrorAction SilentlyContinue
+                    & robocopy $skillSrc $skillDst /E /NFL /NDL /NJH /NJS /NC /NS /NP | Out-Null
+                    Write-Log ("    已更新 " + $name + "/skills (覆盖旧版本)")
+                }
+            }
+        } elseif (Test-Path -LiteralPath $src) {
             & robocopy $src $dst /E /NFL /NDL /NJH /NJS /NC /NS /NP | Out-Null
             Write-Log ("    已复制 " + $name + " 到安装目录顶层")
         }
