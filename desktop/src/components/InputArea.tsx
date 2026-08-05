@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect, useRef } from 'react'
-import { ArrowUp, Brain, Zap, Mic, CircleStop } from 'lucide-react'
+import { ArrowUp, Brain, Zap, Mic, CircleStop, Paperclip, X, FileText, Sparkles, EyeOff, Wand2 } from 'lucide-react'
 import { useChatStore, useConnectionStore, useConfigStore, useSessionStore } from '../store'
 import { showToast } from './Toast'
 import { useWebSocket } from '../hooks/useWebSocket'
@@ -30,6 +30,17 @@ function handleIncomingMessage(data: Record<string, unknown>) {
     }
     state.setStreaming(false)
     state.setStreamingSession(null)
+    return
+  }
+
+  // Backend summarized the first user message into a chat title — update
+  // the sidebar entry live.
+  if (msg.type === 'session_title') {
+    const sid = msg.session_id as string
+    const title = msg.title as string
+    if (sid && title) {
+      useSessionStore.getState().renameSession(sid, title)
+    }
     return
   }
 
@@ -96,6 +107,53 @@ function handleIncomingMessage(data: Record<string, unknown>) {
 
 export default function InputArea() {
   const [value, setValue] = useState('')
+  const [attachments, setAttachments] = useState<{ path: string; name: string }[]>([])
+  const [uploading, setUploading] = useState(false)
+  const fileInputRef = useRef<HTMLInputElement | null>(null)
+
+  const pickFiles = () => fileInputRef.current?.click()
+
+  const onFilesPicked = async (files: FileList | null) => {
+    if (!files || files.length === 0) return
+    setUploading(true)
+    try {
+      for (const f of Array.from(files)) {
+        const fd = new FormData()
+        fd.append('file', f)
+        const r = await fetch(`${API_BASE}/upload`, { method: 'POST', body: fd })
+        if (!r.ok) throw new Error(`upload failed ${r.status}`)
+        const d = (await r.json()) as { path: string; name: string }
+        setAttachments((prev) => [...prev, { path: d.path, name: d.name }])
+      }
+    } catch (e) {
+      console.error('[upload] failed:', e)
+      showToast('文件上传失败', 'error')
+    } finally {
+      setUploading(false)
+      if (fileInputRef.current) fileInputRef.current.value = ''
+    }
+  }
+
+  const removeAttachment = (path: string) =>
+    setAttachments((prev) => prev.filter((a) => a.path !== path))
+
+  // VSCode extension posts the active editor's file; offer it as a default
+  // attachment (included by default, toggled off via the EyeOff button).
+  const [activeFile, setActiveFile] = useState<string | null>(null)
+  const [activeFileIncluded, setActiveFileIncluded] = useState(true)
+  useEffect(() => {
+    const onMsg = (e: MessageEvent) => {
+      const d = e.data as { type?: string; path?: string | null } | null
+      if (d && d.type === 'activeFile') {
+        setActiveFile((prev) => {
+          if (prev !== (d.path ?? null)) setActiveFileIncluded(true) // reset on switch
+          return d.path ?? null
+        })
+      }
+    }
+    window.addEventListener('message', onMsg)
+    return () => window.removeEventListener('message', onMsg)
+  }, [])
   const streaming = useChatStore((s) => s.streaming)
   const activeSessionId = useChatStore((s) => s.activeSessionId)
   const streamingSessionId = useChatStore((s) => s.streamingSessionId)
@@ -177,8 +235,23 @@ export default function InputArea() {
 
   const handleSubmit = useCallback(() => {
     const text = value.trim()
-    // Block if any session is currently streaming
-    if (!text || streaming || streamingSessionId) return
+    const hasActiveAttach = Boolean(activeFile && activeFileIncluded)
+    // Allow sending attachments (incl. the VSCode active file) even
+    // without text; otherwise require text.
+    if ((!text && attachments.length === 0 && !hasActiveAttach) || streaming || streamingSessionId) return
+
+    // Append uploaded file paths so the agent can open them (its Read
+    // tool handles text-based formats; binaries get the path for reference).
+    // The VSCode active-editor file is included by default unless hidden.
+    const activeAttach = activeFile && activeFileIncluded ? activeFile : null
+    const allPaths = [
+      ...attachments.map((a) => a.path),
+      ...(activeAttach ? [activeAttach] : []),
+    ]
+    const attachNote = allPaths.length
+      ? `\n\n[Attached files]\n${allPaths.join('\n')}`
+      : ''
+    const sentText = text + attachNote
 
     // Auto-create session if none active, or if active session was deleted
     let sid = activeSessionId
@@ -208,11 +281,12 @@ export default function InputArea() {
     addMessage(sid, {
       id: Date.now().toString() + Math.random().toString(36).slice(2),
       type: 'assistant',
-      text,
+      text: sentText,
       role: 'user',
       timestamp: new Date().toISOString(),
     })
     setValue('')
+    setAttachments([])
     // Reset STT accumulation buffer so the next utterance starts fresh —
     // the user is still recording (we don't stop the mic on send per their
     // preference), but the already-sent text shouldn't be prepended to
@@ -242,7 +316,7 @@ export default function InputArea() {
     })
     send({
       type: 'prompt',
-      text,
+      text: sentText,
       model: currentModel,
       session_id: sid,
       base_url: currentBaseUrl,
@@ -255,7 +329,7 @@ export default function InputArea() {
       permission_mode: permissionMode,
       thinking_mode: thinkingMode,
     })
-  }, [value, streaming, activeSessionId, addMessage, send, setStreaming, setStreamingSession, currentModel, currentBaseUrl, currentAuthToken, currentHaikuModel, currentSonnetModel, currentOpusModel, currentSubagentModel, currentMaxContextTokens, permissionMode, thinkingMode, sessionList, addSession, setActive, switchSession, persistSession, sttResetBuffer])
+  }, [value, attachments, activeFile, activeFileIncluded, streaming, activeSessionId, addMessage, send, setStreaming, setStreamingSession, currentModel, currentBaseUrl, currentAuthToken, currentHaikuModel, currentSonnetModel, currentOpusModel, currentSubagentModel, currentMaxContextTokens, permissionMode, thinkingMode, sessionList, addSession, setActive, switchSession, persistSession, sttResetBuffer])
 
   const handleStop = useCallback(() => {
     send({ type: 'stop' })
@@ -298,7 +372,16 @@ export default function InputArea() {
     <>
     <div ref={controlsRef} className={`flex-shrink-0 mx-auto mb-[clamp(16px,3vh,40px)] layout-spring ${isNarrow ? 'input-full' : ''}`} style={{ width: inputWidth }}>
       <div ref={shineRef} className="glass-card glass-input-bar px-4 py-2.5 w-full h-full">
-      <div className="relative z-10">
+      <div
+        className="relative z-10"
+        onPaste={(e) => {
+          const files = e.clipboardData?.files
+          if (files && files.length > 0) {
+            e.preventDefault()
+            void onFilesPicked(files)
+          }
+        }}
+      >
         {/* Connection banner */}
         {status === 'disconnected' && (
           <div className="text-ui-caption text-amber-400 mb-1.5 text-center">
@@ -307,25 +390,98 @@ export default function InputArea() {
         )}
         <div className="flex items-center gap-2 mb-2">
         <ModelSwitcher onOpenSettings={useConfigStore.getState().openSettings} />
-        {/* Thinking mode toggle */}
-        <button
-          onClick={() => setThinkingMode(thinkingMode === 'fast' ? 'pro' : 'fast')}
-          title={thinkingMode === 'pro' ? 'Pro Thinking' : 'Fast Thinking'}
-          className={`px-1.5 py-0.5 rounded-lg text-[10px] font-medium transition-all flex items-center gap-0.5 glass-item ${
-            thinkingMode === 'pro'
-              ? '!bg-purple-400/25 text-purple-600'
-              : 'text-ios-text-secondary'
-          }`}
-        >
-          {thinkingMode === 'pro' ? <Brain size={10} strokeWidth={2} /> : <Zap size={10} strokeWidth={2} />}
-          {thinkingMode === 'pro' ? 'PRO' : 'FAST'}
-        </button>
+        {/* Thinking mode toggle — tiers map to model tiers:
+            fast→haiku, pro→sonnet, promax→opus, auto→auto-pick by
+            task complexity (backend registry / ws auto_select_model). */}
+        {(() => {
+          const NEXT: Record<string, 'fast' | 'pro' | 'promax' | 'auto'> = {
+            fast: 'pro',
+            pro: 'promax',
+            promax: 'auto',
+            auto: 'fast',
+          }
+          const META = {
+            fast: { icon: <Zap size={10} strokeWidth={2} />, label: 'FAST', cls: 'text-ios-text-secondary', title: 'Fast Thinking (haiku)' },
+            pro: { icon: <Brain size={10} strokeWidth={2} />, label: 'PRO', cls: '!bg-purple-400/25 text-purple-600', title: 'Pro Thinking (sonnet)' },
+            promax: { icon: <Sparkles size={10} strokeWidth={2} />, label: 'PROMAX', cls: '!bg-amber-400/25 text-amber-600', title: 'ProMax Thinking (opus)' },
+            auto: { icon: <Wand2 size={10} strokeWidth={2} />, label: 'AUTO', cls: '!bg-emerald-400/25 text-emerald-600', title: 'Auto — pick model by task complexity' },
+          } as const
+          const m = META[thinkingMode as 'fast' | 'pro' | 'promax' | 'auto'] ?? META.fast
+          return (
+            <button
+              onClick={() => setThinkingMode(NEXT[thinkingMode] ?? 'fast')}
+              title={m.title}
+              className={`px-1.5 py-0.5 rounded-lg text-[10px] font-medium transition-all flex items-center gap-0.5 glass-item ${m.cls}`}
+            >
+              {m.icon}
+              {m.label}
+            </button>
+          )
+        })()}
         <div className="flex-1" />
         <ContextIndicator usedTokens={0} maxTokens={200000} />
       </div>
+      {/* Attached files chips */}
+      {(attachments.length > 0 || uploading || activeFile) && (
+        <div className="flex flex-wrap items-center gap-1.5 px-2 pb-1.5">
+          {/* VSCode active-editor file — default attachment, hide via EyeOff */}
+          {activeFile && (
+            <span
+              className={`flex items-center gap-1 px-2 py-1 rounded-lg glass-item text-[11px] ${
+                activeFileIncluded ? 'text-ios-text-primary' : 'text-ios-text-secondary opacity-60'
+              }`}
+              title={activeFile}
+            >
+              <FileText size={11} strokeWidth={1.5} className="text-ios-text-secondary" />
+              <span className="max-w-[140px] truncate">{activeFile.split(/[\\/]/).pop()}</span>
+              <button
+                onClick={() => setActiveFileIncluded((v) => !v)}
+                className="text-ios-text-secondary hover:text-ios-text-primary transition-colors"
+                title={activeFileIncluded ? '不作为附件发送' : '作为附件发送'}
+              >
+                <EyeOff size={11} strokeWidth={2} className={activeFileIncluded ? '' : 'text-red-400'} />
+              </button>
+            </span>
+          )}
+          {attachments.map((a) => (
+            <span
+              key={a.path}
+              className="flex items-center gap-1 px-2 py-1 rounded-lg glass-item text-[11px] text-ios-text-primary"
+            >
+              <FileText size={11} strokeWidth={1.5} className="text-ios-text-secondary" />
+              <span className="max-w-[140px] truncate">{a.name}</span>
+              <button
+                onClick={() => removeAttachment(a.path)}
+                className="text-ios-text-secondary hover:text-red-500 transition-colors"
+                title="移除"
+              >
+                <X size={11} strokeWidth={2} />
+              </button>
+            </span>
+          ))}
+          {uploading && <span className="text-[11px] text-ios-text-secondary">上传中…</span>}
+        </div>
+      )}
+
       <div className="flex items-end gap-2 px-2 py-0.5">
         <TextInput ref={textInputRef} value={value} onChange={setValue} onSubmit={handleSubmit} disabled={streaming} />
         <SkillSuggest value={value} onSelect={handleSkillSelect} anchorEl={textInputRef.current} />
+        {/* Attach any file */}
+        <input
+          ref={fileInputRef}
+          type="file"
+          multiple
+          className="hidden"
+          onChange={(e) => onFilesPicked(e.target.files)}
+        />
+        <button
+          onClick={pickFiles}
+          disabled={streaming || uploading}
+          title="上传文件"
+          className="flex items-center justify-center w-8 h-8 rounded-full glass-item text-ios-text-primary transition-all disabled:opacity-30"
+        >
+          <Paperclip size={14} strokeWidth={2} />
+        </button>
         <button
           onClick={() => (sttRecording ? sttStop() : sttStart())}
           disabled={streaming}

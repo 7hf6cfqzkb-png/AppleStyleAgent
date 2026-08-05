@@ -212,6 +212,16 @@ function AppShell() {
         />
       )}
 
+      {/* Left-edge hover hotzone: sliding the pointer to the left edge
+          auto-opens the overlay drawer, no click needed. */}
+      {sidebarOverlay && !sidebarOpen && (
+        <div
+          className="fixed left-0 top-0 bottom-0 w-2 z-40"
+          onMouseEnter={() => setSidebarOpen(true)}
+          aria-hidden
+        />
+      )}
+
       <BrandCard logoSrc={logoSrc} />
       <Sidebar
         onOpenSettings={useConfigStore.getState().openSettings}

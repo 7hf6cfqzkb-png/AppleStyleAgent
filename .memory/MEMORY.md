@@ -7,3 +7,4 @@
 - [Session Overview](session-overview.md) — 当前会话概述，新对话快速接续
 - [session-date-2026-08-03](session-date-2026-08-03.md) — 用户确认当前会话日期为 2026年8月3日
 - [user-profile](user-profile.md) — 用户身份与偏好信息
+- [table-formatting-rule](table-formatting-rule.md) — 禁止使用 Markdown 表格，必须使用 Unicode box-drawing 字符绘制对齐表格

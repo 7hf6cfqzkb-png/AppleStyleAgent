@@ -24,6 +24,7 @@ from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
 from your_agent.core.agent import Agent, AgentError, BudgetExhaustedError
 from your_agent.core.config import AgentConfig
+from your_agent.tools.registry import auto_select_model
 from your_agent.service.models_router import (
     clear_stop_flag,
     is_stop_requested,
@@ -184,6 +185,78 @@ def _generate_session_id() -> str:
     return f"sess_{uuid.uuid4().hex[:12]}"
 
 
+def _summarize_title_sync(cfg: AgentConfig, prompt: str) -> str:
+    """Ask the (fast) model for a short chat title for the first message.
+
+    Blocking HTTP call — run via asyncio.to_thread. Returns '' when no
+    API creds are configured or the call fails (caller falls back to a
+    truncated prefix). Uses the same config (base_url/token/model) the
+    turn itself uses, so the per-profile credentials apply."""
+    import urllib.request
+
+    try:
+        base = (cfg.anthropic_base_url or "").rstrip("/")
+        token = None
+        if cfg.anthropic_auth_token:
+            token = cfg.anthropic_auth_token.get_secret_value()
+        elif cfg.anthropic_api_key:
+            token = cfg.anthropic_api_key.get_secret_value()
+        model = cfg.anthropic_fast_model or cfg.anthropic_model
+        if not base or not token or not model:
+            return ""
+        body = json.dumps({
+            "model": model,
+            "max_tokens": 60,
+            "messages": [{
+                "role": "user",
+                "content": (
+                    "用不超过12个字把下面这条用户消息总结成一个聊天标题，"
+                    "只输出标题文本本身，不要引号、不要解释：\n"
+                    + prompt[:300]
+                ),
+            }],
+        }).encode("utf-8")
+        req = urllib.request.Request(
+            f"{base}/v1/messages",
+            data=body,
+            method="POST",
+            headers={
+                "Content-Type": "application/json",
+                "Authorization": f"Bearer {token}",
+                "anthropic-version": "2023-06-01",
+            },
+        )
+        with urllib.request.urlopen(req, timeout=20) as r:
+            data = json.loads(r.read())
+        text = (data.get("content") or [{}])[0].get("text", "").strip()
+        # Strip wrapping quotes / whitespace the model may add.
+        return text.strip("\"'“”‘’ \n")[:40]
+    except Exception as e:
+        logger.warning("Title summarization failed, will use prefix: %s", e)
+        return ""
+
+
+async def _auto_title(session_manager, websocket, session_id: str, prompt: str, cfg: AgentConfig) -> None:
+    """Summarize the first user message into a chat title, persist it, and tell
+    the frontend so the sidebar updates live. Falls back to a truncated
+    prefix when the LLM call fails. Best-effort — never breaks the turn."""
+    try:
+        title = await asyncio.to_thread(_summarize_title_sync, cfg, prompt)
+        if not title:
+            # Fallback: first ~20 chars of the prompt as the title.
+            title = prompt.strip().replace("\n", " ")[:20] or "New Chat"
+        await session_manager.rename(session_id, title)
+        logger.info("Auto-titled session %s -> %s", session_id, title)
+        try:
+            await websocket.send_json(
+                {"type": "session_title", "session_id": session_id, "title": title}
+            )
+        except Exception:
+            pass  # client may have disconnected; title is already persisted
+    except Exception:
+        logger.exception("Auto-title task failed for session %s", session_id)
+
+
 def create_ws_router(session_manager: SessionManager) -> APIRouter:
     """Create the WebSocket router with SessionManager injected."""
 
@@ -194,6 +267,10 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
         await websocket.accept()
         session_id = None
         agent: Agent | None = None
+        agent_model: str | None = None  # model the live agent was built with
+        # auto mode: model chosen once per session (first message) so the
+        # multi-turn context stays on one model / one agent.
+        session_auto_model: dict[str, str] = {}
 
         async def _send_ask_user_and_wait(parsed: dict, session_id: str) -> dict | None:
             """Send ask_user to client and wait for response. Returns selected answers or None.
@@ -460,6 +537,25 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                         config_kwargs["thinking_mode"] = thinking_mode
 
                     config = AgentConfig(**config_kwargs)
+                    # 'auto' thinking: pick the model tier from the FIRST
+                    # message's complexity, then keep it for the whole
+                    # session. Re-picking per message would rebuild the
+                    # agent mid-conversation and drop the multi-turn
+                    # context (a later "translate the above" would no
+                    # longer see the earlier turn).
+                    if config.thinking_mode == "auto":
+                        cached = session_auto_model.get(new_session_id)
+                        if cached:
+                            picked = cached
+                        else:
+                            picked = auto_select_model(config, prompt_text)
+                            session_auto_model[new_session_id] = picked
+                        config_kwargs["anthropic_model"] = picked
+                        config = AgentConfig(**config_kwargs)
+                        logger.info(
+                            "auto mode picked model=%s for session %s (session-cached=%s)",
+                            picked, new_session_id, bool(cached),
+                        )
                     logger.info(
                         "WS config: model=%s base_url=%s api_key=%s",
                         config.anthropic_model,
@@ -480,13 +576,34 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                         new_session_id, "New Chat", raw.get("model") or "unknown"
                     )
 
+                    # If this is the session's first user message, kick off a
+                    # background task to summarize it into a chat title.
+                    prior_user_count = await session_manager.count_messages(
+                        new_session_id, "user"
+                    )
+
                     # Save user message
                     await session_manager.save_message(
                         new_session_id, "user", "text", prompt_text
                     )
 
-                    # Create new agent when session changes (reuse for same session)
-                    if agent is None or new_session_id != session_id:
+                    if prior_user_count == 0:
+                        asyncio.create_task(
+                            _auto_title(
+                                session_manager, websocket, new_session_id,
+                                prompt_text, config,
+                            )
+                        )
+
+                    # Create new agent when the session changes OR the
+                    # resolved model changes (thinking-mode tier switch /
+                    # auto pick) — a reused agent keeps the model it was
+                    # built with, so a model change must rebuild it.
+                    if (
+                        agent is None
+                        or new_session_id != session_id
+                        or config.anthropic_model != agent_model
+                    ):
                         if agent is not None:
                             try:
                                 await agent.__aexit__(None, None, None)
@@ -496,9 +613,10 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                         agent = Agent(config)
                         await agent.__aenter__()
                         set_active_agent(agent)
+                        agent_model = config.anthropic_model
                         logger.info(
                             "agent create session=%s model=%s",
-                            new_session_id, model,
+                            new_session_id, config.anthropic_model,
                         )
                     session_id = new_session_id
 

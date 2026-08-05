@@ -220,6 +220,22 @@ class SessionManager:
             messages=messages,
         )
 
+    async def count_messages(self, session_id: str, role: str | None = None) -> int:
+        """Count messages in a session, optionally filtered by role."""
+        db = await self._ensure_db()
+        if role:
+            row = await db.execute(
+                "SELECT COUNT(*) AS n FROM messages WHERE session_id = ? AND role = ?",
+                (session_id, role),
+            )
+        else:
+            row = await db.execute(
+                "SELECT COUNT(*) AS n FROM messages WHERE session_id = ?",
+                (session_id,),
+            )
+        r = await row.fetchone()
+        return r["n"] if r else 0
+
     async def soft_delete(self, session_id: str) -> None:
         try:
             db = await self._ensure_db()
