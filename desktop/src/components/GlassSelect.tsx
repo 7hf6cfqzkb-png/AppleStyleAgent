@@ -55,8 +55,16 @@ export default function GlassSelect({
   }, [options, value])
 
   const handleToggle = useCallback(() => {
-    if (open) setOpen(false)
-    else openDropdown()
+    // Use functional setState so the latest `open` is always read;
+    // openDropdown is called after the toggle flips to true.
+    setOpen((prev) => {
+      if (prev) return false
+      return true
+    })
+    // Trigger open logic only when transitioning from closed -> open.
+    if (!open) {
+      openDropdown()
+    }
   }, [open, openDropdown])
 
   useEffect(() => {

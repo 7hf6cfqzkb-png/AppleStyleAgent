@@ -40,6 +40,7 @@ function AppShell() {
       .catch(() => {})
     fetchSkills(API_BASE)
     useSessionStore.getState().fetchSessions()
+    useConfigStore.getState().fetchPresets()
   }, [])
 
   // Sync background: image or video

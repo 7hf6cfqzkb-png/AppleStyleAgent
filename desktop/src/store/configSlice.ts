@@ -1,5 +1,7 @@
 import { create } from 'zustand'
 import type { ModelProfile, AppSettings, PermissionMode, ThinkingMode, ThemeVariant, ThemeMode } from '../types'
+import { presets as defaultPresets } from '../data/providerPresets'
+import type { ProviderPreset } from '../data/providerPresets'
 
 const STORAGE_KEY_PROFILES = 'model_profiles'
 const STORAGE_KEY_ACTIVE = 'active_profile_id'
@@ -80,6 +82,8 @@ interface ConfigState {
   updateSettings: (patch: Partial<AppSettings>) => void
   openSettings: () => void
   closeSettings: () => void
+  presets: ProviderPreset[]
+  fetchPresets: () => Promise<void>
 }
 
 function getInitialTheme(): 'light' | 'dark' {
@@ -299,4 +303,15 @@ export const useConfigStore = create<ConfigState>((set) => ({
 
   openSettings: () => set({ settingsOpen: true }),
   closeSettings: () => set({ settingsOpen: false }),
+
+  presets: defaultPresets,
+
+  fetchPresets: async () => {
+    try {
+      const API_BASE = (import.meta as any).env?.VITE_API_URL || 'http://localhost:8000'
+      const r = await fetch(`${API_BASE}/presets`)
+      const d = await r.json()
+      if (Array.isArray(d) && d.length > 0) set({ presets: d })
+    } catch { /* keep built-in defaults */ }
+  },
 }))

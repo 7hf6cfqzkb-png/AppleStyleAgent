@@ -175,3 +175,5 @@ export const PROVIDER_PRESETS: ProviderPreset[] = [
     notes: '支持动态模型 qianfan-code-latest,可在控制台切换底层模型。',
   },
 ]
+
+export const presets = PROVIDER_PRESETS

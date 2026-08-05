@@ -221,7 +221,7 @@ def _summarize_title_sync(cfg: AgentConfig, prompt: str) -> str:
             data=body,
             method="POST",
             headers={
-                "Content-Type": "application/json",
+                "Content-Type": "application/json; charset=utf-8",
                 "Authorization": f"Bearer {token}",
                 "anthropic-version": "2023-06-01",
             },

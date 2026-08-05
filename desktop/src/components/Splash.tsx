@@ -31,10 +31,19 @@ function pickCompanyLogo(): string {
   }
 }
 
+function isDarkTheme(): boolean {
+  try {
+    return localStorage.getItem('theme') === 'dark'
+  } catch {
+    return false
+  }
+}
+
 export default function Splash() {
   const [visible, setVisible] = useState(true)
   const reduce = useReducedMotion()
   const companyLogo = pickCompanyLogo()
+  const dark = isDarkTheme()
 
   useEffect(() => {
     const t = setTimeout(() => setVisible(false), HOLD_MS)
@@ -49,7 +58,7 @@ export default function Splash() {
     <AnimatePresence>
       {visible && (
         <motion.div
-          className="splash-overlay"
+          className={`splash-overlay ${dark ? 'dark' : ''}`}
           initial={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: EXIT_DURATION, ease: [0.42, 0, 0.2, 1] }}
