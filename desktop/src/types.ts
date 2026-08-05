@@ -75,7 +75,7 @@ export const EMPTY_PROFILE_FORM: ProfileFormData = {
 }
 
 export type PermissionMode = 'default' | 'acceptEdits' | 'bypassPermissions' | 'plan'
-export type ThinkingMode = 'fast' | 'pro'
+export type ThinkingMode = 'fast' | 'pro' | 'promax' | 'auto'
 export type ThemeVariant = 'landscape' | 'cyberpunk' | 'hongkong' | 'video' | 'custom'
 export type ThemeType = 'image' | 'video'
 export type ThemeMode = 'static' | 'slideshow'

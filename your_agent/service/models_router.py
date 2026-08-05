@@ -2,11 +2,14 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
+import time
 from pathlib import Path
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, File, HTTPException, UploadFile
 
 from your_agent.core.config import AgentConfig
+from your_agent.paths import get_project_root
 from your_agent.service.schemas import (
     ConfigPatchRequest,
     ConfigResponse,
@@ -242,5 +245,24 @@ def create_rest_router(
         if logs_dir is None:
             raise HTTPException(status_code=503, detail="logs not configured")
         return {"path": str(logs_dir)}
+
+    @router.post("/upload")
+    async def upload_file(file: UploadFile = File(...)):
+        """Accept any file and persist it under <project_root>/.uploads/.
+
+        Returns the absolute saved path so the chat can reference it in the
+        prompt (the agent reads text-based files with its Read tool). Any
+        format is accepted; the name is sanitized to avoid path traversal."""
+        uploads = get_project_root() / ".uploads"
+        uploads.mkdir(parents=True, exist_ok=True)
+
+        raw_name = Path(file.filename or "upload").name  # strip any dir parts
+        safe = re.sub(r"[^\w.\-]+", "_", raw_name)[:80] or "upload"
+        dest = uploads / f"{int(time.time() * 1000)}_{safe}"
+
+        data = await file.read()
+        dest.write_bytes(data)
+        logger.info("Uploaded file %s -> %s (%d bytes)", raw_name, dest, len(data))
+        return {"path": str(dest), "name": raw_name, "size": len(data)}
 
     return router

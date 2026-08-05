@@ -72,6 +72,12 @@ class AgentConfig(BaseSettings):
     # ── Browser ───────────────────────────────────────────────────────
     browser_enabled: bool = False
 
+    # ── Lauterbach TRACE32 (external stdio MCP) ──────────────────────
+    trace32_enabled: bool = False
+    trace32_host: str = "localhost"
+    trace32_port: int = 20000
+    trace32_dir: str = ""  # T32SYS install dir, e.g. C:\T32 (optional)
+
     # ── Skills ────────────────────────────────────────────────────────
     skills: list[str] | Literal["all"] = "all"
 
@@ -84,7 +90,7 @@ class AgentConfig(BaseSettings):
     ] = "bypassPermissions"
 
     # ── Thinking ──────────────────────────────────────────────────────
-    thinking_mode: Literal["fast", "pro"] | None = None
+    thinking_mode: Literal["fast", "pro", "promax", "auto"] | None = None
 
     # ── Budget ────────────────────────────────────────────────────────
     max_budget_usd: float | None = None

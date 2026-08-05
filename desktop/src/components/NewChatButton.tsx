@@ -10,7 +10,7 @@ function getNextNum(list: { title: string }[]): number {
   return max + 1
 }
 
-export default function NewChatButton() {
+export default function NewChatButton({ compact = false }: { compact?: boolean }) {
   const list = useSessionStore((s) => s.list)
   const addSession = useSessionStore((s) => s.addSession)
   const setActive = useSessionStore((s) => s.setActive)
@@ -35,6 +35,19 @@ export default function NewChatButton() {
     setActive(id)
     switchSession(id)
     persistSession(id, title, currentModel)
+  }
+
+  if (compact) {
+    return (
+      <button
+        onClick={handleNew}
+        title="Create New Chat"
+        className="w-9 h-9 rounded-xl flex items-center justify-center glass-item
+                   text-ios-text-secondary hover:text-ios-text-primary transition-all"
+      >
+        <PenSquare size={15} strokeWidth={1.5} />
+      </button>
+    )
   }
 
   return (

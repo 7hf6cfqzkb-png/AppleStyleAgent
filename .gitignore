@@ -51,3 +51,6 @@ models/
 # Local license activation file (machine-bound, not committed)
 .license
 .machine_code
+
+# User-uploaded chat attachments
+.uploads/

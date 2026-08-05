@@ -12,7 +12,12 @@ dependencies = [
     "pydantic-settings>=2.0",
     "aiosqlite>=0.20",
     "vosk>=0.3.45",
+    "lauterbach-trace32-rcl>=1.1",
 ]
+# NOTE: lauterbachdebugger-mcp (TRACE32 MCP server) is GitHub-only (not on
+# PyPI). Install via: python scripts/install_trace32_mcp.py  (fetches the
+# tarball through the GitHub API, which works where git-over-443 is
+# blocked). See that script for details.
 
 [project.optional-dependencies]
 dev = [

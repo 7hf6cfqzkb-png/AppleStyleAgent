@@ -96,6 +96,18 @@ class YourAgentViewProvider implements vscode.WebviewViewProvider {
       return
     }
     this.renderApp(view)
+
+    // Forward the active editor's file to the iframe so the chat can offer
+    // it as a default attachment. Re-sent whenever the active editor changes.
+    const sendActiveFile = () => {
+      const p = vscode.window.activeTextEditor?.document?.uri?.fsPath ?? null
+      view.webview.postMessage({ type: 'activeFile', path: p })
+    }
+    sendActiveFile()
+    this.context.subscriptions.push(
+      vscode.window.onDidChangeActiveTextEditor(sendActiveFile),
+    )
+
     // If the backend comes up later (e.g. the user fixes backendPath),
     // reload the view.
     view.onDidChangeVisibility(() => {
@@ -117,14 +129,21 @@ class YourAgentViewProvider implements vscode.WebviewViewProvider {
 <head>
 <meta charset="UTF-8" />
 <meta http-equiv="Content-Security-Policy"
-      content="default-src 'none'; frame-src http://${host}:${port} http://localhost:${port}; style-src 'unsafe-inline'" />
+      content="default-src 'none'; frame-src http://${host}:${port} http://localhost:${port}; style-src 'unsafe-inline'; script-src 'unsafe-inline'" />
 <style>
   html, body { margin: 0; padding: 0; height: 100vh; background: #fff; }
   iframe { width: 100vw; height: 100vh; border: 0; display: block; }
 </style>
 </head>
 <body>
-  <iframe src="${url}" title="Agent Grap"></iframe>
+  <iframe id="app-frame" src="${url}" title="Agent Grap"></iframe>
+  <script>
+    // Relay extension messages (e.g. activeFile) into the embedded app.
+    window.addEventListener('message', (e) => {
+      const f = document.getElementById('app-frame');
+      if (f && e.data) f.contentWindow.postMessage(e.data, '*');
+    });
+  </script>
 </body>
 </html>`
   }
@@ -148,7 +167,11 @@ class YourAgentViewProvider implements vscode.WebviewViewProvider {
 
 // Minimal WebviewView shape (the real API type is structurally compatible).
 interface WebviewViewLike {
-  webview: { html: string; options: { enableScripts?: boolean } }
+  webview: {
+    html: string
+    options: { enableScripts?: boolean }
+    postMessage(msg: unknown): Thenable<boolean>
+  }
   visible?: boolean
   onDidChangeVisibility(cb: () => void): { dispose(): void }
 }

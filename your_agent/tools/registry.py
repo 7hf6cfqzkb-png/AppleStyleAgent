@@ -105,6 +105,37 @@ def _collect_skill_dirs() -> list[str]:
     return dirs
 
 
+def auto_select_model(cfg: AgentConfig, prompt: str) -> str:
+    """Pick a model tier for thinking_mode='auto' based on task complexity.
+
+    Heuristic aligned with the tier descriptions:
+      - Haiku  : lightweight, fast — short, simple, real-time exchanges
+      - Sonnet : balanced — conversation, comprehension, routine analysis
+      - Opus   : most capable — complex cognition, prediction, multi-language,
+                 finance-grade accuracy, architecture/design work
+    Falls back to the primary model when a tier isn't configured.
+    """
+    p = (prompt or "").strip()
+    n = len(p)
+
+    complex_kw = (
+        "分析", "预测", "架构", "设计", "复杂", "详细", "金融", "翻译", "多语言",
+        "推理", "证明", "优化", "重构", "排查", "诊断", "对比", "评估", "规划",
+        "策略", "总结", "报告", "审查", "review", "analyz", "predict", "design",
+        "architect", "debug", "refactor",
+    )
+    # Multi-step / long prompts read as complex.
+    multi_step = sum(1 for k in ("然后", "并且", "同时", "第一步", "首先", "最后") if k in p)
+
+    if any(k in p for k in complex_kw) or n > 600 or multi_step >= 2:
+        return cfg.anthropic_default_opus_model or cfg.anthropic_model
+    # Very short, no complexity signal → fast real-time tier.
+    if n <= 30:
+        return cfg.anthropic_default_haiku_model or cfg.anthropic_model
+    # Default: balanced tier.
+    return cfg.anthropic_default_sonnet_model or cfg.anthropic_model
+
+
 def build_options(
     cfg: AgentConfig,
     can_use_tool=None,
@@ -138,15 +169,45 @@ def build_options(
             "args": ["-y", "@playwright/mcp@latest"],
         }
 
+    # Lauterbach TRACE32 — conditional external stdio MCP. The MCP server is
+    # a *subprocess* (stdio transport), so it needs a real Python interpreter,
+    # not the frozen exe. Dev: the venv interpreter (deps installed). Frozen:
+    # fall back to `python` on PATH — the target machine must have Python
+    # with lauterbachdebugger_mcp + lauterbach-trace32-rcl installed.
+    if cfg.trace32_enabled:
+        t32_env = {
+            "T32_HOST": cfg.trace32_host,
+            "T32_PORT": str(cfg.trace32_port),
+        }
+        if cfg.trace32_dir:
+            t32_env["T32SYS"] = cfg.trace32_dir
+        t32_cmd = "python" if getattr(sys, "frozen", False) else sys.executable
+        mcp_servers["trace32"] = {
+            "type": "stdio",
+            "command": t32_cmd,
+            "args": ["-m", "lauterbachdebugger_mcp"],
+            "env": t32_env,
+        }
+
     # Disable autocompact by default via inline settings JSON
     settings = '{"autoCompactEnabled": false}'
 
-    # Thinking mode → SDK effort / max_thinking_tokens
+    # Thinking mode → model tier + SDK effort / max_thinking_tokens.
+    # fast→haiku, pro→sonnet, promax→opus (fall back to the primary model
+    # when a tier mapping isn't configured).
     effort = None
     max_thinking_tokens = None
-    if cfg.thinking_mode == "pro":
+    model = cfg.anthropic_model
+    if cfg.thinking_mode == "fast":
+        model = cfg.anthropic_default_haiku_model or model
+    elif cfg.thinking_mode == "pro":
+        model = cfg.anthropic_default_sonnet_model or model
         effort = "high"
         max_thinking_tokens = 16000
+    elif cfg.thinking_mode == "promax":
+        model = cfg.anthropic_default_opus_model or model
+        effort = "high"
+        max_thinking_tokens = 32000
 
     # Log the env that will reach the claude.exe subprocess (options.env).
     # NOTE: claude.exe also reads settings.json/settings.local.json env sections
@@ -157,8 +218,8 @@ def build_options(
         k: (v[:8] + "..." if k in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN") and v else v)
         for k, v in cfg.extra_env.items()
     })
-    _log.info("SDK model=%s thinking_mode=%s effort=%s setting_sources=user,project,local",
-              cfg.anthropic_model, cfg.thinking_mode, effort)
+    _log.info("SDK model=%s (thinking_mode=%s) effort=%s setting_sources=user,project,local",
+              model, cfg.thinking_mode, effort)
 
     return ClaudeAgentOptions(
         cli_path=_resolve_cli_path(),
@@ -172,7 +233,7 @@ def build_options(
         add_dirs=_collect_skill_dirs(),
         max_budget_usd=cfg.max_budget_usd,
         max_turns=cfg.max_turns,
-        model=cfg.anthropic_model,
+        model=model,
         env=cfg.extra_env,
         include_partial_messages=True,
         settings=settings,
