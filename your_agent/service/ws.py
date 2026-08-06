@@ -695,6 +695,18 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                         "stream done session=%s success=%s",
                         session_id, success,
                     )
+                    # Push current token usage to the frontend progress bar.
+                    if agent is not None:
+                        try:
+                            usage = await agent.context_usage()
+                            await websocket.send_json({
+                                "type": "token_usage",
+                                "session_id": session_id,
+                                "used": usage.get("totalTokens", 0),
+                                "max": usage.get("maxTokens", 0),
+                            })
+                        except Exception:
+                            pass
                     if invalidate_agent:
                         try:
                             await agent.__aexit__(None, None, None)
