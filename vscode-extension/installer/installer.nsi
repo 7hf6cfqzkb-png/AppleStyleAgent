@@ -31,7 +31,7 @@ Section "Install" SecMain
 
   ; Small extension + helper scripts go to the staging root.
   SetOutPath "$PLUGINSDIR"
-  File "..\your-agent-0.3.0.vsix"
+  File "..\your-agent-0.3.1.vsix"
   File "configure-settings.ps1"
   File "install-extension.ps1"
   File "install.ps1"
