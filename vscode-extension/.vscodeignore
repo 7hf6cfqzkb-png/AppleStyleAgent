@@ -12,5 +12,5 @@ backend/**
 backend/_internal/**
 installer/**
 **/*.vsix
-**/YourAgent-Setup.exe
+**/YourAgent-Setup*
 **/*.zip
