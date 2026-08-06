@@ -37,8 +37,9 @@ def get_meipass() -> Path | None:
 
 
 def ensure_persistent_state() -> None:
-    """Copy bundled .claude/ and .memory/ from _MEIPASS to the project root
-    on first run, so the user gets a working default state on a fresh computer.
+    """Copy bundled .claude/, .memory/, presets/, mcp/ from _MEIPASS to the
+    project root on first run, so the user gets a working default state on a
+    fresh computer.
 
     Only copies items that don't already exist at the destination — existing
     user state is never overwritten.
@@ -49,7 +50,7 @@ def ensure_persistent_state() -> None:
 
     root = get_project_root()
 
-    for name in (".claude", ".memory"):
+    for name in (".claude", ".memory", "presets", "mcp"):
         src = meipass / name
         dst = root / name
         if not src.exists():
@@ -59,8 +60,6 @@ def ensure_persistent_state() -> None:
             continue
         log.info("First-run setup: copying %s → %s", src, dst)
         try:
-            # copytree with dirs_exist_ok=False would fail if dst exists, but
-            # we've already checked. Use it for safety.
             shutil.copytree(src, dst, symlinks=False, dirs_exist_ok=False)
         except Exception as e:
             log.warning("Failed to copy %s: %s", name, e)

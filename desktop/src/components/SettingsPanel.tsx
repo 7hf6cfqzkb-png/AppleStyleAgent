@@ -1,4 +1,4 @@
-import { X, Plus, Trash2, Edit3, Check, Globe, GitBranch, Upload, Film, Heart, Play, Pause, RefreshCw, FolderOpen } from 'lucide-react'
+import { X, Plus, Trash2, Edit3, Check, Globe, GitBranch, Upload, Film, Heart, Play, Pause, RefreshCw, FolderOpen, Cpu } from 'lucide-react'
 import { motion } from 'framer-motion'
 import { useConfigStore } from '../store'
 import { useState, useRef, useCallback } from 'react'
@@ -555,6 +555,16 @@ export default function SettingsPanel({ open: _open, onClose }: Props) {
                 />
                 <Globe size={14} strokeWidth={1.5} />
                 Browser
+              </label>
+              <label className="flex items-center gap-3 px-3 py-2 rounded-xl glass-item text-ui-body text-ios-text-primary">
+                <input
+                  type="checkbox"
+                  checked={settings.trace32Enabled ?? false}
+                  onChange={(e) => updateSettings({ trace32Enabled: e.target.checked })}
+                  className="rounded"
+                />
+                <Cpu size={14} strokeWidth={1.5} />
+                TRACE32
               </label>
             </div>
           </section>

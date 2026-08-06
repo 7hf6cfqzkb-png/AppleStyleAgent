@@ -37,6 +37,7 @@ class SessionResponse(BaseModel):
     id: str
     title: str
     model: str
+    workspace: str = ""
     created_at: str
     updated_at: str
 
@@ -46,10 +47,11 @@ class SessionListResponse(BaseModel):
 
 
 class SessionUpsertRequest(BaseModel):
-    """Inbound: create or update a session's metadata (title, model)."""
+    """Inbound: create or update a session's metadata (title, model, workspace)."""
     id: str
     title: str
     model: str
+    workspace: str = ""
 
 
 class MessageResponse(BaseModel):

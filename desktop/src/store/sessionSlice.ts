@@ -14,7 +14,7 @@ interface SessionState {
   removeSession: (id: string) => void
   renameSession: (id: string, title: string) => void
   fetchSessions: () => Promise<void>
-  persistSession: (id: string, title: string, model: string) => Promise<void>
+  persistSession: (id: string, title: string, model: string, workspace?: string) => Promise<void>
 }
 
 export const useSessionStore = create<SessionState>((set) => ({
@@ -58,6 +58,7 @@ export const useSessionStore = create<SessionState>((set) => ({
         id: s.id,
         title: s.title,
         model: s.model,
+        workspace: s.workspace || '',
         createdAt: s.created_at,
         updatedAt: s.updated_at,
       }))
@@ -67,12 +68,12 @@ export const useSessionStore = create<SessionState>((set) => ({
     }
   },
 
-  persistSession: async (id, title, model) => {
+  persistSession: async (id, title, model, workspace = '') => {
     try {
       await fetch(`${API_BASE}/sessions`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id, title, model }),
+        body: JSON.stringify({ id, title, model, workspace }),
       })
     } catch {
       // Backend persistence is best-effort; local state already updated

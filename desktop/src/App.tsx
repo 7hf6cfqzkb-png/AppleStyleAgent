@@ -6,7 +6,9 @@ import ChatView from './components/ChatView'
 import SettingsPanel from './components/SettingsPanel'
 import Splash from './components/Splash'
 import LicenseGate from './components/LicenseGate'
+import QuickSettingsCard from './components/QuickSettingsCard'
 import ContextMenu from './components/ContextMenu'
+import SecondarySidebar from './components/SecondarySidebar'
 import Toast from './components/Toast'
 import { useConfigStore, useSessionStore } from './store'
 import { LayoutProvider, useLayout } from './hooks/useLayout'
@@ -18,6 +20,19 @@ const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:8000'
 
 function AppShell() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
+  const [zoom, setZoom] = useState(1)
+  const [previewExpanded, setPreviewExpanded] = useState(false)
+
+  // Ctrl + mouse wheel → zoom the entire UI
+  useEffect(() => {
+    const onWheel = (e: WheelEvent) => {
+      if (!e.ctrlKey) return
+      e.preventDefault()
+      setZoom((z) => Math.min(2, Math.max(0.5, z - e.deltaY * 0.001)))
+    }
+    window.addEventListener('wheel', onWheel, { passive: false })
+    return () => window.removeEventListener('wheel', onWheel)
+  }, [])
   const settingsOpen = useConfigStore((s) => s.settingsOpen)
   const closeSettings = useConfigStore((s) => s.closeSettings)
   const theme = useConfigStore((s) => s.settings.theme)
@@ -197,7 +212,7 @@ function AppShell() {
   const toggleSidebar = useCallback(() => setSidebarOpen((v) => !v), [])
 
   return (
-    <div className="h-screen w-screen flex overflow-hidden min-w-0 app-surface relative">
+    <div className="h-screen w-screen flex overflow-hidden min-w-0 app-surface relative" style={{ zoom: zoom }}>
 
       {/* Sidebar toggle button */}
       <button
@@ -229,15 +244,17 @@ function AppShell() {
         />
       )}
 
-      <BrandCard logoSrc={logoSrc} />
+      {!previewExpanded && <BrandCard logoSrc={logoSrc} />}
       <Sidebar
         onOpenSettings={useConfigStore.getState().openSettings}
         overlayOpen={sidebarOpen}
       />
       <ChatView />
+      <SecondarySidebar onExpandChange={setPreviewExpanded} />
       <AnimatePresence>
         {settingsOpen && <SettingsPanel open={settingsOpen} onClose={closeSettings} />}
       </AnimatePresence>
+      {!previewExpanded && <QuickSettingsCard onOpenSettings={useConfigStore.getState().openSettings} />}
       <Toast />
       <ContextMenu />
     </div>

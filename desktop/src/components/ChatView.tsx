@@ -1,12 +1,15 @@
-import { useChatStore } from '../store'
+import { useChatStore, useSessionStore } from '../store'
 import MessageList from './MessageList'
 import InputArea from './InputArea'
 import { useGlassShine } from '../hooks/useGlassShine'
 import { useCardControls } from '../hooks/useCardControls'
 import { useLayout } from '../hooks/useLayout'
+import { FolderOpen } from 'lucide-react'
 
 export default function ChatView() {
   const messages = useChatStore((s) => s.messages)
+  const activeSessionId = useChatStore((s) => s.activeSessionId)
+  const sessionList = useSessionStore((s) => s.list)
   const shineRef = useGlassShine()
   const { breakpoint } = useLayout()
 
@@ -16,7 +19,15 @@ export default function ChatView() {
     : `clamp(360px, 65vw, 760px)`
   const chatHeight = isNarrow
     ? 'clamp(280px, 50vh, 500px)'
-    : 'clamp(300px, 55vh, 600px)'
+    : 'clamp(260px, 40vh, 480px)'
+
+  // Workspace from the active session (set when creating a chat from a workspace item)
+  const activeSession = sessionList.find((s) => s.id === activeSessionId)
+  const sessionWorkspace = activeSession?.workspace
+  const today = new Date().toISOString().slice(0, 10)
+  const wsLabel = sessionWorkspace
+    ? `${sessionWorkspace.replace(/\\/g, '/').replace(/\/$/, '')}/.AgentGrap/${today}-${activeSession?.title || 'Chat'}`
+    : null
 
   const controlsRef = useCardControls({
     resizeEdges: ['left', 'right', 'top', 'bottom'],
@@ -42,6 +53,14 @@ export default function ChatView() {
             className="glass-card w-full h-full flex flex-col"
           >
             <div className="relative z-10 flex flex-col h-full overflow-hidden">
+              {/* Workspace header — shows at top when a workspace is set */}
+              {wsLabel && (
+                <div className="flex items-center gap-1.5 px-3 py-1.5 text-[10px] text-ios-text-secondary"
+                     style={{ borderBottom: '0.5px solid rgba(128,128,128,0.12)' }}>
+                  <FolderOpen size={11} strokeWidth={1.5} className="flex-shrink-0" />
+                  <span className="truncate">{wsLabel}</span>
+                </div>
+              )}
               {messages.length === 0 ? (
                 <div className="flex-1 flex items-center justify-center">
                   <div className="text-center">

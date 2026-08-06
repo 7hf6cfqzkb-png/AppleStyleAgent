@@ -536,6 +536,25 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                     if thinking_mode:
                         config_kwargs["thinking_mode"] = thinking_mode
 
+                    # Apply MCP enable flags from frontend Settings toggle.
+                    # They override the .env / env-var defaults so the
+                    # Settings panel controls which MCPs are active per-request.
+                    for ws_key, cfg_key in (
+                        ("browser_enabled", "browser_enabled"),
+                        ("gitlab_enabled", "gitlab_enabled"),
+                        ("trace32_enabled", "trace32_enabled"),
+                    ):
+                        v = raw.get(ws_key)
+                        if isinstance(v, bool):
+                            config_kwargs[cfg_key] = v
+
+                    # Apply workspace path from frontend (session-scoped).
+                    # When set, the agent writes files under
+                    #   {workspace}/.AgentGrap/{date}-{chat_title}/
+                    ws = raw.get("workspace")
+                    if ws:
+                        config_kwargs["workspace"] = str(ws)
+
                     config = AgentConfig(**config_kwargs)
                     # 'auto' thinking: pick the model tier from the FIRST
                     # message's complexity, then keep it for the whole

@@ -20,6 +20,7 @@ CREATE TABLE IF NOT EXISTS sessions (
     id          TEXT PRIMARY KEY,
     title       TEXT NOT NULL,
     model       TEXT NOT NULL,
+    workspace   TEXT NOT NULL DEFAULT '',
     created_at  TEXT NOT NULL DEFAULT (datetime('now')),
     updated_at  TEXT NOT NULL DEFAULT (datetime('now')),
     is_deleted  INTEGER NOT NULL DEFAULT 0
@@ -64,6 +65,13 @@ class SessionManager:
             self._db = await aiosqlite.connect(self._db_path)
             self._db.row_factory = aiosqlite.Row
             await self._db.executescript(_SCHEMA_SQL)
+            # Migration: add workspace column for existing DBs
+            try:
+                await self._db.execute(
+                    "ALTER TABLE sessions ADD COLUMN workspace TEXT NOT NULL DEFAULT ''"
+                )
+            except Exception:
+                pass  # column already exists
             await self._db.commit()
         return self._db
 
@@ -82,7 +90,7 @@ class SessionManager:
         await db.commit()
         return sid
 
-    async def upsert_session(self, session_id: str, title: str, model: str) -> None:
+    async def upsert_session(self, session_id: str, title: str, model: str, workspace: str = "") -> None:
         """Insert or update a session row. Used by the desktop UI to persist
         session metadata when a new chat is created locally, so the sidebar
         list survives reloads."""
@@ -90,10 +98,10 @@ class SessionManager:
             db = await self._ensure_db()
             trimmed_title = (title or "New Chat")[:MAX_TITLE_LENGTH]
             await db.execute(
-                "INSERT INTO sessions (id, title, model) VALUES (?, ?, ?) "
+                "INSERT INTO sessions (id, title, model, workspace) VALUES (?, ?, ?, ?) "
                 "ON CONFLICT(id) DO UPDATE SET "
-                "title=excluded.title, model=excluded.model, updated_at=datetime('now')",
-                (session_id, trimmed_title, model),
+                "title=excluded.title, model=excluded.model, workspace=excluded.workspace, updated_at=datetime('now')",
+                (session_id, trimmed_title, model, workspace),
             )
             await db.commit()
         except Exception:
@@ -159,12 +167,12 @@ class SessionManager:
         db = await self._ensure_db()
         if include_deleted:
             rows = await db.execute(
-                "SELECT id, title, model, created_at, updated_at FROM sessions "
+                "SELECT id, title, model, workspace, created_at, updated_at FROM sessions "
                 "ORDER BY updated_at DESC, rowid DESC"
             )
         else:
             rows = await db.execute(
-                "SELECT id, title, model, created_at, updated_at FROM sessions "
+                "SELECT id, title, model, workspace, created_at, updated_at FROM sessions "
                 "WHERE is_deleted = 0 ORDER BY updated_at DESC, rowid DESC"
             )
         return [
@@ -172,6 +180,7 @@ class SessionManager:
                 id=row["id"],
                 title=row["title"],
                 model=row["model"],
+                workspace=row["workspace"] or "",
                 created_at=row["created_at"],
                 updated_at=row["updated_at"],
             )
@@ -182,7 +191,7 @@ class SessionManager:
         """Get a session with its message history."""
         db = await self._ensure_db()
         row = await db.execute(
-            "SELECT id, title, model, created_at, updated_at FROM sessions "
+            "SELECT id, title, model, workspace, created_at, updated_at FROM sessions "
             "WHERE id = ? AND is_deleted = 0",
             (session_id,),
         )
@@ -214,6 +223,7 @@ class SessionManager:
                 id=session_row["id"],
                 title=session_row["title"],
                 model=session_row["model"],
+                workspace=session_row["workspace"] or "",
                 created_at=session_row["created_at"],
                 updated_at=session_row["updated_at"],
             ),

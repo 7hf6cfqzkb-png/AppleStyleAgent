@@ -79,6 +79,8 @@ interface ConfigState {
   setSlideshowCategory: (category: ThemeVariant) => void
   setFavoriteIds: (ids: string[]) => void
   setGlassAlpha: (glassAlpha: number) => void
+  addWorkspace: (ws: string) => void
+  removeWorkspace: (ws: string) => void
   updateSettings: (patch: Partial<AppSettings>) => void
   openSettings: () => void
   closeSettings: () => void
@@ -152,6 +154,14 @@ function getInitialFavoriteIds(): string[] {
   return []
 }
 
+function getInitialWorkspaces(): string[] {
+  try {
+    const raw = localStorage.getItem('workspaces')
+    if (raw) { const parsed = JSON.parse(raw); if (Array.isArray(parsed)) return parsed }
+  } catch {}
+  return []
+}
+
 const initialProfiles = loadProfiles()
 const initialActiveId = loadActiveProfileId(initialProfiles)
 
@@ -159,10 +169,11 @@ export const useConfigStore = create<ConfigState>((set) => ({
   profiles: initialProfiles,
   activeProfileId: initialActiveId,
   settings: {
-    gitlabEnabled: false,
-    browserEnabled: false,
+    gitlabEnabled: true,
+    browserEnabled: true,
+    trace32Enabled: true,
     permissionMode: 'bypassPermissions',
-    thinkingMode: 'fast' as ThinkingMode,
+    thinkingMode: 'auto' as ThinkingMode,
     theme: getInitialTheme(),
     themeId: getInitialThemeId(),
     customBackgroundImage: getInitialCustomBg(),
@@ -172,6 +183,7 @@ export const useConfigStore = create<ConfigState>((set) => ({
     slideshowCategory: getInitialSlideshowCategory(),
     favoriteIds: getInitialFavoriteIds(),
     glassAlpha: 100,
+    workspaces: getInitialWorkspaces() as string[],
   },
   settingsOpen: false,
 
@@ -297,6 +309,22 @@ export const useConfigStore = create<ConfigState>((set) => ({
 
   setGlassAlpha: (glassAlpha) =>
     set((state) => ({ settings: { ...state.settings, glassAlpha } })),
+
+  addWorkspace: (ws) =>
+    set((state) => {
+      const next = state.settings.workspaces.includes(ws)
+        ? state.settings.workspaces
+        : [...state.settings.workspaces, ws]
+      try { localStorage.setItem('workspaces', JSON.stringify(next)) } catch {}
+      return { settings: { ...state.settings, workspaces: next } }
+    }),
+
+  removeWorkspace: (ws) =>
+    set((state) => {
+      const next = state.settings.workspaces.filter((w) => w !== ws)
+      try { localStorage.setItem('workspaces', JSON.stringify(next)) } catch {}
+      return { settings: { ...state.settings, workspaces: next } }
+    }),
 
   updateSettings: (patch) =>
     set((state) => ({ settings: { ...state.settings, ...patch } })),

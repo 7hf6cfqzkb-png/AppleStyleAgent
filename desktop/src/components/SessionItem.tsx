@@ -1,5 +1,5 @@
 import { useState, useCallback } from 'react'
-import { MessageSquare, Trash2 } from 'lucide-react'
+import { MessageSquare, FolderOpen, Trash2 } from 'lucide-react'
 import { motion } from 'framer-motion'
 import type { Session } from '../types'
 import { useSessionStore, useChatStore } from '../store'
@@ -7,9 +7,10 @@ import { useSessionStore, useChatStore } from '../store'
 interface Props {
   session: Session
   isActive: boolean
+  compact?: boolean
 }
 
-export default function SessionItem({ session, isActive }: Props) {
+export default function SessionItem({ session, isActive, compact }: Props) {
   const [editing, setEditing] = useState(false)
   const [title, setTitle] = useState(session.title)
   const { removeSession, renameSession } = useSessionStore()
@@ -37,11 +38,15 @@ export default function SessionItem({ session, isActive }: Props) {
       exit={{ opacity: 0, scale: 0.90, y: -4 }}
       transition={{ type: 'spring', stiffness: 400, damping: 28, mass: 0.6 }}
       onClick={handleClick}
-      className={`group flex items-center gap-1.5 px-2.5 py-1.5 ml-3 rounded-[10px] cursor-pointer transition-all duration-150 glass-child-item ${
+      className={`group flex items-center gap-1.5 px-2.5 py-1.5 ${compact ? '' : 'ml-3'} mr-5 rounded-[10px] cursor-pointer transition-all duration-150 glass-child-item ${
         isActive ? 'glass-item-active text-ios-text-primary' : 'text-ios-text-secondary'
       }`}
     >
-      <MessageSquare size={12} strokeWidth={1.5} className="shrink-0" />
+      {session.workspace ? (
+        <FolderOpen size={12} strokeWidth={1.5} className="shrink-0 text-ios-text-secondary" />
+      ) : (
+        <MessageSquare size={12} strokeWidth={1.5} className="shrink-0" />
+      )}
       {editing ? (
         <input
           value={title}

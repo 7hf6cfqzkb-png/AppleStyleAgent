@@ -65,15 +65,15 @@ class AgentConfig(BaseSettings):
     )
 
     # ── GitLab ────────────────────────────────────────────────────────
-    gitlab_enabled: bool = False
+    gitlab_enabled: bool = True
     gitlab_url: str = "https://gitlab.com"
     gitlab_token: SecretStr | None = None
 
     # ── Browser ───────────────────────────────────────────────────────
-    browser_enabled: bool = False
+    browser_enabled: bool = True
 
     # ── Lauterbach TRACE32 (external stdio MCP) ──────────────────────
-    trace32_enabled: bool = False
+    trace32_enabled: bool = True
     trace32_host: str = "localhost"
     trace32_port: int = 20000
     trace32_dir: str = ""  # T32SYS install dir, e.g. C:\T32 (optional)
@@ -84,13 +84,16 @@ class AgentConfig(BaseSettings):
     # ── Memory ────────────────────────────────────────────────────────
     memory_dir: Path = Path("./memory")
 
+    # ── Workspace (session-scoped file root) ───────────────────────
+    workspace: str = ""
+
     # ── Permission ────────────────────────────────────────────────────
     permission_mode: Literal[
         "default", "acceptEdits", "plan", "bypassPermissions", "dontAsk", "auto"
     ] = "bypassPermissions"
 
     # ── Thinking ──────────────────────────────────────────────────────
-    thinking_mode: Literal["fast", "pro", "promax", "auto"] | None = None
+    thinking_mode: Literal["fast", "pro", "promax", "auto"] | None = "auto"
 
     # ── Budget ────────────────────────────────────────────────────────
     max_budget_usd: float | None = None

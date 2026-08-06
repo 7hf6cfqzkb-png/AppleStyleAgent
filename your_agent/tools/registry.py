@@ -46,6 +46,30 @@ def build_system_prompt(cfg: AgentConfig) -> dict:
 You are Agent Graps, an AI assistant. When asked who you are, what you are, or about your identity, always respond that you are Agent Graps. Do not claim to be Claude or any other AI.
 """
 
+    # Workspace instructions — when the user has set a workspace root dir,
+    # all file read/write must happen under that directory in a per-chat
+    # subdirectory, so work is organised and reviewable.
+    if cfg.workspace:
+        from datetime import datetime as _dt
+
+        _date = _dt.now().strftime("%Y-%m-%d")
+        append += f"""\n## Workspace
+
+You are working inside a project workspace. The workspace root is:
+
+  {cfg.workspace}
+
+For this chat session, ALL file read/write operations MUST happen inside
+the session directory:
+
+  {cfg.workspace}/.AgentGrap/{_date}-<chat_title>/
+
+- Create this directory if it does not yet exist.
+- All files you create, edit, or reference belong under this path.
+- Use descriptive filenames so the user can find results easily.
+- The \".AgentGrap\" prefix keeps workspace metadata hidden from file explorers.
+"""
+
     if index:
         append += f"\n\n## Long-Term Memory Index\n\n{index}"
 
@@ -131,6 +155,67 @@ def auto_select_model(cfg: AgentConfig, prompt: str) -> str:
     return cfg.anthropic_default_sonnet_model or cfg.anthropic_model
 
 
+def _load_user_mcp_servers() -> dict:
+    """Load user-editable MCP servers from <install_dir>/mcp/mcpServers.json.
+
+    On first launch the bundled default is copied there so the user can add
+    or toggle servers without rebuilding. Entries with enabled=false are
+    skipped. Malformed files are ignored (logged) rather than breaking startup.
+    """
+    import json
+    import logging as _lg
+
+    _log = _lg.getLogger(__name__)
+    from your_agent.paths import get_meipass, get_project_root
+
+    root = get_project_root()
+    user_file = root / "mcp" / "mcpServers.json"
+
+    if not user_file.exists():
+        # Seed from the bundled copy so the user has something to edit.
+        # Frozen: _MEIPASS/mcp/. Dev: build-assets/mcp/ in the repo.
+        meipass = get_meipass()
+        candidates = [
+            (meipass / "mcp" / "mcpServers.json") if meipass else None,
+            root / "build-assets" / "mcp" / "mcpServers.json",
+        ]
+        for bundled in candidates:
+            if bundled and bundled.exists():
+                try:
+                    user_file.parent.mkdir(parents=True, exist_ok=True)
+                    user_file.write_text(bundled.read_text(encoding="utf-8"), encoding="utf-8")
+                    _log.info("Seeded user MCP config at %s", user_file)
+                except Exception as e:
+                    _log.warning("Could not seed MCP config: %s", e)
+                break
+
+    if not user_file.exists():
+        return {}
+
+    try:
+        data = json.loads(user_file.read_text(encoding="utf-8"))
+    except Exception as e:
+        _log.warning("Invalid mcpServers.json (%s) — ignoring", e)
+        return {}
+
+    out: dict = {}
+    for entry in data.get("servers", []):
+        if not isinstance(entry, dict) or not entry.get("enabled", True):
+            continue
+        name = entry.get("name")
+        command = entry.get("command")
+        if not name or not command:
+            continue
+        spec: dict = {"type": "stdio", "command": command, "args": entry.get("args", [])}
+        env = entry.get("env")
+        if env:
+            spec["env"] = env
+        out[name] = spec
+    if out:
+        _log.info("Loaded %d user MCP server(s): %s", len(out), list(out))
+    return out
+
+
 def build_options(
     cfg: AgentConfig,
     can_use_tool=None,
@@ -148,41 +233,35 @@ def build_options(
 
     # GitLab tools — conditional
     if cfg.gitlab_enabled:
-        from your_agent.tools.gitlab import GITLAB_TOOLS
+        try:
+            from your_agent.tools.gitlab import GITLAB_TOOLS
 
-        mcp_servers["gitlab"] = create_sdk_mcp_server(
-            name="gitlab",
-            version="1.0.0",
-            tools=GITLAB_TOOLS,
-        )
+            mcp_servers["gitlab"] = create_sdk_mcp_server(
+                name="gitlab",
+                version="1.0.0",
+                tools=GITLAB_TOOLS,
+            )
+        except Exception as e:
+            import logging as _lg2
+            _lg2.getLogger(__name__).warning("GitLab MCP not available (pip install python-gitlab): %s", e)
 
-    # Browser — conditional external MCP
-    if cfg.browser_enabled:
-        mcp_servers["browser"] = {
-            "type": "stdio",
-            "command": "npx",
-            "args": ["-y", "@playwright/mcp@latest"],
-        }
-
-    # Lauterbach TRACE32 — conditional external stdio MCP. The MCP server is
-    # a *subprocess* (stdio transport), so it needs a real Python interpreter,
-    # not the frozen exe. Dev: the venv interpreter (deps installed). Frozen:
-    # fall back to `python` on PATH — the target machine must have Python
-    # with lauterbachdebugger_mcp + lauterbach-trace32-rcl installed.
-    if cfg.trace32_enabled:
-        t32_env = {
-            "T32_HOST": cfg.trace32_host,
-            "T32_PORT": str(cfg.trace32_port),
-        }
-        if cfg.trace32_dir:
-            t32_env["T32SYS"] = cfg.trace32_dir
-        t32_cmd = "python" if getattr(sys, "frozen", False) else sys.executable
-        mcp_servers["trace32"] = {
-            "type": "stdio",
-            "command": t32_cmd,
-            "args": ["-m", "lauterbachdebugger_mcp"],
-            "env": t32_env,
-        }
+    # External stdio MCP servers come from the user-editable
+    # <install_dir>/mcp/mcpServers.json (browser, trace32, and anything the
+    # user adds). The AGENT_*_ENABLED env flags act as an override kill-switch:
+    # when explicitly false, that server is dropped even if the JSON enables it.
+    user_servers = _load_user_mcp_servers()
+    if not cfg.browser_enabled:
+        user_servers.pop("browser", None)
+    if not cfg.trace32_enabled:
+        user_servers.pop("trace32", None)
+    # Frozen builds can't run `-m module` through the exe — the stdio server
+    # needs a real interpreter, so rewrite bare "python" to the dev venv
+    # interpreter when not frozen.
+    if not getattr(sys, "frozen", False):
+        for spec in user_servers.values():
+            if spec.get("command") == "python":
+                spec["command"] = sys.executable
+    mcp_servers.update(user_servers)
 
     # Disable autocompact by default via inline settings JSON
     settings = '{"autoCompactEnabled": false}'

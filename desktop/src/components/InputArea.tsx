@@ -111,6 +111,14 @@ function handleIncomingMessage(data: Record<string, unknown>) {
   } else {
     state.addMessage(newMsg)
   }
+  // Detect files written by the agent → show in preview sidebar
+  if (msg.type === 'tool_call' && msg.tool === 'Write' && msg.input) {
+    const fp = (msg.input as any).file_path as string | undefined
+    if (fp) {
+      const sid = useChatStore.getState().activeSessionId
+      useChatStore.getState().addPreviewFile({ path: fp, name: fp.split(/[/\\]/).pop() || fp, sessionId: sid || '' })
+    }
+  }
 }
 
 export default function InputArea() {
@@ -213,6 +221,9 @@ export default function InputArea() {
   const setActiveProfile = useConfigStore((s) => s.setActiveProfile)
   const permissionMode = useConfigStore((s) => s.settings.permissionMode)
   const thinkingMode = useConfigStore((s) => s.settings.thinkingMode)
+  const browserEnabled = useConfigStore((s) => s.settings.browserEnabled)
+  const gitlabEnabled = useConfigStore((s) => s.settings.gitlabEnabled)
+  const trace32Enabled = useConfigStore((s) => s.settings.trace32Enabled ?? false)
   const setThinkingMode = useConfigStore((s) => s.setThinkingMode)
   const activeProfile = profiles.find((p) => p.id === activeProfileId)
   const currentModel = activeProfile?.modelId || 'deepseek-v4-pro'
@@ -362,6 +373,10 @@ export default function InputArea() {
       session_id: sid,
       permission_mode: permissionMode,
       thinking_mode: thinkingMode,
+      browser_enabled: browserEnabled,
+      gitlab_enabled: gitlabEnabled,
+      trace32_enabled: trace32Enabled,
+      workspace: sessionList.find((s) => s.id === sid)?.workspace || '',
     })
     send({
       type: 'prompt',
@@ -377,8 +392,12 @@ export default function InputArea() {
       max_context_tokens: currentMaxContextTokens,
       permission_mode: permissionMode,
       thinking_mode: thinkingMode,
+      browser_enabled: browserEnabled,
+      gitlab_enabled: gitlabEnabled,
+      trace32_enabled: trace32Enabled,
+      workspace: sessionList.find((s) => s.id === sid)?.workspace || '',
     })
-  }, [value, attachments, activeFile, activeFileIncluded, activeLine, activeLineIncluded, streaming, activeSessionId, addMessage, send, setStreaming, setStreamingSession, currentModel, currentBaseUrl, currentAuthToken, currentHaikuModel, currentSonnetModel, currentOpusModel, currentSubagentModel, currentMaxContextTokens, permissionMode, thinkingMode, sessionList, addSession, setActive, switchSession, persistSession, sttResetBuffer])
+  }, [value, attachments, activeFile, activeFileIncluded, activeLine, activeLineIncluded, streaming, activeSessionId, addMessage, send, setStreaming, setStreamingSession, currentModel, currentBaseUrl, currentAuthToken, currentHaikuModel, currentSonnetModel, currentOpusModel, currentSubagentModel, currentMaxContextTokens, permissionMode, thinkingMode, browserEnabled, gitlabEnabled, trace32Enabled, sessionList, addSession, setActive, switchSession, persistSession, sttResetBuffer])
 
   const handleStop = useCallback(() => {
     send({ type: 'stop' })

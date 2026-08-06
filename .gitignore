@@ -54,3 +54,4 @@ models/
 
 # User-uploaded chat attachments
 .uploads/
+mcp/

@@ -25,6 +25,7 @@ export interface Session {
   id: string
   title: string
   model: string
+  workspace?: string
   createdAt: string
   updatedAt: string
 }
@@ -103,6 +104,7 @@ export interface AppSettings {
   thinkingMode: ThinkingMode
   gitlabEnabled: boolean
   browserEnabled: boolean
+  trace32Enabled: boolean
   theme: 'light' | 'dark'
   themeId: string
   customBackgroundImage?: string
@@ -112,6 +114,7 @@ export interface AppSettings {
   slideshowCategory: ThemeVariant
   favoriteIds: string[]
   glassAlpha: number
+  workspaces: string[]
   maxBudgetUsd?: number
   maxTurns?: number
 }
