@@ -18,6 +18,9 @@ interface ChatState {
   streamingSessionId: string | null
   pendingToolCalls: Map<string, ToolCall>
   askUserData: AskUserPayload | null
+  tokenUsed: number
+  tokenMax: number
+  setTokenUsage: (used: number, max: number) => void
   addMessage: (msg: Message) => void
   addMessageToSession: (sessionId: string, msg: Message) => void
   mergeThinking: (text: string) => void
@@ -41,6 +44,9 @@ export const useChatStore = create<ChatState>((set, get) => ({
   streamingSessionId: null,
   pendingToolCalls: new Map(),
   askUserData: null,
+  tokenUsed: 0,
+  tokenMax: 200000,
+  setTokenUsage: (used, max) => set({ tokenUsed: used, tokenMax: max }),
   addMessage: (msg) =>
     set((state) => ({ messages: [...state.messages, msg] })),
   addMessageToSession: (sessionId, msg) => {

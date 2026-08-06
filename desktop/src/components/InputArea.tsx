@@ -44,6 +44,14 @@ function handleIncomingMessage(data: Record<string, unknown>) {
     return
   }
 
+  // Token usage progress bar — updated after each stream turn.
+  if (msg.type === 'token_usage') {
+    const used = msg.used as number
+    const max = msg.max as number
+    if (typeof used === 'number') useChatStore.getState().setTokenUsage(used, max as number || 200000)
+    return
+  }
+
   if (msg.type === 'ask_user') {
     const opts = msg.options as Array<{ label: string; description: string }> | undefined
     console.debug('[WS] ask_user received:', msg.question, 'options:', opts?.length)
@@ -189,6 +197,8 @@ export default function InputArea() {
     return () => window.removeEventListener('message', onMsg)
   }, [])
   const streaming = useChatStore((s) => s.streaming)
+  const tokenUsed = useChatStore((s) => s.tokenUsed)
+  const tokenMax = useChatStore((s) => s.tokenMax)
   const activeSessionId = useChatStore((s) => s.activeSessionId)
   const streamingSessionId = useChatStore((s) => s.streamingSessionId)
   const addMessage = useChatStore((s) => s.addMessageToSession)
@@ -273,7 +283,7 @@ export default function InputArea() {
     const hasActiveLine = Boolean(activeLine && activeLineIncluded)
     // Allow sending attachments (incl. the VSCode active file) even
     // without text; otherwise require text.
-    if ((!text && attachments.length === 0 && !hasActiveAttach && !hasActiveLine) || streaming || streamingSessionId) return
+    if ((!text && attachments.length === 0 && !hasActiveAttach && !hasActiveLine) || streamingSessionId) return
 
     // Append uploaded file paths so the agent can open them (its Read
     // tool handles text-based formats; binaries get the path for reference).
@@ -331,7 +341,7 @@ export default function InputArea() {
     // preference), but the already-sent text shouldn't be prepended to
     // the next recognized sentence.
     sttResetBuffer()
-    setStreaming(true)
+    if (!streaming) setStreaming(true)
     setStreamingSession(sid)
 
     // Pass permission mode via REST config
@@ -458,7 +468,7 @@ export default function InputArea() {
           )
         })()}
         <div className="flex-1" />
-        <ContextIndicator usedTokens={0} maxTokens={200000} />
+        <ContextIndicator usedTokens={tokenUsed} maxTokens={tokenMax} />
       </div>
       {/* Attached files chips */}
       {(attachments.length > 0 || uploading || activeFile || activeLine) && (
@@ -523,7 +533,7 @@ export default function InputArea() {
       )}
 
       <div className="flex items-end gap-2 px-2 py-0.5">
-        <TextInput ref={textInputRef} value={value} onChange={setValue} onSubmit={handleSubmit} disabled={streaming} onUp={onUp} onDown={onDown} />
+        <TextInput ref={textInputRef} value={value} onChange={setValue} onSubmit={handleSubmit} disabled={false} onUp={onUp} onDown={onDown} />
         <SkillSuggest value={value} onSelect={handleSkillSelect} anchorEl={textInputRef.current} />
         {/* Attach any file */}
         <input
@@ -554,18 +564,17 @@ export default function InputArea() {
         {sttError && (
           <span className="text-[10px] text-red-500/80 self-center max-w-[40%] truncate">{sttError}</span>
         )}
-        {streaming ? (
+        {streaming && (
           <StopButton onClick={handleStop} />
-        ) : (
-          <button
-            onClick={handleSubmit}
-            disabled={!value.trim()}
-            className="flex items-center justify-center w-8 h-8 rounded-full
-                       glass-item text-ios-text-primary disabled:opacity-30 transition-all"
-          >
-            <ArrowUp size={16} strokeWidth={2} />
-          </button>
         )}
+        <button
+          onClick={handleSubmit}
+          disabled={!value.trim()}
+          className="flex items-center justify-center w-8 h-8 rounded-full
+                     glass-item text-ios-text-primary disabled:opacity-30 transition-all"
+        >
+          <ArrowUp size={16} strokeWidth={2} />
+        </button>
       </div>
       </div>
       </div>
