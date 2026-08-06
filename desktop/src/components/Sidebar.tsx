@@ -160,7 +160,7 @@ export default function Sidebar({ onOpenSettings, overlayOpen }: Props) {
     return (
       <>
         <div ref={controlsRef} className="self-center ml-[clamp(12px,2vw,20px)] flex-shrink-0 z-30 layout-spring"
-          style={{ height: 'clamp(300px, 55vh, 600px)' }}>
+          style={{ height: 'clamp(200px, 28vh, 280px)' }}>
           <motion.aside ref={shineRef} initial={false}
             animate={{ width: compactHover ? 220 : 56 }}
             transition={{ type: 'spring', stiffness: 420, damping: 34 }}
@@ -202,7 +202,7 @@ export default function Sidebar({ onOpenSettings, overlayOpen }: Props) {
   return (
     <>
       <div ref={controlsRef} className="self-center ml-[clamp(12px,2vw,20px)] flex-shrink-0 z-30 layout-spring"
-        style={{ width: 'clamp(200px, 22vw, 280px)', height: 'clamp(360px, 60vh, 560px)' }}>
+        style={{ width: 'clamp(200px, 22vw, 280px)', height: 'clamp(240px, 35vh, 380px)' }}>
         <aside ref={shineRef} className="glass-card w-full h-full flex flex-col select-none">
           {content}
         </aside>

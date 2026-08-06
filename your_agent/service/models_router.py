@@ -294,4 +294,22 @@ def create_rest_router(
                 pass
         return []
 
+    @router.get("/preview")
+    async def preview_file(path: str = ""):
+        """Serve a local file for preview in the secondary sidebar."""
+        from pathlib import Path as _Path
+        from fastapi.responses import HTMLResponse, PlainTextResponse
+
+        p = _Path(path).resolve()
+        if not p.exists():
+            raise HTTPException(status_code=404, detail="File not found")
+        suf = p.suffix.lower()
+        if suf in (".html", ".htm"):
+            return HTMLResponse(p.read_text(encoding="utf-8"))
+        if suf in (".txt", ".md", ".json", ".xml", ".svg", ".csv", ".log",
+                    ".py", ".js", ".ts", ".tsx", ".jsx", ".css", ".java",
+                    ".c", ".cpp", ".h", ".hpp"):
+            return PlainTextResponse(p.read_text(encoding="utf-8"))
+        raise HTTPException(status_code=403, detail="Preview not supported for this file type")
+
     return router

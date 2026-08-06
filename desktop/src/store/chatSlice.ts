@@ -21,6 +21,12 @@ interface ChatState {
   tokenUsed: number
   tokenMax: number
   setTokenUsage: (used: number, max: number) => void
+  htmlFiles: { path: string; name: string }[]
+  addHtmlFile: (f: { path: string; name: string }) => void
+  clearHtmlFiles: () => void
+  previewFiles: { path: string; name: string; sessionId: string }[]
+  addPreviewFile: (f: { path: string; name: string; sessionId: string }) => void
+  clearPreviewFiles: () => void
   addMessage: (msg: Message) => void
   addMessageToSession: (sessionId: string, msg: Message) => void
   mergeThinking: (text: string) => void
@@ -47,6 +53,25 @@ export const useChatStore = create<ChatState>((set, get) => ({
   tokenUsed: 0,
   tokenMax: 200000,
   setTokenUsage: (used, max) => set({ tokenUsed: used, tokenMax: max }),
+  htmlFiles: [],
+  addHtmlFile: (f) =>
+    set((state) => ({
+      htmlFiles: state.htmlFiles.some((x) => x.path === f.path)
+        ? state.htmlFiles
+        : [...state.htmlFiles, f],
+    })),
+  clearHtmlFiles: () => set({ htmlFiles: [] }),
+  previewFiles: [],
+  addPreviewFile: (f) =>
+    set((state) => ({
+      previewFiles: state.previewFiles.some((x) => x.path === f.path && x.sessionId === f.sessionId)
+        ? state.previewFiles
+        : [...state.previewFiles, f],
+    })),
+  clearPreviewFiles: () =>
+    set((state) => ({
+      previewFiles: state.previewFiles.filter((f) => f.sessionId !== state.activeSessionId),
+    })),
   addMessage: (msg) =>
     set((state) => ({ messages: [...state.messages, msg] })),
   addMessageToSession: (sessionId, msg) => {
@@ -220,7 +245,27 @@ export const useChatStore = create<ChatState>((set, get) => ({
         }
       })
 
+      // Rebuild previewFiles from historical Write tool calls
+      const recoveredFiles: { path: string; name: string; sessionId: string }[] = []
+      for (const m of msgs) {
+        if (m.type === 'tool_call' && m.tool === 'Write' && m.input) {
+          const fp = (m.input as any).file_path as string | undefined
+          if (fp) {
+            recoveredFiles.push({ path: fp, name: fp.split(/[/\\]/).pop() || fp, sessionId })
+          }
+        }
+      }
+
       const s = get()
+      // Merge recovered files into existing previewFiles, dedup by path+sessionId
+      const existing = s.previewFiles
+      const merged = [...existing]
+      for (const f of recoveredFiles) {
+        if (!merged.some((x) => x.path === f.path && x.sessionId === f.sessionId)) {
+          merged.push(f)
+        }
+      }
+
       useSessionStore.getState().setActive(sessionId)
       set({
         messagesBySession: { ...s.messagesBySession, [sessionId]: msgs },
@@ -228,6 +273,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
         messages: msgs,
         streaming: false,
         pendingToolCalls: new Map(),
+        previewFiles: merged,
       })
     } catch {
       // Session not found or fetch error — still switch (empty)

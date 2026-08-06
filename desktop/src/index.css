@@ -230,6 +230,17 @@
     z-index: 0;
   }
 
+  /* Disable specular glare + Fresnel on cards that don't track the mouse */
+  .glass-card.no-glare::before,
+  .glass-card.no-glare::after {
+    display: none;
+  }
+
+  /* Disable only the cursor specular (keep Fresnel edge glow) */
+  .glass-card.no-specular::before {
+    display: none;
+  }
+
   .glass-input-bar {
     z-index: 20;
   }

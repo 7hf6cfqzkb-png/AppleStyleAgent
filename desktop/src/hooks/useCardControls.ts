@@ -194,8 +194,17 @@ export function useCardControls(options: CardControlsOptions = {}) {
         el.style.width = `${w}px`; el.style.height = `${h}px`
         apply()
       } else if (s.dragging) {
-        s.offsetX = e.clientX - s.startX
-        s.offsetY = e.clientY - s.startY
+        const newOX = e.clientX - s.startX
+        const newOY = e.clientY - s.startY
+        // Clamp to viewport: compute where the card would be after applying the offset delta
+        const rect = el.getBoundingClientRect()
+        const pad = 8
+        const dx = newOX - s.offsetX // how much the card will move
+        const dy = newOY - s.offsetY
+        const clampedOX = newOX - Math.max(0, (rect.right + dx) - (window.innerWidth - pad)) + Math.max(0, pad - (rect.left + dx))
+        const clampedOY = newOY - Math.max(0, (rect.bottom + dy) - (window.innerHeight - pad)) + Math.max(0, pad - (rect.top + dy))
+        s.offsetX = clampedOX
+        s.offsetY = clampedOY
         apply()
       }
     }
