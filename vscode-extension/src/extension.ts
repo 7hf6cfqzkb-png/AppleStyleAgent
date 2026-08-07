@@ -1,5 +1,5 @@
 import * as vscode from 'vscode'
-import { ChildProcess, spawn } from 'child_process'
+import { ChildProcess, spawn, exec } from 'child_process'
 import { setTimeout as sleep } from 'timers/promises'
 import * as http from 'http'
 import * as path from 'path'
@@ -45,6 +45,18 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     vscode.commands.registerCommand('your-agent.stop', async () => {
       await stopBackend()
       void vscode.window.showInformationMessage('Agent Grap: backend stopped.')
+    }),
+
+    vscode.commands.registerCommand('your-agent.forceRestart', async () => {
+      await stopBackend()
+      await killPort8000()
+      await new Promise((r) => setTimeout(r, 1500))
+      try {
+        await ensureBackend(context)
+        void vscode.window.showInformationMessage('Agent Grap: backend restarted.')
+      } catch (e) {
+        void vscode.window.showErrorMessage(`Agent Grap: force restart failed — ${e}`)
+      }
     }),
 
     vscode.commands.registerCommand('your-agent.openStandalone', async () => {
@@ -239,9 +251,45 @@ async function isBackendUp(host: string, port: number): Promise<boolean> {
   })
 }
 
+async function killPort8000(): Promise<boolean> {
+  return new Promise<boolean>((resolve) => {
+    // taskkill /T kills the process tree (your-agent + child claude.exe etc.)
+    const cmd = `powershell -NoProfile -Command "$ids=(Get-NetTCPConnection -LocalPort 8000 -State Listen -ErrorAction SilentlyContinue|Select -Expand OwningProcess -Unique);if($ids){$ids|%%{& taskkill /PID \\$_ /T /F};Write-Host 'killed'}"`;
+    exec(cmd, { timeout: 8000 }, (err, stdout) => {
+      if (err) { resolve(false); return }
+      resolve(stdout.includes('killed'))
+    })
+  })
+}
+
+async function isPortOccupiedByOurBackend(port: number): Promise<boolean> {
+  return new Promise<boolean>((resolve) => {
+    const cmd = `powershell -NoProfile -Command "$p=(Get-NetTCPConnection -LocalPort ${port} -State Listen -ErrorAction SilentlyContinue|Select -First 1 -Expand OwningProcess);if($p){$n=(Get-Process -Id $p -ErrorAction SilentlyContinue).ProcessName;if($n -eq 'your-agent'){'YES'}else{'NO'}}else{'NONE'}"`;
+    exec(cmd, { timeout: 5000 }, (err, stdout) => {
+      if (err) { resolve(false); return }
+      resolve(stdout.trim() === 'YES')
+    })
+  })
+}
+
 async function ensureBackend(context: vscode.ExtensionContext): Promise<void> {
   const { host, port, backendPath } = config()
-  if (await isBackendUp(host, port)) return
+  if (await isBackendUp(host, port)) {
+    if (await isPortOccupiedByOurBackend(port)) return // already our backend — reuse
+    // Port is occupied by something else (dev uvicorn, stale process).
+    // Offer to clean it up and start the correct backend.
+    const clean = await vscode.window.showWarningMessage(
+      `端口 ${port} 被其他进程占用（非打包版 Agent Grap）。是否自动清理并启动？`,
+      { modal: true },
+      '清理并启动',
+    )
+    if (clean !== '清理并启动') {
+      throw new Error(`Port ${port} occupied by another process. Use "Agent Grap: Force Restart Backend" to clear it.`)
+    }
+    await killPort8000()
+    await new Promise((r) => setTimeout(r, 1500))
+    // Fall through to spawn below
+  }
 
   const exe = resolveBackendPath(backendPath, context)
   if (!exe) {
@@ -296,11 +344,18 @@ function resolveBackendPath(configured: string, context: vscode.ExtensionContext
 }
 
 async function stopBackend(): Promise<void> {
-  if (!backendProc) return
-  try { backendProc.kill() } catch { /* ignore */ }
+  if (!backendProc || !backendProc.pid) return
+  // Tree-kill on Windows: the SDK spawns claude.exe as a child of
+  // your-agent.exe. Killing the parent does NOT kill children on
+  // Windows, leaving 253 MB orphans. taskkill /T kills the full tree.
+  const pid = backendProc.pid
+  try {
+    if (process.platform === 'win32') {
+      exec(`taskkill /PID ${pid} /T /F`, { timeout: 5000 })
+    } else {
+      backendProc.kill('SIGKILL')
+    }
+  } catch { /* ignore */ }
   await sleep(800)
-  if (backendProc && !backendProc.killed) {
-    try { backendProc.kill('SIGKILL') } catch { /* ignore */ }
-  }
   backendProc = null
 }
