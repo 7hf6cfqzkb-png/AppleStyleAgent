@@ -1,0 +1,232 @@
+"""
+Agent Grap — 一键构建 + 部署脚本
+
+用法:
+    python build_all.py              # 构建全部 + 部署
+    python build_all.py --no-deploy  # 仅构建，不部署
+    python build_all.py --no-tauri   # 跳过 Tauri（没改 Rust 时可用）
+
+构建链路:
+    1. React 前端      → desktop/dist/
+    2. Tauri 桌面窗口   → desktop/src-tauri/target/release/agent-grap.exe
+    3. Python 后端      → dist/AgentGrap/AgentGrap.exe (PyInstaller)
+    4. 部署到安装目录   → INSTALL_DIR/
+
+安装目录默认: %USERPROFILE%/AgentGrap
+"""
+
+from __future__ import annotations
+
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+PROJECT_ROOT = Path(__file__).resolve().parent
+DESKTOP_DIR = PROJECT_ROOT / "desktop"
+VSCODE_DIR = PROJECT_ROOT / "vscode-extension"
+SPEC_FILE = PROJECT_ROOT / "your-agent.spec"
+DIST_DIR = PROJECT_ROOT / "dist"
+BUILD_DIR = PROJECT_ROOT / "build"
+
+INSTALL_DIR = Path(os.environ.get("AGENT_GRAP_INSTALL_DIR",
+    Path.home() / "AgentGrap"))
+
+
+def run(cmd: list[str], cwd: Path | None = None, desc: str = "") -> int:
+    print(f"\n{'='*60}")
+    print(f">>> {desc or ' '.join(cmd)}")
+    print(f"{'='*60}")
+    exe = shutil.which(cmd[0])
+    if exe is None:
+        print(f"  MISSING: {cmd[0]}", file=sys.stderr)
+        if cmd[0] == "cargo":
+            print("  Install Rust: https://rustup.rs", file=sys.stderr)
+        return 1
+    result = subprocess.run([exe] + cmd[1:], cwd=str(cwd) if cwd else None, shell=False)
+    if result.returncode != 0:
+        print(f"  FAILED (exit {result.returncode})", file=sys.stderr)
+    return result.returncode
+
+
+def check_tool(name: str, hint: str) -> bool:
+    if shutil.which(name) is None:
+        print(f"MISSING: {name} — {hint}", file=sys.stderr)
+        return False
+    return True
+
+
+def step_frontend() -> int:
+    """Step 1: Build React frontend."""
+    return run(["npm", "run", "build"], cwd=DESKTOP_DIR, desc="Build React frontend")
+
+
+def step_tauri() -> int:
+    """Step 2: Build Tauri desktop window exe."""
+    return run(["npx", "tauri", "build"], cwd=DESKTOP_DIR, desc="Build Tauri desktop window")
+
+
+def step_python() -> int:
+    """Step 3: Build Python backend exe (PyInstaller)."""
+    return run(
+        [sys.executable, "-m", "PyInstaller",
+         str(SPEC_FILE), "--distpath", str(DIST_DIR),
+         "--workpath", str(BUILD_DIR), "--noconfirm", "--clean"],
+        cwd=PROJECT_ROOT, desc="Build Python backend (PyInstaller)")
+
+
+def step_vscode_extension() -> int:
+    """Step 4: Compile VSCode extension TypeScript."""
+    return run(["npm", "run", "compile"], cwd=VSCODE_DIR, desc="Compile VSCode extension")
+
+
+def step_deploy() -> int:
+    """Step 5: Deploy to install directory."""
+    src = DIST_DIR / "AgentGrap"
+    exe_src = src / "AgentGrap.exe"
+    internal_src = src / "_internal"
+    tauri_src = DESKTOP_DIR / "src-tauri" / "target" / "release" / "agent-grap.exe"
+    env_src = PROJECT_ROOT / ".env"
+
+    if not exe_src.exists():
+        print(f"MISSING: {exe_src} — run build first", file=sys.stderr)
+        return 1
+
+    print(f"\n{'='*60}")
+    print(f">>> Deploy to {INSTALL_DIR}")
+    print(f"{'='*60}")
+
+    # Kill running instances
+    for name in ("AgentGrap.exe", "agent-grap.exe"):
+        try:
+            subprocess.run(["taskkill", "//F", "//IM", name],
+                         capture_output=True, timeout=10)
+        except Exception:
+            pass
+
+    INSTALL_DIR.mkdir(parents=True, exist_ok=True)
+
+    # Copy Python exe
+    shutil.copy2(exe_src, INSTALL_DIR / "AgentGrap.exe")
+    print(f"  OK: AgentGrap.exe")
+
+    # Copy _internal
+    dst_internal = INSTALL_DIR / "_internal"
+    if dst_internal.exists():
+        shutil.rmtree(dst_internal)
+    shutil.copytree(internal_src, dst_internal)
+    print(f"  OK: _internal/")
+
+    # Copy Tauri exe into _internal/tauri/
+    if tauri_src.exists():
+        tauri_dst = dst_internal / "tauri" / "agent-grap.exe"
+        tauri_dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(tauri_src, tauri_dst)
+        print(f"  OK: _internal/tauri/agent-grap.exe")
+    else:
+        print(f"  WARNING: Tauri exe not found at {tauri_src} — skipping")
+
+    # Copy .env if present
+    if env_src.exists():
+        shutil.copy2(env_src, INSTALL_DIR / ".env")
+        print(f"  OK: .env")
+
+    # Copy .claude/skills (sync latest skill files)
+    skills_src = PROJECT_ROOT / ".claude" / "skills"
+    skills_dst = INSTALL_DIR / ".claude" / "skills"
+    if skills_src.exists():
+        if skills_dst.exists():
+            shutil.rmtree(skills_dst)
+        shutil.copytree(skills_src, skills_dst)
+        print(f"  OK: .claude/skills/")
+
+    # Copy .memory (only if not already present — preserve user's memories)
+    memory_src = PROJECT_ROOT / ".memory"
+    memory_dst = INSTALL_DIR / ".memory"
+    if memory_src.exists() and not memory_dst.exists():
+        shutil.copytree(memory_src, memory_dst)
+        print(f"  OK: .memory/ (first run)")
+    elif memory_dst.exists():
+        print(f"  SKIP: .memory/ (already exists, preserving user data)")
+
+    # Update VSCode backendPath
+    vscode_settings = Path.home() / "AppData" / "Roaming" / "Code" / "User" / "settings.json"
+    if vscode_settings.exists():
+        try:
+            import json
+            raw = vscode_settings.read_text(encoding="utf-8-sig")
+            s = json.loads(raw)
+            s.setdefault("yourAgent", {})["backendPath"] = str(INSTALL_DIR / "AgentGrap.exe")
+            vscode_settings.write_text(json.dumps(s, indent=4, ensure_ascii=False),
+                                       encoding="utf-8-sig")
+            print(f"  OK: VSCode backendPath updated")
+        except Exception as e:
+            print(f"  WARNING: Could not update VSCode settings: {e}")
+
+    # Deploy VSCode extension (if extension directory exists)
+    ext_src = VSCODE_DIR / "out" / "extension.js"
+    if ext_src.exists():
+        ext_dir = Path.home() / ".vscode" / "extensions"
+        if ext_dir.exists():
+            for d in ext_dir.iterdir():
+                if d.is_dir() and d.name.startswith("your-agent.your-agent"):
+                    shutil.copy2(ext_src, d / "out" / "extension.js")
+                    print(f"  OK: VSCode extension updated ({d.name})")
+                    break
+
+    # Verify
+    final_exe = INSTALL_DIR / "AgentGrap.exe"
+    if final_exe.exists():
+        size_mb = final_exe.stat().st_size / 1024 / 1024
+        print(f"\n{'='*60}")
+        print(f"  DEPLOY SUCCESS")
+        print(f"  {final_exe}  ({size_mb:.1f} MB)")
+        print(f"  Double-click to run!")
+        print(f"{'='*60}")
+    return 0
+
+
+def main() -> int:
+    args = set(sys.argv[1:])
+    skip_tauri = "--no-tauri" in args
+    skip_deploy = "--no-deploy" in args
+
+    # Pre-flight checks
+    ok = True
+    ok &= check_tool("node", "Install Node.js: https://nodejs.org")
+    ok &= check_tool("npm", "Install Node.js")
+    if not ok:
+        return 1
+
+    # Check for PyInstaller
+    try:
+        import PyInstaller  # noqa: F401
+    except ImportError:
+        print("Installing PyInstaller...")
+        run([sys.executable, "-m", "pip", "install", "pyinstaller"],
+            desc="pip install pyinstaller")
+
+    # Build pipeline
+    steps = [
+        ("Frontend", step_frontend),
+        ("Tauri", step_tauri) if not skip_tauri else None,
+        ("Python exe", step_python),
+        ("VSCode extension", step_vscode_extension),
+        ("Deploy", step_deploy) if not skip_deploy else None,
+    ]
+
+    for step in steps:
+        if step is None:
+            continue
+        name, fn = step
+        rc = fn()
+        if rc != 0:
+            print(f"\nBUILD FAILED at: {name}", file=sys.stderr)
+            return rc
+
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -49,6 +49,11 @@ You are Agent Graps, an AI assistant. When asked who you are, what you are, or a
     # Workspace instructions — when the user has set a workspace root dir,
     # all file read/write must happen under that directory in a per-chat
     # subdirectory, so work is organised and reviewable.
+    #
+    # MANDATORY path rule: unless a skill or tool explicitly specifies an
+    # absolute path (starting with C:\\, D:\\, /, etc.), ALL file paths are
+    # relative to the workspace root. A skill that says "create .code-review/"
+    # means {workspace}/.code-review/, not ./.code-review/ relative to CWD.
     if cfg.workspace:
         from datetime import datetime as _dt
 
@@ -59,6 +64,12 @@ You are working inside a project workspace. The workspace root is:
 
   {cfg.workspace}
 
+**MANDATORY — Path Resolution Rule**: Unless a path is explicitly absolute
+(starts with a drive letter or /), ALL file and directory paths MUST be
+resolved relative to this workspace root. For example, a skill that says
+"create .code-review/" means create `{cfg.workspace}/.code-review/`, NOT
+`./.code-review/` relative to the current working directory.
+
 For this chat session, ALL file read/write operations MUST happen inside
 the session directory:
 
@@ -68,6 +79,15 @@ the session directory:
 - All files you create, edit, or reference belong under this path.
 - Use descriptive filenames so the user can find results easily.
 - The \".AgentGrap\" prefix keeps workspace metadata hidden from file explorers.
+"""
+    else:
+        append += """\n## Workspace
+
+No workspace is configured for this session. **MANDATORY — Path Resolution Rule**:
+Unless a path is explicitly absolute (starts with a drive letter or /), ALL file
+and directory paths MUST be resolved relative to the project root directory
+(the directory containing the executable). A skill that says "create .code-review/"
+means create `<project_root>/.code-review/`, not `./.code-review/` relative to CWD.
 """
 
     if index:
@@ -101,6 +121,20 @@ Rules:
 - 2-4 options per question
 - "multi_select": true for multi-select, false for single choice
 - After [/QUESTIONS], STOP — answers will be provided in a follow-up message
+
+## Context Budget Awareness
+
+Your context window is a finite resource shared by system instructions,
+tool results, conversation history, and your responses. Manage it deliberately:
+
+- When a tool offers summary vs. full modes, start with summary and drill
+  into specifics only when needed.
+- Be mindful of cumulative tool output across turns — earlier results
+  still occupy context. If you've already fetched similar data, reuse it.
+- If the conversation has been running for many turns and context is
+  filling up, prefer targeted queries over broad ones.
+- This is awareness, not a restriction. You always have access to full
+  data when the task genuinely requires it.
 """
 
     return {
@@ -263,8 +297,9 @@ def build_options(
                 spec["command"] = sys.executable
     mcp_servers.update(user_servers)
 
-    # Disable autocompact by default via inline settings JSON
-    settings = '{"autoCompactEnabled": false}'
+    # Auto-compact is left at SDK default (enabled). The compact_guide hook
+    # (hooks.py) tells the agent what to preserve when compaction triggers.
+    # claude_code_max_context_tokens (from config) sets the threshold.
 
     # Thinking mode → model tier + SDK effort / max_thinking_tokens.
     # fast→haiku, pro→sonnet, promax→opus (fall back to the primary model
@@ -310,7 +345,6 @@ def build_options(
         model=model,
         env=cfg.extra_env,
         include_partial_messages=True,
-        settings=settings,
         effort=effort,
         max_thinking_tokens=max_thinking_tokens,
         hooks={

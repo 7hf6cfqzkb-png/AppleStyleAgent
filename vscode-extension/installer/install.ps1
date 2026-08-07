@@ -98,7 +98,7 @@ function Find-VSCode {
 # Pre-flight: running backend (file lock)
 # ----------------------------------------------------------------------------
 function Test-RunningBackend {
-    $procs = Get-Process -Name "your-agent","your-agent-desktop" -ErrorAction SilentlyContinue
+    $procs = Get-Process -Name "AgentGrap","agent-grap" -ErrorAction SilentlyContinue
     if (-not $procs) { return $true }
     $ok = Confirm-YesNo "Your Agent 正在运行" "检测到 Your Agent 正在运行，继续安装会因文件被占用而失败。`n`n是否自动关闭它并继续？"
     if ($ok) {
@@ -224,7 +224,7 @@ function Install-Extension {
 
 function Set-BackendPath {
     param([string]$Dest)
-    $exe = Join-Path $Dest "your-agent.exe"
+    $exe = Join-Path $Dest "AgentGrap.exe"
     $out = & powershell -NoProfile -ExecutionPolicy Bypass -File $CfgScript -BackendPath $exe 2>&1
     foreach ($line in $out) { Write-Log ("    " + $line) }
     if ($LASTEXITCODE -ne 0) { throw "写入 backendPath 失败" }

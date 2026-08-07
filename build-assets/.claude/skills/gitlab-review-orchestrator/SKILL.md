@@ -11,7 +11,7 @@ Coordinate the GitLab MR review loop from pre-review learning through selective 
 
 ## Closed Loop
 
-1. **创建过程文件夹**：在当前 VS Code 工作区根目录的 `.code-review/` 下创建文件夹，命名规则：`[项目号]-[MR作者]-[版本号]-[短hash]-[轮次]`。
+1. **创建过程文件夹**：在 workspace 根目录的 `.code-review/` 下创建文件夹（路径相对于 workspace，详见系统 prompt 的 Path Resolution Rule），命名规则：`[项目号]-[MR作者]-[版本号]-[短hash]-[轮次]`。
    - 项目号：从 MR 标题或项目名提取，如 `FUSA-SP`
    - MR作者：MR 提交人的 GitLab 用户名（如 `huangzehui`），**不是仓库 committer、不是 reviewer**
    - 版本号：从 MR 标题提取（如 `D-00.01.00.06`）

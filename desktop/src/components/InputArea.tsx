@@ -185,6 +185,8 @@ export default function InputArea() {
   const [activeLine, setActiveLine] = useState<{ path: string; line: number; text: string } | null>(null)
   const [activeLineIncluded, setActiveLineIncluded] = useState(true)
   useEffect(() => {
+    // Track VSCode workspace root for default workspace selection
+    let vscodeWsPath: string | null = null
     const onMsg = (e: MessageEvent) => {
       const d = e.data as { type?: string; path?: string | null; line?: number; text?: string } | null
       if (!d) return
@@ -200,9 +202,21 @@ export default function InputArea() {
           return { path: d.path!, line: d.line!, text: d.text! }
         })
       }
+      if (d.type === 'workspaceRoot' && d.path) {
+        vscodeWsPath = d.path
+        const store = useConfigStore.getState()
+        if (!store.settings.workspaces.includes(d.path)) {
+          store.addWorkspace(d.path)
+        }
+      }
     }
     window.addEventListener('message', onMsg)
-    return () => window.removeEventListener('message', onMsg)
+    // Expose for getDefaultWorkspace: VSCode root path takes priority as default
+    ;(window as any).__vscodeWsPath = () => vscodeWsPath
+    return () => {
+      window.removeEventListener('message', onMsg)
+      delete (window as any).__vscodeWsPath
+    }
   }, [])
   const streaming = useChatStore((s) => s.streaming)
   const tokenUsed = useChatStore((s) => s.tokenUsed)
@@ -325,16 +339,21 @@ export default function InputArea() {
       }
       const title = `New Chat [${max + 1}]`
       sid = `sess_${Date.now().toString(36)}`
+      // Default workspace: VSCode → VSCode root; standalone → install dir
+      const wss = useConfigStore.getState().settings.workspaces
+      const vsPath = (window as any).__vscodeWsPath?.()
+      const defaultWs = vsPath || wss[0] || ''
       addSession({
         id: sid,
         title,
         model: currentModel,
+        workspace: defaultWs,
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
       })
       setActive(sid)
       switchSession(sid)
-      persistSession(sid, title, currentModel)
+      persistSession(sid, title, currentModel, defaultWs)
     }
 
     addMessage(sid, {

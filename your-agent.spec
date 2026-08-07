@@ -1,7 +1,6 @@
 # -*- mode: python ; coding: utf-8 -*-
 
 import claude_agent_sdk
-import vosk
 from pathlib import Path
 
 # The claude_agent_sdk wheel bundles a native claude.exe (~253 MB) at
@@ -10,11 +9,17 @@ from pathlib import Path
 # we ship the exe here and point ClaudeAgentOptions.cli_path at it at runtime.
 _bundled_cli = Path(claude_agent_sdk.__file__).parent / "_bundled" / "claude.exe"
 
-# Vosk loads libvosk.dll from os.path.dirname(vosk.__file__) at runtime
-# (cffi dlopen), so the DLLs must ship INSIDE the vosk package dir. They
-# aren't picked up by `import vosk` analysis (not importable modules).
-_vosk_dir = Path(vosk.__file__).parent
-_vosk_dlls = [(str(p), "vosk") for p in _vosk_dir.glob("*.dll")]
+# Vosk (offline STT) is optional. If not installed, the build skips it.
+try:
+    import vosk
+    _vosk_dir = Path(vosk.__file__).parent
+    _vosk_dlls = [(str(p), "vosk") for p in _vosk_dir.glob("*.dll")]
+    _vosk_imports = ['vosk', 'vosk._vosk']
+    _vosk_model = [('models/vosk-model-small-cn-0.22', 'models/vosk-cn')]
+except ImportError:
+    _vosk_dlls = []
+    _vosk_imports = []
+    _vosk_model = []
 
 
 a = Analysis(
@@ -23,7 +28,7 @@ a = Analysis(
     binaries=_vosk_dlls,
     datas=[
         ('desktop/dist', 'frontend'),
-        ('desktop/src-tauri/target/release/your-agent-desktop.exe', 'tauri'),
+        ('desktop/src-tauri/target/release/agent-grap.exe', 'tauri'),
         # Clean settings.json (no secrets) — copied to <exe_dir>/.claude/ on first run
         ('build-assets/.claude', '.claude'),
         ('build-assets/presets', 'presets'),
@@ -33,9 +38,9 @@ a = Analysis(
         # Native Claude Code CLI — SDK refuses npm's claude.CMD on Windows.
         (str(_bundled_cli), 'claude_agent_sdk/_bundled'),
         # Vosk offline STT model (~42 MB) — resolved at runtime via get_meipass()/models/vosk-cn
-        ('models/vosk-model-small-cn-0.22', 'models/vosk-cn'),
+        *_vosk_model,
     ],
-    hiddenimports=['claude_agent_sdk', 'fastapi', 'uvicorn', 'aiosqlite', 'pydantic_settings', 'your_agent', 'your_agent.paths', 'multiprocessing', 'asyncio', 'prompt_toolkit', 'vosk', 'vosk._vosk'],
+    hiddenimports=['claude_agent_sdk', 'fastapi', 'uvicorn', 'aiosqlite', 'pydantic_settings', 'your_agent', 'your_agent.paths', 'multiprocessing', 'asyncio', 'prompt_toolkit'] + _vosk_imports,
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
@@ -50,7 +55,7 @@ exe = EXE(
     a.scripts,
     [],
     exclude_binaries=True,
-    name='your-agent',
+    name='AgentGrap',
     icon='icon.ico',
     debug=False,
     bootloader_ignore_signals=False,
@@ -70,5 +75,5 @@ coll = COLLECT(
     strip=False,
     upx=False,
     upx_exclude=[],
-    name='your-agent',
+    name='AgentGrap',
 )

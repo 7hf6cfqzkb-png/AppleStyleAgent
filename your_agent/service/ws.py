@@ -271,6 +271,8 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
         # auto mode: model chosen once per session (first message) so the
         # multi-turn context stays on one model / one agent.
         session_auto_model: dict[str, str] = {}
+        # Context-pressure warnings to inject into next prompt
+        _session_warnings: dict[str, str] = {}
 
         async def _send_ask_user_and_wait(parsed: dict, session_id: str) -> dict | None:
             """Send ask_user to client and wait for response. Returns selected answers or None.
@@ -366,21 +368,16 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
             The backend controls the question cadence — the model only lists
             what it needs; it never drives the dialog loop."""
             # ── Build augmented prompt ──────────────────────────────
-            augmented_prompt = (
-                f"{prompt_text}\n\n"
-                f"---\n"
-                f"CRITICAL — Before you start working, ask yourself: "
-                f"do I need ANY clarification from the user?\n"
-                f"If YES, you MUST list ALL your questions now inside "
-                f"[QUESTIONS]...[/QUESTIONS] as a JSON array, then STOP. "
-                f"Ask every question you have — you cannot ask more later.\n"
-                f"If you truly have NO questions, start working directly.\n"
-                f"\n"
-                f"Format (JSON array of question objects):\n"
-                f"[QUESTIONS]\n"
-                f'[{{"question":"...","options":[{{"label":"A","description":"desc"}}],"multi_select":false}}]\n'
-                f"[/QUESTIONS]\n"
-            )
+            # [QUESTIONS] instruction is in the system prompt (registry.py);
+            # only inject context-pressure warning if one was stored.
+            augmented_prompt = prompt_text
+            stored_warning = _session_warnings.pop(new_session_id, None)
+            if stored_warning:
+                augmented_prompt = (
+                    f"[System] {stored_warning} "
+                    f"请在当前回复中有意识地精简上下文使用。\n\n"
+                    f"{prompt_text}"
+                )
 
             # ── Phase 1: stream, looking for [QUESTIONS] ─────────────
             full_text, stopped = await _drain_stream(agent, augmented_prompt, session_id)
@@ -718,12 +715,31 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                     if agent is not None:
                         try:
                             usage = await agent.context_usage()
+                            total = usage.get("totalTokens", 0)
+                            limit = usage.get("maxTokens", 0)
                             await websocket.send_json({
                                 "type": "token_usage",
                                 "session_id": session_id,
-                                "used": usage.get("totalTokens", 0),
-                                "max": usage.get("maxTokens", 0),
+                                "used": total,
+                                "max": limit,
                             })
+                            # Context watermark warning: alert when > 70% full
+                            if limit > 0 and total > 0:
+                                pct = total / limit
+                                if pct > 0.85:
+                                    msg = f"上下文使用率 {pct:.0%}（{total}/{limit} tokens），建议切换新会话或等待自动压缩。"
+                                    await websocket.send_json({
+                                        "type": "warning",
+                                        "session_id": session_id,
+                                        "message": msg,
+                                    })
+                                    # Store for injection into next prompt
+                                    _session_warnings[session_id] = msg
+                                elif pct > 0.70:
+                                    logger.warning(
+                                        "context_watermark session=%s pct=%.0f%% used=%s max=%s",
+                                        session_id, pct * 100, total, limit,
+                                    )
                         except Exception:
                             pass
                     if invalidate_agent:

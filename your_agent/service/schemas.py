@@ -94,6 +94,7 @@ class ConfigResponse(BaseModel):
     browser_enabled: bool = False
     permission_mode: str | None = None
     thinking_mode: str | None = None
+    project_root: str = ""
 
 
 class ConfigPatchRequest(BaseModel):

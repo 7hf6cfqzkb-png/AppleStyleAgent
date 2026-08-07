@@ -56,6 +56,7 @@ interface BackendConfig {
   anthropic_base_url?: string | null
   permission_mode?: string | null
   thinking_mode?: string | null
+  project_root?: string | null
 }
 
 interface ConfigState {
@@ -219,8 +220,14 @@ export const useConfigStore = create<ConfigState>((set) => ({
       // Apply backend permission/thinking defaults if provided
       const permissionMode = (cfg.permission_mode as PermissionMode) || state.settings.permissionMode
       const thinkingMode = (cfg.thinking_mode as ThinkingMode) || state.settings.thinkingMode
+      // Auto-register install directory as default workspace
+      const workspaces = [...state.settings.workspaces]
+      if (cfg.project_root && !workspaces.includes(cfg.project_root)) {
+        workspaces.unshift(cfg.project_root)
+        try { localStorage.setItem('workspaces', JSON.stringify(workspaces)) } catch {}
+      }
       persistProfiles(profiles, activeId)
-      return { profiles, activeProfileId: activeId, settings: { ...state.settings, permissionMode, thinkingMode } }
+      return { profiles, activeProfileId: activeId, settings: { ...state.settings, permissionMode, thinkingMode, workspaces } }
     }),
 
   setActiveProfile: (activeProfileId) =>

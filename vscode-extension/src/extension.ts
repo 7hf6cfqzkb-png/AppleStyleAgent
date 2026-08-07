@@ -120,6 +120,14 @@ class YourAgentViewProvider implements vscode.WebviewViewProvider {
       vscode.window.onDidChangeActiveTextEditor(sendActiveFile),
     )
 
+    // Send the VSCode workspace root so the frontend can auto-register it
+    // as a workspace. When no folder is open, sends null.
+    const sendWorkspaceRoot = () => {
+      const root = vscode.workspace.workspaceFolders?.[0]?.uri?.fsPath ?? null
+      view.webview.postMessage({ type: 'workspaceRoot', path: root })
+    }
+    sendWorkspaceRoot()
+
     // Respond to the iframe's ready signal — the initial sendActiveFile
     // above races the iframe load, so the frontend may miss it. When the
     // app mounts it posts {type:'ready'}; we reply with the current
@@ -128,6 +136,7 @@ class YourAgentViewProvider implements vscode.WebviewViewProvider {
       if (msg?.type === 'ready') {
         sendActiveFile()
         sendActiveLine()
+        sendWorkspaceRoot()
       }
     })
 
@@ -334,8 +343,8 @@ function resolveBackendPath(configured: string, context: vscode.ExtensionContext
     return fs.existsSync(configured) ? configured : null
   }
   const candidates = [
-    path.join(context.extensionPath, 'backend', 'your-agent.exe'), // self-contained vsix
-    path.join(context.extensionPath, '..', 'dist', 'your-agent', 'your-agent.exe'), // dev
+    path.join(context.extensionPath, 'backend', 'AgentGrap.exe'), // self-contained vsix
+    path.join(context.extensionPath, '..', 'dist', 'AgentGrap', 'AgentGrap.exe'), // dev
   ]
   for (const c of candidates) {
     if (fs.existsSync(c)) return c

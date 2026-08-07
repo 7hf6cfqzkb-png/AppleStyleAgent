@@ -25,16 +25,20 @@ export default function NewChatButton({ compact = false }: { compact?: boolean }
     const num = getNextNum(list)
     const id = `sess_${Date.now().toString(36)}`
     const title = `New Chat [${num}]`
+    const wss = useConfigStore.getState().settings.workspaces
+    const vsPath = (window as any).__vscodeWsPath?.()
+    const defaultWs = vsPath || wss[0] || ''
     addSession({
       id,
       title,
       model: currentModel,
+      workspace: defaultWs,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     })
     setActive(id)
     switchSession(id)
-    persistSession(id, title, currentModel)
+    persistSession(id, title, currentModel, defaultWs)
   }
 
   if (compact) {

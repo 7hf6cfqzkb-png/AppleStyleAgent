@@ -1,0 +1,4 @@
+interface:
+  display_name: "GitLab MR AI Review"
+  short_description: "Produce raw AI findings for a GitLab MR diff range"
+  default_prompt: "Use $gitlab-mr-ai-review to review this GitLab MR range and write raw ai_findings.json."

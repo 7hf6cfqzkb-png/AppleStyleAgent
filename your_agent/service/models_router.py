@@ -216,6 +216,7 @@ def create_rest_router(
             browser_enabled=cfg.browser_enabled,
             permission_mode=cfg.permission_mode,
             thinking_mode=cfg.thinking_mode,
+            project_root=str(get_project_root()),
         )
 
     @router.patch("/config", response_model=ConfigResponse)

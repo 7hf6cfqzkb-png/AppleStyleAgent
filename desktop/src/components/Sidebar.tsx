@@ -227,13 +227,29 @@ function WorkspaceDialog({ path, setPath, onConfirm, onCancel }: {
     const files = e.target.files
     if (files && files.length > 0) {
       const rel = ((files[0] as any).webkitRelativePath || files[0].name) as string
-      // Browser security only gives us the folder NAME, not the full
-      // absolute path. Show the folder name but the user MUST type the
-      // full path (e.g. C:\Users\xxx\Projects) for it to work.
       const hint = rel.split(/[/\\]/)[0] || rel
       setPath(path || hint)
     }
     if (pickerRef.current) pickerRef.current.value = ''
+  }
+
+  const browseFolder = async () => {
+    // Tauri native dialog — gets the real absolute path
+    const w = window as any
+    if (w.__TAURI__) {
+      try {
+        const { open } = await import('@tauri-apps/plugin-dialog')
+        const selected = await open({ directory: true, multiple: false, title: '选择工作空间文件夹' })
+        if (selected && typeof selected === 'string') {
+          setPath(selected)
+        }
+      } catch {
+        // Fall back to browser picker
+        pickerRef.current?.click()
+      }
+    } else {
+      pickerRef.current?.click()
+    }
   }
 
   return (
@@ -273,7 +289,7 @@ function WorkspaceDialog({ path, setPath, onConfirm, onCancel }: {
             autoFocus
             className="flex-1 bg-white/5 rounded-lg px-3 py-2 text-ui-caption text-ios-text-primary outline-none focus:ring-1 focus:ring-white/20"
           />
-          <button onClick={() => pickerRef.current?.click()}
+          <button onClick={browseFolder}
             className="px-3 py-2 rounded-lg text-[11px] glass-item text-ios-text-secondary hover:text-ios-text-primary transition-all flex-shrink-0">
             浏览…
           </button>

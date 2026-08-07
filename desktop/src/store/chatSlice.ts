@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import type { Message, ToolCall } from '../types'
 import { useSessionStore } from './sessionSlice'
+import { showToast } from '../components/Toast'
 
 const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:8000'
 
@@ -276,7 +277,8 @@ export const useChatStore = create<ChatState>((set, get) => ({
         previewFiles: merged,
       })
     } catch {
-      // Session not found or fetch error — still switch (empty)
+      // Session not found or fetch error — still switch but warn the user
+      showToast('会话历史加载失败，请检查网络连接或重启插件', 'error')
       useSessionStore.getState().setActive(sessionId)
       get().switchSession(sessionId)
     }
