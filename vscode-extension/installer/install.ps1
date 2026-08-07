@@ -147,7 +147,7 @@ function Select-InstallDir {
     if ($InstallDir) { return $InstallDir }
     $dlg = New-Object System.Windows.Forms.FolderBrowserDialog
     $dlg.Description = "选择 Your Agent 后端的安装目录"
-    $dlg.SelectedPath = Join-Path $env:USERPROFILE "YourAgent"
+    $dlg.SelectedPath = Join-Path $env:USERPROFILE "AgentGrap"
     $dlg.ShowNewFolderButton = $true
     if ($dlg.ShowDialog() -ne [System.Windows.Forms.DialogResult]::OK) { return $null }
     return $dlg.SelectedPath
@@ -156,7 +156,7 @@ function Select-InstallDir {
 function Test-InstallPath {
     param([string]$Dir)
     if ($Dir.Length -gt 200) {
-        Show-Warn "路径过长" "所选路径超过 200 字符，可能导致部分深层文件安装失败。`n建议选择较浅的目录（如 D:\YourAgent）。"
+        Show-Warn "路径过长" "所选路径超过 200 字符，可能导致部分深层文件安装失败。`n建议选择较浅的目录（如 D:\AgentGrap）。"
     }
     # Protected system dirs require admin; this installer runs as a normal
     # user and cannot write there. HARD BLOCK (not just a warning) so the
@@ -164,7 +164,7 @@ function Test-InstallPath {
     $prot = @("$env:ProgramFiles", ${env:ProgramFiles(x86)}, "$env:SystemRoot")
     foreach ($p in $prot) {
         if ($p -and $Dir.StartsWith($p, [StringComparison]::OrdinalIgnoreCase)) {
-            Show-Error "不能装到系统目录" "所选目录位于系统受保护位置：`n$Dir`n`n本安装器以普通用户运行，无法写入这里。请重新运行，选择用户目录，例如：`n  $env:USERPROFILE\YourAgent`n  D:\YourAgent"
+            Show-Error "不能装到系统目录" "所选目录位于系统受保护位置：`n$Dir`n`n本安装器以普通用户运行，无法写入这里。请重新运行，选择用户目录，例如：`n  $env:USERPROFILE\AgentGrap`n  D:\AgentGrap"
             return $false
         }
     }
@@ -292,8 +292,8 @@ Invoke-Step "复制 .claude / .memory 到安装目录" { Copy-StateDirs -Dest $d
 
 # Record the install dir in the registry so the NSIS uninstaller can find it.
 try {
-    New-Item -Path "HKCU:\Software\YourAgent" -Force | Out-Null
-    Set-ItemProperty -Path "HKCU:\Software\YourAgent" -Name "InstallDir" -Value $dest
+    New-Item -Path "HKCU:\Software\AgentGrap" -Force | Out-Null
+    Set-ItemProperty -Path "HKCU:\Software\AgentGrap" -Name "InstallDir" -Value $dest
     Write-Log "已记录安装目录到注册表: $dest"
 } catch {
     Write-Log "记录安装目录到注册表失败: $($_.Exception.Message)" "WARN"

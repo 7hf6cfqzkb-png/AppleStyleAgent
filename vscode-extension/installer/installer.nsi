@@ -4,7 +4,7 @@ Name "Your Agent"
 OutFile "YourAgent-Setup.exe"
 Unicode true
 RequestExecutionLevel user
-InstallDir "$PROFILE\YourAgent"
+InstallDir "$PROFILE\AgentGrap"
 ShowInstDetails show
 
 ; Thin-shell approach: NSIS self-extracts the payload into $PLUGINSDIR and
@@ -45,7 +45,7 @@ Section "Install" SecMain
 
   ; install.ps1 recorded the chosen install dir in the registry. Read it back
   ; and drop the uninstaller there (NSIS does not know the dir itself).
-  ReadRegStr $0 HKCU "Software\YourAgent" "InstallDir"
+  ReadRegStr $0 HKCU "Software\AgentGrap" "InstallDir"
   StrCmp $0 "" skip_uninstaller
     WriteUninstaller "$0\Uninstall.exe"
   skip_uninstaller:
@@ -55,11 +55,11 @@ SectionEnd
 
 Section "Uninstall"
   ; Find the backend install dir from the registry (written by install.ps1).
-  ReadRegStr $0 HKCU "Software\YourAgent" "InstallDir"
+  ReadRegStr $0 HKCU "Software\AgentGrap" "InstallDir"
   StrCmp $0 "" 0 +2
-    StrCpy $0 "$PROFILE\YourAgent"   ; fallback to the default location
+    StrCpy $0 "$PROFILE\AgentGrap"   ; fallback to the default location
   RMDir /r "$0"
   Delete "$DESKTOP\Your Agent.lnk"
   nsExec::ExecToLog 'code --uninstall-extension your-agent.your-agent'
-  DeleteRegKey HKCU "Software\YourAgent"
+  DeleteRegKey HKCU "Software\AgentGrap"
 SectionEnd
