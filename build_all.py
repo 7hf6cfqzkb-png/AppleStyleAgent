@@ -137,7 +137,12 @@ def step_deploy() -> int:
     skills_dst = INSTALL_DIR / ".claude" / "skills"
     if skills_src.exists():
         if skills_dst.exists():
-            shutil.rmtree(skills_dst)
+            # Remove read-only files (e.g. .git/ objects) before rmtree
+            def _on_rm_error(func, path, exc_info):
+                import stat
+                os.chmod(path, stat.S_IWRITE)
+                func(path)
+            shutil.rmtree(skills_dst, onexc=_on_rm_error)
         shutil.copytree(skills_src, skills_dst)
         print(f"  OK: .claude/skills/")
 

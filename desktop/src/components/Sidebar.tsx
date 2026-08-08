@@ -15,6 +15,7 @@ import { useConfigStore } from '../store'
 interface Props {
   onOpenSettings: () => void
   overlayOpen?: boolean
+  onOverlayLeave?: () => void
 }
 
 const GEAR_PATH =
@@ -38,12 +39,13 @@ function getNextNum(list: { title: string }[]): number {
   return max + 1
 }
 
-export default function Sidebar({ onOpenSettings, overlayOpen }: Props) {
+export default function Sidebar({ onOpenSettings, overlayOpen, onOverlayLeave }: Props) {
   const shineRef = useGlassShine()
   const { breakpoint, sidebarCompact, sidebarOverlay } = useLayout()
   const [compactHover, setCompactHover] = useState(false)
   const [wsDialogOpen, setWsDialogOpen] = useState(false)
   const [wsDialogPath, setWsDialogPath] = useState('')
+  const leaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const sessions = useSessionStore((s) => s.list)
   const activeId = useSessionStore((s) => s.activeId)
   const setActive = useSessionStore((s) => s.setActive)
@@ -145,9 +147,24 @@ export default function Sidebar({ onOpenSettings, overlayOpen }: Props) {
 
   // Narrow: overlay drawer
   if (sidebarOverlay) {
+    const handleMouseLeave = () => {
+      if (onOverlayLeave) {
+        leaveTimerRef.current = setTimeout(() => onOverlayLeave(), 150)
+      }
+    }
+    const handleMouseEnter = () => {
+      if (leaveTimerRef.current) {
+        clearTimeout(leaveTimerRef.current)
+        leaveTimerRef.current = null
+      }
+    }
     return (
       <>
-        <aside className={`sidebar-overlay-panel glass-card flex flex-col select-none ${overlayOpen ? 'open' : ''}`}>
+        <aside
+          className={`sidebar-overlay-panel glass-card flex flex-col select-none ${overlayOpen ? 'open' : ''}`}
+          onMouseLeave={handleMouseLeave}
+          onMouseEnter={handleMouseEnter}
+        >
           {content}
         </aside>
         {wsDialogOpen && <WorkspaceDialog path={wsDialogPath} setPath={setWsDialogPath} onConfirm={confirmWorkspace} onCancel={() => setWsDialogOpen(false)} />}

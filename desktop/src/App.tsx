@@ -244,10 +244,11 @@ function AppShell() {
         />
       )}
 
-      {!previewExpanded && <BrandCard logoSrc={logoSrc} />}
+      {!previewExpanded && !sidebarOverlay && <BrandCard logoSrc={logoSrc} />}
       <Sidebar
         onOpenSettings={useConfigStore.getState().openSettings}
         overlayOpen={sidebarOpen}
+        onOverlayLeave={() => setSidebarOpen(false)}
       />
       <ChatView />
       <SecondarySidebar onExpandChange={setPreviewExpanded} />
