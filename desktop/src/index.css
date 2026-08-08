@@ -545,14 +545,14 @@ body.loading-bg::after {
 
   .sidebar-overlay-panel {
     position: fixed;
-    top: 0;
-    left: 0;
-    bottom: 0;
+    top: clamp(80px, 15vh, 160px);
+    left: clamp(12px, 2vw, 20px);
+    height: clamp(240px, 35vh, 380px);
     width: 260px;
     z-index: 45;
-    transform: translateX(-100%);
+    transform: translateX(calc(-100% - 24px));
     transition: transform 0.3s cubic-bezier(0.23, 1, 0.32, 1);
-    border-radius: 0 20px 20px 0;
+    border-radius: 26px;
   }
 
   .sidebar-overlay-panel.open {

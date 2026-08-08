@@ -161,6 +161,7 @@ export default function Sidebar({ onOpenSettings, overlayOpen, onOverlayLeave }:
     return (
       <>
         <aside
+          ref={shineRef}
           className={`sidebar-overlay-panel glass-card flex flex-col select-none ${overlayOpen ? 'open' : ''}`}
           onMouseLeave={handleMouseLeave}
           onMouseEnter={handleMouseEnter}

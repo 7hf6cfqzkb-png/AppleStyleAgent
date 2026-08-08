@@ -1,6 +1,7 @@
 import { X, Plus, Trash2, Edit3, Check, Globe, GitBranch, Upload, Film, Heart, Play, Pause, RefreshCw, FolderOpen, Cpu } from 'lucide-react'
 import { motion } from 'framer-motion'
 import { useConfigStore } from '../store'
+import { useGlassShine } from '../hooks/useGlassShine'
 import { useState, useRef, useCallback } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { EMPTY_PROFILE_FORM, type ModelProfile, type ProfileFormData, type ThemeVariant, type DiscoveredTheme } from '../types'
@@ -26,6 +27,7 @@ const PERMISSION_OPTIONS: { mode: string; label: string }[] = [
 ]
 
 export default function SettingsPanel({ open: _open, onClose }: Props) {
+  const shineRef = useGlassShine()
   const {
     profiles, activeProfileId, setActiveProfile,
     addProfile, updateProfile, removeProfile,
@@ -217,6 +219,7 @@ export default function SettingsPanel({ open: _open, onClose }: Props) {
         animate={{ opacity: 1, scale: 1, y: 0 }}
         transition={{ type: 'spring', stiffness: 300, damping: 25 }}
         className="glass-panel rounded-2xl w-[480px] max-h-[85vh] overflow-y-auto"
+        ref={shineRef}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}

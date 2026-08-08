@@ -214,17 +214,19 @@ function AppShell() {
   return (
     <div className="h-screen w-screen flex overflow-hidden min-w-0 app-surface relative" style={{ zoom: zoom }}>
 
-      {/* Sidebar toggle button */}
-      <button
-        onClick={toggleSidebar}
-        className="sidebar-toggle-btn hidden absolute top-4 left-4 z-50 w-9 h-9 rounded-full glass-item items-center justify-center text-ios-text-primary"
-        aria-label="Toggle sidebar"
-      >
-        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
-          <rect x="1.5" y="2" width="13" height="12" rx="2" />
-          <path d="M5.5 2v12" />
-        </svg>
-      </button>
+      {/* Sidebar toggle button — hidden in overlay mode (left-edge hotzone handles it) */}
+      {!sidebarOverlay && (
+        <button
+          onClick={toggleSidebar}
+          className="sidebar-toggle-btn hidden absolute top-4 left-4 z-50 w-9 h-9 rounded-full glass-item items-center justify-center text-ios-text-primary"
+          aria-label="Toggle sidebar"
+        >
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
+            <rect x="1.5" y="2" width="13" height="12" rx="2" />
+            <path d="M5.5 2v12" />
+          </svg>
+        </button>
+      )}
 
       {/* Sidebar scrim */}
       {sidebarOverlay && (
@@ -244,7 +246,7 @@ function AppShell() {
         />
       )}
 
-      {!previewExpanded && !sidebarOverlay && <BrandCard logoSrc={logoSrc} />}
+      {!previewExpanded && <BrandCard logoSrc={logoSrc} />}
       <Sidebar
         onOpenSettings={useConfigStore.getState().openSettings}
         overlayOpen={sidebarOpen}
