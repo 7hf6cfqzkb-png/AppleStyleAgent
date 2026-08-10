@@ -345,6 +345,8 @@ def build_options(
         model=model,
         env=cfg.extra_env,
         include_partial_messages=True,
+        continue_conversation=getattr(cfg, "continue_conversation", False) or False,
+        resume=getattr(cfg, "resume", None),
         effort=effort,
         max_thinking_tokens=max_thinking_tokens,
         hooks={

@@ -97,6 +97,22 @@ def main() -> int:
 
     tauri_exe = _find_tauri_exe()
 
+    # If port is already occupied by another AgentGrap instance, reuse it:
+    # just launch the Tauri window (if available) and exit — no second backend.
+    import socket
+    s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    port_in_use = s.connect_ex((host, port)) == 0
+    s.close()
+    if port_in_use:
+        print(f"Port {port} already in use — reusing existing backend.")
+        if tauri_exe and tauri_exe.exists():
+            print(f"Launching Tauri window: {tauri_exe}")
+            subprocess.Popen([str(tauri_exe)], cwd=str(tauri_exe.parent))
+        else:
+            import webbrowser
+            webbrowser.open(f"http://{host}:{port}")
+        return 0
+
     # Start FastAPI in a background thread
     server = uvicorn.Server(
         uvicorn.Config(

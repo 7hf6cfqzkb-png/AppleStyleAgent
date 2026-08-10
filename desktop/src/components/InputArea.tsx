@@ -302,6 +302,19 @@ export default function InputArea() {
     setStatus(wsStatus)
   }, [wsStatus, setStatus])
 
+  // On reconnect, restore the current session
+  const prevWsStatus = useRef(wsStatus)
+  useEffect(() => {
+    if (prevWsStatus.current !== 'connected' && wsStatus === 'connected') {
+      const sid = useChatStore.getState().activeSessionId
+      if (sid) {
+        useChatStore.getState().openSession(sid)
+        showToast('连接已恢复，会话已同步', 'info')
+      }
+    }
+    prevWsStatus.current = wsStatus
+  }, [wsStatus])
+
   const handleSubmit = useCallback(() => {
     const text = value.trim()
     const hasActiveAttach = Boolean(activeFile && activeFileIncluded)

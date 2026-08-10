@@ -115,3 +115,15 @@ class Agent:
         if not self._client:
             raise AgentError("Agent not connected.")
         return await self._client.get_context_usage()
+
+    async def set_model(self, model: str) -> None:
+        """Switch the model without restarting the agent. Context is preserved."""
+        if not self._client:
+            raise AgentError("Agent not connected.")
+        await self._client.set_model(model)
+        logger.info("agent set_model=%s", model)
+
+    @property
+    def client(self) -> ClaudeSDKClient | None:
+        """Expose the underlying SDK client for external use."""
+        return self._client
