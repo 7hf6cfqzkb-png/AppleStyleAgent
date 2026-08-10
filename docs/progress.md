@@ -1,10 +1,33 @@
 # 工作进度文档
 
-> 最后更新：2026-08-07 | 可新会话无缝继续
+> 最后更新：2026-08-10 | 可新会话无缝继续
 
 ---
 
-## 一、已完成
+## 最新进度（2026-08-10）
+
+### 多窗口 & 上下文持久化（已实施部分）
+
+| 改动 | 文件 | 状态 |
+|------|------|------|
+| Agent 报错不销毁（402/400/500 只通知前端） | `ws.py` | ✅ |
+| 同 session 多窗口排队串行 + 等待提示 | `ws.py` | ✅ |
+| SDK `set_model()` 暴露（切换模型不重建 agent） | `agent.py` | ✅ |
+| `build_options` 支持 `continue_conversation` + `resume` | `registry.py` | ✅ |
+| 独立窗口端口复用（检测已有后端 → 只启动 Tauri） | `standalone_app.py` | ✅ |
+| 前端断线自动重连 + 恢复会话 + toast | `InputArea.tsx` + `useWebSocket.ts` | ✅ |
+| 设计文档 | `docs/multi-window-context-persistence.md` | ✅ |
+
+### 待实施
+
+- 标题跨窗口广播（`session_updated`）
+- API key/base URL 切换时自动重建 agent
+- 删除 chat 时清除磁盘上下文（`.claude/projects/`）
+- Claude Code session UUID 映射（用于精确 `--resume`）
+
+---
+
+## 历史进度（2026-08-07）
 
 ### 1. 代码 Review 优化
 
