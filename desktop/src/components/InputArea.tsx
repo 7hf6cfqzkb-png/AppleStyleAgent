@@ -185,8 +185,12 @@ export default function InputArea() {
   const [activeLine, setActiveLine] = useState<{ path: string; line: number; text: string } | null>(null)
   const [activeLineIncluded, setActiveLineIncluded] = useState(true)
   useEffect(() => {
-    // Track VSCode workspace root for default workspace selection
-    let vscodeWsPath: string | null = null
+    // Track VSCode workspace root for default workspace selection.
+    // Read from the URL query param first (embedded by the extension at
+    // iframe load time) — this is synchronous and never races.  The
+    // async postMessage 'workspaceRoot' updates it when folders change.
+    const urlParams = new URLSearchParams(window.location.search)
+    let vscodeWsPath: string | null = urlParams.get('wsRoot') || null
     const onMsg = (e: MessageEvent) => {
       const d = e.data as { type?: string; path?: string | null; line?: number; text?: string } | null
       if (!d) return
@@ -204,10 +208,6 @@ export default function InputArea() {
       }
       if (d.type === 'workspaceRoot' && d.path) {
         vscodeWsPath = d.path
-        const store = useConfigStore.getState()
-        if (!store.settings.workspaces.includes(d.path)) {
-          store.addWorkspace(d.path)
-        }
       }
     }
     window.addEventListener('message', onMsg)
@@ -249,7 +249,6 @@ export default function InputArea() {
   const currentSubagentModel = activeProfile?.subagentModel
   const currentMaxContextTokens = activeProfile?.maxContextTokens
   const textInputRef = useRef<HTMLTextAreaElement>(null)
-  const sessionList = useSessionStore((s) => s.list)
   const addSession = useSessionStore((s) => s.addSession)
   const setActive = useSessionStore((s) => s.setActive)
   const persistSession = useSessionStore((s) => s.persistSession)
@@ -340,22 +339,22 @@ export default function InputArea() {
     const sentText = text + attachNote + lineNote
 
     // Auto-create session if none active, or if active session was deleted
-    let sid = activeSessionId
-    if (sid && !sessionList.some(s => s.id === sid)) {
+    let sid = useChatStore.getState().activeSessionId
+    if (sid && !useSessionStore.getState().list.some(s => s.id === sid)) {
       sid = null
     }
     if (!sid) {
       let max = 0
-      for (const s of sessionList) {
+      for (const s of useSessionStore.getState().list) {
         const m = s.title.match(/^New Chat \[(\d+)\]$/)
         if (m) max = Math.max(max, parseInt(m[1], 10))
       }
       const title = `New Chat [${max + 1}]`
       sid = `sess_${Date.now().toString(36)}`
-      // Default workspace: VSCode → VSCode root; standalone → install dir
-      const wss = useConfigStore.getState().settings.workspaces
+      // Default workspace: VSCode → VSCode root; standalone → install dir (projectRoot)
       const vsPath = (window as any).__vscodeWsPath?.()
-      const defaultWs = vsPath || wss[0] || ''
+      const projectRoot = useConfigStore.getState().projectRoot
+      const defaultWs = vsPath || projectRoot || ''
       addSession({
         id: sid,
         title,
@@ -408,7 +407,7 @@ export default function InputArea() {
       browser_enabled: browserEnabled,
       gitlab_enabled: gitlabEnabled,
       trace32_enabled: trace32Enabled,
-      workspace: sessionList.find((s) => s.id === sid)?.workspace || '',
+      workspace: useSessionStore.getState().list.find((s) => s.id === sid)?.workspace || '',
     })
     send({
       type: 'prompt',
@@ -427,9 +426,9 @@ export default function InputArea() {
       browser_enabled: browserEnabled,
       gitlab_enabled: gitlabEnabled,
       trace32_enabled: trace32Enabled,
-      workspace: sessionList.find((s) => s.id === sid)?.workspace || '',
+      workspace: useSessionStore.getState().list.find((s) => s.id === sid)?.workspace || '',
     })
-  }, [value, attachments, activeFile, activeFileIncluded, activeLine, activeLineIncluded, streaming, activeSessionId, addMessage, send, setStreaming, setStreamingSession, currentModel, currentBaseUrl, currentAuthToken, currentHaikuModel, currentSonnetModel, currentOpusModel, currentSubagentModel, currentMaxContextTokens, permissionMode, thinkingMode, browserEnabled, gitlabEnabled, trace32Enabled, sessionList, addSession, setActive, switchSession, persistSession, sttResetBuffer])
+  }, [value, attachments, activeFile, activeFileIncluded, activeLine, activeLineIncluded, streaming, addMessage, send, setStreaming, setStreamingSession, currentModel, currentBaseUrl, currentAuthToken, currentHaikuModel, currentSonnetModel, currentOpusModel, currentSubagentModel, currentMaxContextTokens, permissionMode, thinkingMode, browserEnabled, gitlabEnabled, trace32Enabled, addSession, setActive, switchSession, persistSession, sttResetBuffer])
 
   const handleStop = useCallback(() => {
     send({ type: 'stop' })

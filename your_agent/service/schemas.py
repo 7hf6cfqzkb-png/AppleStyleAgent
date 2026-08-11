@@ -11,6 +11,7 @@ class PromptRequest(BaseModel):
     type: Literal["prompt"]
     text: str
     session_id: str | None = None
+    workspace: str = ""
 
 
 class StreamMessage(BaseModel):

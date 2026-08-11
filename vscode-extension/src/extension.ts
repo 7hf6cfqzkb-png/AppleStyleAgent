@@ -10,17 +10,7 @@ let viewProvider: YourAgentViewProvider | null = null
 
 export async function activate(context: vscode.ExtensionContext): Promise<void> {
   viewProvider = new YourAgentViewProvider(context)
-  // Primary side bar (activity bar) entry.
-  context.subscriptions.push(
-    vscode.window.registerWebviewViewProvider(
-      'your-agent.chatView',
-      viewProvider,
-      { webviewOptions: { retainContextWhenHidden: true } },
-    ),
-  )
-  // Secondary side bar entry — same provider, distinct view id, so the
-  // chat is reachable from both side bars like the Codex / Claude Code
-  // extensions.
+  // Secondary side bar entry — the sole chat surface.
   context.subscriptions.push(
     vscode.window.registerWebviewViewProvider(
       'your-agent.chatViewSecondary',
@@ -31,9 +21,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
 
   context.subscriptions.push(
     vscode.commands.registerCommand('your-agent.open', async () => {
-      // Focus the side-bar view (opens the secondary side bar if hidden).
-      await vscode.commands.executeCommand('workbench.view.extension.your-agent-sidebar')
-      await vscode.commands.executeCommand('your-agent.chatView.focus')
+      // Focus the secondary side bar view.
+      await vscode.commands.executeCommand('workbench.view.extension.your-agent-secondary')
+      await vscode.commands.executeCommand('your-agent.chatViewSecondary.focus')
       // Ensure backend is up after the view is visible.
       try {
         await ensureBackend(context)
@@ -60,7 +50,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     }),
 
     vscode.commands.registerCommand('your-agent.openStandalone', async () => {
-      // Launch your-agent.exe WITHOUT the headless env var → it starts the
+      // Launch AgentGrap.exe WITHOUT the headless env var → it starts the
       // FastAPI backend (or reuses the extension's if already up on :8000)
       // and opens the native Tauri window. Independent of the webview.
       const exe = resolveBackendPath(config().backendPath, context)
@@ -90,7 +80,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
 }
 
 export async function deactivate(): Promise<void> {
-  await stopBackend()
+  // Do NOT kill the backend on window close — requirement 1.3:
+  // "最后一个窗口关闭，不杀后端".  The backend survives so other
+  // windows / standalone instances can keep using it.  Use the
+  // explicit "Agent Grap: Stop" command to terminate it.
 }
 
 // ── Webview view (lives in the side bar) ─────────────────────────────
@@ -127,6 +120,11 @@ class YourAgentViewProvider implements vscode.WebviewViewProvider {
       view.webview.postMessage({ type: 'workspaceRoot', path: root })
     }
     sendWorkspaceRoot()
+    // Re-send the workspace root whenever the user opens, closes, or
+    // switches folders so the frontend stays in sync without a reload.
+    this.context.subscriptions.push(
+      vscode.workspace.onDidChangeWorkspaceFolders(sendWorkspaceRoot),
+    )
 
     // Respond to the iframe's ready signal — the initial sendActiveFile
     // above races the iframe load, so the frontend may miss it. When the
@@ -137,6 +135,17 @@ class YourAgentViewProvider implements vscode.WebviewViewProvider {
         sendActiveFile()
         sendActiveLine()
         sendWorkspaceRoot()
+      }
+      if (msg?.type === 'pickFolder') {
+        vscode.window.showOpenDialog({
+          canSelectFolders: true,
+          canSelectMany: false,
+          title: '选择工作空间文件夹',
+        }).then((uris) => {
+          if (uris && uris.length > 0) {
+            view.webview.postMessage({ type: 'folderPicked', path: uris[0].fsPath })
+          }
+        })
       }
     })
 
@@ -178,7 +187,9 @@ class YourAgentViewProvider implements vscode.WebviewViewProvider {
 
   private renderApp(view: WebviewViewLike): void {
     const { host, port } = config()
-    const url = `http://${host}:${port}`
+    const root = vscode.workspace.workspaceFolders?.[0]?.uri?.fsPath ?? ''
+    const wsRootParam = root ? `?wsRoot=${encodeURIComponent(root)}` : ''
+    const url = `http://${host}:${port}${wsRootParam}`
     view.webview.options = { enableScripts: true }
     view.webview.html = `<!DOCTYPE html>
 <html lang="en">
@@ -192,7 +203,7 @@ class YourAgentViewProvider implements vscode.WebviewViewProvider {
 </style>
 </head>
 <body>
-  <iframe id="app-frame" src="${url}" title="Agent Grap"></iframe>
+  <iframe id="app-frame" src="${url}" title="Agent Grap" allow="microphone"></iframe>
   <script>
     // Relay extension messages (e.g. activeFile) into the embedded app.
     window.addEventListener('message', (e) => {
@@ -271,39 +282,20 @@ async function killPort8000(): Promise<boolean> {
   })
 }
 
-async function isPortOccupiedByOurBackend(port: number): Promise<boolean> {
-  return new Promise<boolean>((resolve) => {
-    const cmd = `powershell -NoProfile -Command "$p=(Get-NetTCPConnection -LocalPort ${port} -State Listen -ErrorAction SilentlyContinue|Select -First 1 -Expand OwningProcess);if($p){$n=(Get-Process -Id $p -ErrorAction SilentlyContinue).ProcessName;if($n -eq 'your-agent'){'YES'}else{'NO'}}else{'NONE'}"`;
-    exec(cmd, { timeout: 5000 }, (err, stdout) => {
-      if (err) { resolve(false); return }
-      resolve(stdout.trim() === 'YES')
-    })
-  })
-}
-
 async function ensureBackend(context: vscode.ExtensionContext): Promise<void> {
   const { host, port, backendPath } = config()
   if (await isBackendUp(host, port)) {
-    if (await isPortOccupiedByOurBackend(port)) return // already our backend — reuse
-    // Port is occupied by something else (dev uvicorn, stale process).
-    // Offer to clean it up and start the correct backend.
-    const clean = await vscode.window.showWarningMessage(
-      `端口 ${port} 被其他进程占用（非打包版 Agent Grap）。是否自动清理并启动？`,
-      { modal: true },
-      '清理并启动',
-    )
-    if (clean !== '清理并启动') {
-      throw new Error(`Port ${port} occupied by another process. Use "Agent Grap: Force Restart Backend" to clear it.`)
-    }
-    await killPort8000()
-    await new Promise((r) => setTimeout(r, 1500))
-    // Fall through to spawn below
+    // Port is already serving a healthy backend — reuse it regardless of
+    // which process owns it (packaged exe, dev uvicorn, etc.).  This is
+    // the multi-window port-reuse requirement: first backend wins, later
+    // windows just connect.  Use "Agent Grap: Force Restart" to replace.
+    return
   }
 
   const exe = resolveBackendPath(backendPath, context)
   if (!exe) {
     throw new Error(
-      'backendPath not set. Configure "yourAgent.backendPath" to point at your-agent.exe (from the green package).',
+      'backendPath not set. Configure "yourAgent.backendPath" to point at AgentGrap.exe (from the green package).',
     )
   }
 
@@ -355,7 +347,7 @@ function resolveBackendPath(configured: string, context: vscode.ExtensionContext
 async function stopBackend(): Promise<void> {
   if (!backendProc || !backendProc.pid) return
   // Tree-kill on Windows: the SDK spawns claude.exe as a child of
-  // your-agent.exe. Killing the parent does NOT kill children on
+  // AgentGrap.exe. Killing the parent does NOT kill children on
   // Windows, leaving 253 MB orphans. taskkill /T kills the full tree.
   const pid = backendProc.pid
   try {

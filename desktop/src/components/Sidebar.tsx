@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import type { ChangeEvent } from 'react'
 import { motion } from 'framer-motion'
 import { MessageSquare, FolderOpen, FolderPlus, X, MessageSquarePlus } from 'lucide-react'
@@ -241,6 +241,19 @@ function WorkspaceDialog({ path, setPath, onConfirm, onCancel }: {
 }) {
   const pickerRef = useRef<HTMLInputElement | null>(null)
 
+  // Listen for the folder path returned by the VSCode extension's native
+  // folder picker (or the browser fallback's webkitRelativePath hint).
+  useEffect(() => {
+    const onMsg = (e: MessageEvent) => {
+      const d = e.data as { type?: string; path?: string } | null
+      if (d?.type === 'folderPicked' && d.path) {
+        setPath(d.path)
+      }
+    }
+    window.addEventListener('message', onMsg)
+    return () => window.removeEventListener('message', onMsg)
+  }, [setPath])
+
   const handlePickerChange = (e: ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files
     if (files && files.length > 0) {
@@ -252,9 +265,9 @@ function WorkspaceDialog({ path, setPath, onConfirm, onCancel }: {
   }
 
   const browseFolder = async () => {
-    // Tauri native dialog — gets the real absolute path
     const w = window as any
     if (w.__TAURI__) {
+      // Tauri native dialog — gets the real absolute path
       try {
         const { open } = await import('@tauri-apps/plugin-dialog')
         const selected = await open({ directory: true, multiple: false, title: '选择工作空间文件夹' })
@@ -262,10 +275,15 @@ function WorkspaceDialog({ path, setPath, onConfirm, onCancel }: {
           setPath(selected)
         }
       } catch {
-        // Fall back to browser picker
         pickerRef.current?.click()
       }
+    } else if (window.parent !== window) {
+      // VSCode webview: ask the extension for a native folder picker.
+      // The browser <input webkitdirectory> only gives relative paths
+      // (folder names), which are useless for workspace resolution.
+      window.parent.postMessage({ type: 'pickFolder' }, '*')
     } else {
+      // Standalone browser fallback — user must type the path manually
       pickerRef.current?.click()
     }
   }

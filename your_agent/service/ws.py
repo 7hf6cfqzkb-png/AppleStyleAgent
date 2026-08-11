@@ -592,7 +592,8 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                     # in case the frontend created the session_id locally
                     # without calling POST /sessions (e.g. via NewChatButton).
                     await session_manager.ensure_session(
-                        new_session_id, "New Chat", raw.get("model") or "unknown"
+                        new_session_id, "New Chat", raw.get("model") or "unknown",
+                        str(ws) if ws else "",
                     )
 
                     # If this is the session's first user message, kick off a

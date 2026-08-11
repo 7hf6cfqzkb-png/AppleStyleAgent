@@ -64,6 +64,7 @@ interface ConfigState {
   activeProfileId: string
   settings: AppSettings
   settingsOpen: boolean
+  projectRoot: string
   setActiveProfile: (id: string) => void
   addProfile: (profile: ModelProfile) => void
   updateProfile: (id: string, patch: Partial<ModelProfile>) => void
@@ -155,8 +156,18 @@ function getInitialFavoriteIds(): string[] {
   return []
 }
 
+// Bump this when workspace handling changes — clears stale localStorage
+// entries from old versions synchronously at module load time.
+const WS_VERSION = 'v3'
+
 function getInitialWorkspaces(): string[] {
   try {
+    const storedVersion = localStorage.getItem('ws_version')
+    if (storedVersion !== WS_VERSION) {
+      localStorage.removeItem('workspaces')
+      localStorage.setItem('ws_version', WS_VERSION)
+      return []
+    }
     const raw = localStorage.getItem('workspaces')
     if (raw) { const parsed = JSON.parse(raw); if (Array.isArray(parsed)) return parsed }
   } catch {}
@@ -187,6 +198,7 @@ export const useConfigStore = create<ConfigState>((set) => ({
     workspaces: getInitialWorkspaces() as string[],
   },
   settingsOpen: false,
+  projectRoot: '',
 
   initFromConfig: (cfg) =>
     set((state) => {
@@ -220,14 +232,16 @@ export const useConfigStore = create<ConfigState>((set) => ({
       // Apply backend permission/thinking defaults if provided
       const permissionMode = (cfg.permission_mode as PermissionMode) || state.settings.permissionMode
       const thinkingMode = (cfg.thinking_mode as ThinkingMode) || state.settings.thinkingMode
-      // Auto-register install directory as default workspace
-      const workspaces = [...state.settings.workspaces]
-      if (cfg.project_root && !workspaces.includes(cfg.project_root)) {
-        workspaces.unshift(cfg.project_root)
+      // Clean up stale auto-registered workspace from old version
+      // (old initFromConfig used to unshift project_root into workspaces)
+      const projectRoot = cfg.project_root || ''
+      let workspaces = state.settings.workspaces
+      if (projectRoot && workspaces.includes(projectRoot)) {
+        workspaces = workspaces.filter((w) => w !== projectRoot)
         try { localStorage.setItem('workspaces', JSON.stringify(workspaces)) } catch {}
       }
       persistProfiles(profiles, activeId)
-      return { profiles, activeProfileId: activeId, settings: { ...state.settings, permissionMode, thinkingMode, workspaces } }
+      return { profiles, activeProfileId: activeId, settings: { ...state.settings, permissionMode, thinkingMode, workspaces }, projectRoot }
     }),
 
   setActiveProfile: (activeProfileId) =>

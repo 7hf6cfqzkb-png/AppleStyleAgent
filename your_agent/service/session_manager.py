@@ -108,7 +108,7 @@ class SessionManager:
             logger.exception("DB op upsert_session failed session=%s", session_id)
             raise
 
-    async def ensure_session(self, session_id: str, default_title: str, model: str) -> None:
+    async def ensure_session(self, session_id: str, default_title: str, model: str, workspace: str = "") -> None:
         """Insert a session row if it doesn't already exist. Used by the WS
         handler so that messages always have a parent session row, regardless
         of how the session_id was created on the frontend. Does NOT overwrite
@@ -117,8 +117,8 @@ class SessionManager:
             db = await self._ensure_db()
             trimmed_title = (default_title or "New Chat")[:MAX_TITLE_LENGTH]
             await db.execute(
-                "INSERT OR IGNORE INTO sessions (id, title, model) VALUES (?, ?, ?)",
-                (session_id, trimmed_title, model),
+                "INSERT OR IGNORE INTO sessions (id, title, model, workspace) VALUES (?, ?, ?, ?)",
+                (session_id, trimmed_title, model, workspace),
             )
             await db.commit()
         except Exception:
