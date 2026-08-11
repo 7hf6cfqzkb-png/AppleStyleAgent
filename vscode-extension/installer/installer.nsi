@@ -1,7 +1,7 @@
 !include "MUI2.nsh"
 
-Name "Your Agent"
-OutFile "YourAgent-Setup.exe"
+Name "AgentGrap"
+OutFile "AgentGrap-Setup.exe"
 Unicode true
 RequestExecutionLevel user
 InstallDir "$PROFILE\AgentGrap"
@@ -27,11 +27,11 @@ Section "Install" SecMain
   ; it via $PSScriptRoot\backend). ~460 MB uncompressed.
   SetOutPath "$PLUGINSDIR\backend"
   SetOverwrite ifnewer
-  File /r /x ".your_agent" /x "logs" "..\..\dist\your-agent\*.*"
+  File /r /x ".your_agent" /x "logs" "..\..\dist\AgentGrap\*.*"
 
   ; Small extension + helper scripts go to the staging root.
   SetOutPath "$PLUGINSDIR"
-  File "..\your-agent-0.3.1.vsix"
+  File "..\your-agent-0.3.5.vsix"
   File "configure-settings.ps1"
   File "install-extension.ps1"
   File "install.ps1"
@@ -59,7 +59,7 @@ Section "Uninstall"
   StrCmp $0 "" 0 +2
     StrCpy $0 "$PROFILE\AgentGrap"   ; fallback to the default location
   RMDir /r "$0"
-  Delete "$DESKTOP\Your Agent.lnk"
+  Delete "$DESKTOP\AgentGrap.lnk"
   nsExec::ExecToLog 'code --uninstall-extension your-agent.your-agent'
   DeleteRegKey HKCU "Software\AgentGrap"
 SectionEnd

@@ -2,18 +2,18 @@
   "name": "your-agent",
   "displayName": "Agent Grap",
   "description": "Apple-style AI agent client — spawns the Agent Grap backend and hosts the chat UI in a webview panel.",
-  "version": "0.3.2",
+  "version": "0.3.5",
   "publisher": "your-agent",
   "license": "MIT",
   "engines": {
-    "vscode": "^1.80.0"
+    "vscode": "^1.95.0"
   },
   "categories": [
     "Other"
   ],
   "main": "./out/extension.js",
   "activationEvents": [
-    "onView:your-agent.chatView",
+    "onView:your-agent.chatViewSecondary",
     "onCommand:your-agent.open",
     "onCommand:your-agent.stop"
   ],
@@ -37,13 +37,6 @@
       }
     ],
     "viewsContainers": {
-      "activitybar": [
-        {
-          "id": "your-agent-sidebar",
-          "title": "Agent Grap",
-          "icon": "media/icon.svg"
-        }
-      ],
       "secondarySidebar": [
         {
           "id": "your-agent-secondary",
@@ -53,16 +46,6 @@
       ]
     },
     "views": {
-      "your-agent-sidebar": [
-        {
-          "type": "webview",
-          "id": "your-agent.chatView",
-          "name": "Chat",
-          "icon": "media/icon.svg",
-          "contextualTitle": "Agent Grap",
-          "visibility": "visible"
-        }
-      ],
       "your-agent-secondary": [
         {
           "type": "webview",
