@@ -169,8 +169,26 @@ def create_rest_router(
         """Create or update a session's metadata (id, title, model).
         Called by the desktop UI when a new chat is created locally, so the
         sidebar list survives reloads. Idempotent upsert."""
-        await session_manager.upsert_session(body.id, body.title, body.model)
+        await session_manager.upsert_session(body.id, body.title, body.model, body.workspace)
         return {"status": "ok", "id": body.id}
+
+    # ── Workspaces (persisted to backend, shared across all clients) ──
+
+    @router.get("/workspaces")
+    async def list_workspaces():
+        """Return the persisted workspace list. Shared across all clients
+        (Tauri, VSCode, browser) regardless of origin."""
+        workspaces = await session_manager.get_workspaces()
+        return {"workspaces": workspaces}
+
+    @router.put("/workspaces")
+    async def save_workspaces(body: dict):
+        """Persist the full workspace list. Called whenever the frontend
+        adds or removes a workspace."""
+        workspaces = body.get("workspaces", [])
+        if isinstance(workspaces, list):
+            await session_manager.set_workspaces(workspaces)
+        return {"status": "ok"}
 
     @router.post("/stop")
     async def stop_session_root(body: dict):

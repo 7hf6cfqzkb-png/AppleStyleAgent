@@ -290,6 +290,30 @@ class SessionManager:
         result = await row.fetchone()
         return result["value"] if result else None
 
+    async def get_workspaces(self) -> list[str]:
+        """Return the persisted workspace list (shared across all clients)."""
+        db = await self._ensure_db()
+        row = await db.execute(
+            "SELECT value FROM app_state WHERE key = 'workspaces'"
+        )
+        result = await row.fetchone()
+        if result and result["value"]:
+            try:
+                return json.loads(result["value"])
+            except Exception:
+                return []
+        return []
+
+    async def set_workspaces(self, workspaces: list[str]) -> None:
+        """Persist the workspace list so all clients (Tauri, VSCode, browser)
+        see the same workspaces regardless of origin."""
+        db = await self._ensure_db()
+        await db.execute(
+            "INSERT OR REPLACE INTO app_state (key, value) VALUES ('workspaces', ?)",
+            (json.dumps(workspaces, ensure_ascii=False),),
+        )
+        await db.commit()
+
     async def close(self) -> None:
         if self._db is not None:
             await self._db.close()

@@ -57,6 +57,9 @@ function AppShell() {
     fetchSkills(API_BASE)
     useSessionStore.getState().fetchSessions()
     useConfigStore.getState().fetchPresets()
+    // Load workspaces from backend so all clients (Tauri, VSCode, browser)
+    // see the same workspace list regardless of origin.
+    useConfigStore.getState().fetchBackendWorkspaces()
     // Notify the VSCode extension that the iframe is ready so it can
     // re-send the active editor file (the initial send races the load).
     if (window.parent !== window) {

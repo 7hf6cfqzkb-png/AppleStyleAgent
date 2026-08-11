@@ -88,6 +88,7 @@ interface ConfigState {
   closeSettings: () => void
   presets: ProviderPreset[]
   fetchPresets: () => Promise<void>
+  fetchBackendWorkspaces: () => Promise<void>
 }
 
 function getInitialTheme(): 'light' | 'dark' {
@@ -337,6 +338,13 @@ export const useConfigStore = create<ConfigState>((set) => ({
         ? state.settings.workspaces
         : [...state.settings.workspaces, ws]
       try { localStorage.setItem('workspaces', JSON.stringify(next)) } catch {}
+      // Sync to backend so all clients see the same workspace list
+      const API_BASE = (import.meta as any).env?.VITE_API_URL || 'http://localhost:8000'
+      fetch(`${API_BASE}/workspaces`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ workspaces: next }),
+      }).catch(() => {})
       return { settings: { ...state.settings, workspaces: next } }
     }),
 
@@ -344,6 +352,12 @@ export const useConfigStore = create<ConfigState>((set) => ({
     set((state) => {
       const next = state.settings.workspaces.filter((w) => w !== ws)
       try { localStorage.setItem('workspaces', JSON.stringify(next)) } catch {}
+      const API_BASE = (import.meta as any).env?.VITE_API_URL || 'http://localhost:8000'
+      fetch(`${API_BASE}/workspaces`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ workspaces: next }),
+      }).catch(() => {})
       return { settings: { ...state.settings, workspaces: next } }
     }),
 
@@ -362,5 +376,18 @@ export const useConfigStore = create<ConfigState>((set) => ({
       const d = await r.json()
       if (Array.isArray(d) && d.length > 0) set({ presets: d })
     } catch { /* keep built-in defaults */ }
+  },
+
+  fetchBackendWorkspaces: async () => {
+    try {
+      const API_BASE = (import.meta as any).env?.VITE_API_URL || 'http://localhost:8000'
+      const r = await fetch(`${API_BASE}/workspaces`)
+      const d = await r.json() as { workspaces?: string[] }
+      if (d.workspaces && Array.isArray(d.workspaces)) {
+        // Backend is the source of truth for cross-client workspace sync
+        try { localStorage.setItem('workspaces', JSON.stringify(d.workspaces)) } catch {}
+        set((state) => ({ settings: { ...state.settings, workspaces: d.workspaces as string[] } }))
+      }
+    } catch { /* backend not available yet — keep local */ }
   },
 }))

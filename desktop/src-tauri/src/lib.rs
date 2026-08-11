@@ -89,13 +89,6 @@ pub fn run() {
         .setup(|app| {
             if let Some(window) = app.get_webview_window("main") {
                 set_dark_titlebar(&window);
-                // Navigate to the FastAPI backend so the frontend shares the
-                // same origin (http://127.0.0.1:8000) as the VSCode webview.
-                // This ensures localStorage (workspaces, profiles, settings)
-                // is shared across all clients — no origin-island problem.
-                let _ = window.eval(
-                    "window.location.replace('http://127.0.0.1:8000')"
-                );
             }
 
             // Standalone mode: the FastAPI backend is launched and owned by the
