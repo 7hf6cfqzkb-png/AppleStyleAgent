@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>武汉有几个湖 —— 百湖之市</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+            background: linear-gradient(135deg, #0a1628, #0f2847, #0d3b66);
+            min-height: 100vh;
+            color: #e0e0e0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 40px 20px;
+        }
+
+        /* 水波纹背景 */
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background:
+                radial-gradient(ellipse at 20% 50%, rgba(56,189,248,0.08) 0%, transparent 50%),
+                radial-gradient(ellipse at 80% 20%, rgba(56,189,248,0.05) 0%, transparent 50%),
+                radial-gradient(ellipse at 50% 80%, rgba(56,189,248,0.06) 0%, transparent 50%);
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .container {
+            max-width: 960px;
+            width: 100%;
+            position: relative;
+            z-index: 1;
+        }
+
+        .hero {
+            text-align: center;
+            margin-bottom: 50px;
+        }
+
+        .hero .badge {
+            display: inline-block;
+            background: rgba(56,189,248,0.12);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(56,189,248,0.2);
+            border-radius: 50px;
+            padding: 8px 24px;
+            font-size: 14px;
+            letter-spacing: 2px;
+            color: #38bdf8;
+            margin-bottom: 20px;
+        }
+
+        .hero h1 {
+            font-size: 56px;
+            font-weight: 900;
+            background: linear-gradient(135deg, #38bdf8, #22d3ee, #2dd4bf);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 12px;
+        }
+
+        .hero .subtitle {
+            font-size: 18px;
+            color: #94a3b8;
+        }
+
+        .big-number {
+            text-align: center;
+            margin-bottom: 50px;
+            position: relative;
+        }
+
+        .big-number .num {
+            font-size: 130px;
+            font-weight: 900;
+            background: linear-gradient(180deg, #e0f2fe 0%, #0ea5e9 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            line-height: 1;
+        }
+
+        .big-number .label {
+            font-size: 22px;
+            color: #64748b;
+            margin-top: 8px;
+            letter-spacing: 4px;
+        }
+
+        .big-number .nickname {
+            font-size: 16px;
+            color: #38bdf8;
+            margin-top: 6px;
+            letter-spacing: 6px;
+        }
+
+        .section {
+            margin-bottom: 40px;
+        }
+
+        .section-title {
+            font-size: 24px;
+            font-weight: 700;
+            color: #38bdf8;
+            margin-bottom: 20px;
+            padding-left: 16px;
+            border-left: 4px solid #22d3ee;
+        }
+
+        .lake-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 16px;
+        }
+
+        .lake-card {
+            background: rgba(255,255,255,0.04);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(56,189,248,0.12);
+            border-radius: 16px;
+            padding: 20px;
+            transition: all 0.3s ease;
+            cursor: default;
+        }
+
+        .lake-card:hover {
+            background: rgba(56,189,248,0.08);
+            border-color: rgba(56,189,248,0.3);
+            transform: translateY(-4px);
+            box-shadow: 0 12px 40px rgba(0,0,0,0.3);
+        }
+
+        .lake-card .lake-name {
+            font-size: 20px;
+            font-weight: 700;
+            color: #e0f2fe;
+            margin-bottom: 6px;
+        }
+
+        .lake-card .lake-desc {
+            font-size: 13px;
+            color: #64748b;
+            line-height: 1.5;
+        }
+
+        .lake-card.featured {
+            background: rgba(56,189,248,0.08);
+            border-color: rgba(56,189,248,0.25);
+        }
+
+        .lake-card.featured .lake-name {
+            color: #38bdf8;
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 16px;
+            margin-bottom: 40px;
+        }
+
+        .stat-card {
+            background: rgba(255,255,255,0.04);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(56,189,248,0.1);
+            border-radius: 16px;
+            padding: 24px 20px;
+            text-align: center;
+        }
+
+        .stat-card .stat-num {
+            font-size: 42px;
+            font-weight: 900;
+            color: #38bdf8;
+            line-height: 1;
+        }
+
+        .stat-card .stat-label {
+            font-size: 14px;
+            color: #64748b;
+            margin-top: 8px;
+        }
+
+        .more-lakes {
+            background: rgba(255,255,255,0.04);
+            border: 1px solid rgba(255,255,255,0.08);
+            border-radius: 16px;
+            padding: 24px;
+            color: #94a3b8;
+            font-size: 15px;
+            line-height: 1.8;
+        }
+
+        .more-lakes strong {
+            color: #38bdf8;
+        }
+
+        footer {
+            margin-top: 60px;
+            text-align: center;
+            color: #475569;
+            font-size: 13px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="hero">
+            <div class="badge">百湖之市 · 大江大湖大武汉</div>
+            <h1>武汉湖泊</h1>
+            <p class="subtitle">武汉到底有几个湖？</p>
+        </div>
+
+        <div class="big-number">
+            <div class="num">166</div>
+            <div class="label">个 湖 泊</div>
+            <div class="nickname">百 湖 之 市</div>
+        </div>
+
+        <div class="stats">
+            <div class="stat-card">
+                <div class="stat-num">166</div>
+                <div class="stat-label">全市湖泊总数</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-num">40</div>
+                <div class="stat-label">中心城区湖泊</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-num">2</div>
+                <div class="stat-label">亚洲/中国最大城中湖</div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h2 class="section-title">🌟 知名湖泊</h2>
+            <div class="lake-grid">
+                <div class="lake-card featured">
+                    <div class="lake-name">东 湖</div>
+                    <div class="lake-desc">中国最大的城中湖，水域面积约 33 km²，国家 5A 级景区</div>
+                </div>
+                <div class="lake-card featured">
+                    <div class="lake-name">汤逊湖</div>
+                    <div class="lake-desc">亚洲最大的城中湖，水域面积约 47.6 km²</div>
+                </div>
+                <div class="lake-card featured">
+                    <div class="lake-name">梁子湖</div>
+                    <div class="lake-desc">湖北省第二大湖，部分水域位于武汉境内</div>
+                </div>
+                <div class="lake-card">
+                    <div class="lake-name">南 湖</div>
+                    <div class="lake-desc">位于洪山区，重要的城中湖之一</div>
+                </div>
+                <div class="lake-card">
+                    <div class="lake-name">沙 湖</div>
+                    <div class="lake-desc">位于武昌区，与东湖通过楚河相连</div>
+                </div>
+                <div class="lake-card">
+                    <div class="lake-name">墨水湖</div>
+                    <div class="lake-desc">位于汉阳区</div>
+                </div>
+                <div class="lake-card">
+                    <div class="lake-name">金银湖</div>
+                    <div class="lake-desc">位于东西湖区，周边建有国家湿地公园</div>
+                </div>
+                <div class="lake-card">
+                    <div class="lake-name">沉 湖</div>
+                    <div class="lake-desc">位于蔡甸区，国际重要湿地</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h2 class="section-title">💧 更多湖泊</h2>
+            <div class="lake-grid">
+                <div class="lake-card">
+                    <div class="lake-name">严西湖</div>
+                    <div class="lake-desc">位于洪山区</div>
+                </div>
+                <div class="lake-card">
+                    <div class="lake-name">严东湖</div>
+                    <div class="lake-desc">位于洪山区</div>
+                </div>
+                <div class="lake-card">
+                    <div class="lake-name">涨渡湖</div>
+                    <div class="lake-desc">位于新洲区</div>
+                </div>
+                <div class="lake-card">
+                    <div class="lake-name">后官湖</div>
+                    <div class="lake-desc">位于蔡甸区</div>
+                </div>
+                <div class="lake-card">
+                    <div class="lake-name">月 湖</div>
+                    <div class="lake-desc">位于汉阳区，因形似弯月得名</div>
+                </div>
+                <div class="lake-card">
+                    <div class="lake-name">紫阳湖</div>
+                    <div class="lake-desc">位于武昌区</div>
+                </div>
+                <div class="lake-card">
+                    <div class="lake-name">莲花湖</div>
+                    <div class="lake-desc">位于汉阳区</div>
+                </div>
+                <div class="lake-card">
+                    <div class="lake-name">青山湖</div>
+                    <div class="lake-desc">位于青山区</div>
+                </div>
+                <div class="lake-card">
+                    <div class="lake-name">塔子湖</div>
+                    <div class="lake-desc">位于江岸区</div>
+                </div>
+                <div class="lake-card">
+                    <div class="lake-name">北 湖</div>
+                    <div class="lake-desc">位于青山区</div>
+                </div>
+                <div class="lake-card">
+                    <div class="lake-name">后 湖</div>
+                    <div class="lake-desc">位于江岸区</div>
+                </div>
+                <div class="lake-card">
+                    <div class="lake-name">野芷湖</div>
+                    <div class="lake-desc">位于洪山区</div>
+                </div>
+                <div class="lake-card">
+                    <div class="lake-name">龙阳湖</div>
+                    <div class="lake-desc">位于汉阳区</div>
+                </div>
+                <div class="lake-card">
+                    <div class="lake-name">三角湖</div>
+                    <div class="lake-desc">位于武汉经济技术开发区</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="more-lakes">
+            <strong>📌 说明</strong><br>
+            武汉被誉为 <strong>"百湖之市"</strong>，全市共有 <strong>166 个湖泊</strong>，其中中心城区约 40 个。武汉的湖泊不仅数量众多，而且在城市生态、景观、休闲等方面发挥着重要作用，形成了 <strong>"大江大湖大武汉"</strong> 的独特城市风貌。东湖是中国最大的城中湖，汤逊湖则是亚洲最大的城中湖。
+        </div>
+    </div>
+
+    <footer>
+        Made with ❤️ · Agent Graps · 2026
+    </footer>
+</body>
+</html>

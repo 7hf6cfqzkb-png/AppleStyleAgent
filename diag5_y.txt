@@ -1,0 +1,8 @@
+﻿===== NEW =====
+PATH=D:\Users\Documents\00_Workspace\31_Agents\03_Agents\python-agent-project\dist\AgentGrap\AgentGrap.exe
+  len=12650551 MZ=b peOffset=0 peSig=0x65231462 machine=0x00A9 subsystem=0x0000
+
+===== OLD =====
+PATH=C:\Users\user001\AgentGrap\AgentGrap.exe
+  len=12650529 MZ=MZ peOffset=264 peSig=0x00004550 machine=x64 subsystem=GUI
+

@@ -1,0 +1,24 @@
+{
+  "firstStartTime": "2026-08-04T10:57:18.194Z",
+  "machineID": "141a8f40e96960c91f2d313664c46e1c9f200d38e08e1465cfa3d94024ff677a",
+  "opusProMigrationComplete": true,
+  "sonnet1m45MigrationComplete": true,
+  "seenNotifications": {},
+  "hasResetAutoModeOptInForDefaultOffer": true,
+  "migrationVersion": 13,
+  "userID": "a509290f273a7b86d5c86785d52a570c6db56409092c5bb82d5579a48d7b3d48",
+  "projects": {
+    "D:/Users/Documents/00_Workspace/31_Agents/03_Agents/python-agent-project": {
+      "allowedTools": [],
+      "mcpContextUris": [],
+      "mcpServers": {},
+      "enabledMcpjsonServers": [],
+      "disabledMcpjsonServers": [],
+      "hasTrustDialogAccepted": false,
+      "projectOnboardingSeenCount": 0,
+      "hasClaudeMdExternalIncludesApproved": false,
+      "hasClaudeMdExternalIncludesWarningShown": false,
+      "hasUnseenTeamArtifacts": false
+    }
+  }
+}

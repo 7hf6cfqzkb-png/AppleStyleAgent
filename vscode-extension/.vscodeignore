@@ -13,4 +13,5 @@ backend/_internal/**
 installer/**
 **/*.vsix
 **/YourAgent-Setup*
+**/AgentGrap-Setup*
 **/*.zip

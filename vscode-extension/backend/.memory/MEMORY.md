@@ -1,0 +1,9 @@
+- [Tesla Yoke Customization](tesla-yoke.md) — 用户正在探索 Tesla Yoke 方向盘配色与定制方案
+- [Project Overview](project-overview.md) — Python Agent 项目：基于 claude-agent-sdk 的可嵌入 agent 库，支持 GitLab MR 审阅、浏览器自动化、文件记忆
+- [User Profile](user-profile.md) — 用户是后端工程师，偏好 Python 和 Rust，喜欢交互式命令行工具
+- [UI Preferences](user-ui-preferences.md) — 用户对 UI 细节的审美偏好：玻璃拟态、统一光源、边缘拉伸、暗黑模式
+- [Tauri Build Env](tauri-build-env.md) — Tauri 桌面客户端构建的工具链配置与已知坑
+- [Session Handoff - UI Optimization](session-handoff-ui-optimization.md) — UI 优化专项会话衔接文档
+- [Session Overview](session-overview.md) — 当前会话概述，新对话快速接续
+- [session-date-2026-08-03](session-date-2026-08-03.md) — 用户确认当前会话日期为 2026年8月3日
+- [user-profile](user-profile.md) — 用户身份与偏好信息

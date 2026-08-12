@@ -1,0 +1,316 @@
+from __future__ import annotations
+
+import asyncio
+import logging
+import re
+import time
+from pathlib import Path
+
+from fastapi import APIRouter, File, HTTPException, UploadFile
+
+from your_agent.core.config import AgentConfig
+from your_agent.paths import get_meipass, get_project_root
+from your_agent.service.schemas import (
+    ConfigPatchRequest,
+    ConfigResponse,
+    ModelItem,
+    ModelListResponse,
+    SessionDetailResponse,
+    SessionListResponse,
+    SessionUpsertRequest,
+    SkillItem,
+    SkillListResponse,
+)
+from your_agent.service.session_manager import SessionManager
+
+logger = logging.getLogger(__name__)
+
+# In-memory stop flags: session_id -> stop_requested
+_stop_flags: dict[str, bool] = {}
+
+# Reference to active agent for forceful disconnection on stop
+_active_agent: object | None = None
+
+
+def set_active_agent(agent: object | None) -> None:
+    global _active_agent
+    _active_agent = agent
+    logger.info("set_active_agent=%s", "set" if agent is not None else "clear")
+
+
+def request_stop(session_id: str) -> None:
+    _stop_flags[session_id] = True
+    logger.info("stop requested session=%s", session_id)
+    # Force-disconnect the active agent to interrupt blocking SDK calls.
+    # Clear _active_agent synchronously so a subsequent stop in the same
+    # turn (or one arriving after the agent already self-terminated)
+    # doesn't try to disconnect an already-gone subprocess.
+    agent = _active_agent
+    set_active_agent(None)
+    if agent is None:
+        return
+
+    # Bypass the SDK's graceful close() escalation. SubprocessCLITransport.
+    #close() waits up to 5s for the subprocess to exit on stdin EOF, then
+    # 5s SIGTERM, then 5s SIGKILL — worst case ~15s before the stream
+    # actually unblocks. When the subprocess is mid API call (e.g. waiting
+    # on a slow model response) it won't honor stdin EOF for the full
+    # grace window, so the user sees a 5-10s hang between clicking stop
+    # and the next prompt being serviceable. We kill the process directly
+    # — synchronous, immediate — and let the agent's __aexit__ handle
+    # transport cleanup (which is a no-op once the process is gone).
+    try:
+        client = getattr(agent, "_client", None)
+        transport = getattr(client, "_transport", None) if client else None
+        process = getattr(transport, "_process", None) if transport else None
+        if process is not None and process.returncode is None:
+            process.kill()
+            logger.info("subprocess killed session=%s", session_id)
+    except Exception:
+        # Fall back to scheduling disconnect() — slower but still correct.
+        try:
+            asyncio.ensure_future(agent._client.disconnect())
+        except Exception:
+            pass
+
+
+def is_stop_requested(session_id: str) -> bool:
+    if _stop_flags.pop("__all__", False):
+        return True
+    return _stop_flags.pop(session_id, False)
+
+
+def clear_stop_flag(session_id: str) -> None:
+    """Discard any stale stop flag for *session_id* (and the broadcast ``__all__``).
+
+    Stops are *meaningful* only when set during an active stream. If a stop
+    arrived during a turn whose stream then raised (disconnect-induced) an
+    exception, the lazy-pop ``is_stop_requested`` checks in ``_drain_stream``
+    never ran, leaving the flag sitting in the dict. The next prompt would
+    hit that stale flag on its first stream iteration, be wrongly classified
+    as "user stopped", return empty, and silently invalidate the agent —
+    exactly the "request 2 produces no response" symptom.
+
+    Call this at the start of every new prompt to guarantee a clean slate.
+    """
+    _stop_flags.pop(session_id, None)
+    _stop_flags.pop("__all__", None)
+
+
+def create_rest_router(
+    session_manager: SessionManager,
+    logs_dir: Path | None = None,
+) -> APIRouter:
+    router = APIRouter()
+
+    def _parse_skill_frontmatter(md_path: Path) -> dict[str, str]:
+        """Parse YAML frontmatter from a SKILL.md file. Returns {name, description}."""
+        try:
+            text = md_path.read_text(encoding="utf-8")
+        except Exception:
+            return {}
+        if not text.startswith("---"):
+            return {}
+        end = text.find("---", 3)
+        if end == -1:
+            return {}
+        result: dict[str, str] = {}
+        for line in text[3:end].strip().split("\n"):
+            line = line.strip()
+            if ":" in line:
+                key, _, val = line.partition(":")
+                result[key.strip()] = val.strip()
+        return result
+
+    def _collect_skills() -> list[dict[str, str]]:
+        """Scan skill directories and return [{name, description}]."""
+        skills: list[dict[str, str]] = []
+        seen: set[str] = set()
+        for base in (Path(".claude") / "skills",):
+            if not base.is_dir():
+                continue
+            for entry in sorted(base.iterdir()):
+                if entry.is_symlink() or entry.suffix == ".lnk" or entry.suffix == ".zip":
+                    continue
+                if entry.is_dir():
+                    md = entry / "SKILL.md"
+                    if md.exists():
+                        fm = _parse_skill_frontmatter(md)
+                        name = fm.get("name", entry.name)
+                        if name not in seen:
+                            seen.add(name)
+                            skills.append({
+                                "name": name,
+                                "description": fm.get("description", ""),
+                            })
+        return skills
+
+    @router.get("/sessions", response_model=SessionListResponse)
+    async def list_sessions():
+        sessions = await session_manager.list_sessions()
+        return SessionListResponse(sessions=sessions)
+
+    @router.get("/sessions/{session_id}", response_model=SessionDetailResponse)
+    async def get_session(session_id: str):
+        detail = await session_manager.get_session(session_id)
+        if detail is None:
+            raise HTTPException(status_code=404, detail="Session not found")
+        return detail
+
+    @router.delete("/sessions/{session_id}")
+    async def delete_session(session_id: str):
+        """Soft-delete a session. The row stays in the DB (for audit / undo)
+        but is excluded from GET /sessions. Messages are left in place."""
+        await session_manager.soft_delete(session_id)
+        return {"status": "ok", "id": session_id}
+
+    @router.post("/sessions")
+    async def upsert_session(body: SessionUpsertRequest):
+        """Create or update a session's metadata (id, title, model).
+        Called by the desktop UI when a new chat is created locally, so the
+        sidebar list survives reloads. Idempotent upsert."""
+        await session_manager.upsert_session(body.id, body.title, body.model, body.workspace)
+        return {"status": "ok", "id": body.id}
+
+    @router.post("/stop")
+    async def stop_session_root(body: dict):
+        """Stop the current streaming session. Called by the desktop UI."""
+        session_id = body.get("session_id", "")
+        if session_id:
+            request_stop(session_id)
+        else:
+            # Broadcast stop to all sessions
+            request_stop("__all__")
+        return {"status": "stop_requested"}
+
+    @router.get("/models", response_model=ModelListResponse)
+    async def list_models():
+        try:
+            config = AgentConfig()
+        except Exception:
+            config = AgentConfig()
+        model_id = config.anthropic_model or ""
+        models: list[ModelItem] = []
+        if model_id:
+            models.append(ModelItem(id=model_id, name=model_id, available=True))
+        return ModelListResponse(models=models, current=model_id)
+
+    @router.get("/config", response_model=ConfigResponse)
+    async def get_config():
+        try:
+            cfg = AgentConfig()
+        except Exception:
+            cfg = AgentConfig()
+        return ConfigResponse(
+            anthropic_api_key=(
+                cfg.anthropic_api_key.get_secret_value()[-4:]
+                if cfg.anthropic_api_key
+                else None
+            ),
+            anthropic_base_url=cfg.anthropic_base_url,
+            anthropic_model=cfg.anthropic_model,
+            anthropic_fast_model=cfg.anthropic_fast_model,
+            max_budget_usd=cfg.max_budget_usd,
+            max_turns=cfg.max_turns,
+            gitlab_enabled=cfg.gitlab_enabled,
+            browser_enabled=cfg.browser_enabled,
+            permission_mode=cfg.permission_mode,
+            thinking_mode=cfg.thinking_mode,
+            project_root=str(get_project_root()),
+        )
+
+    @router.patch("/config", response_model=ConfigResponse)
+    async def patch_config(patch: ConfigPatchRequest):
+        # Config is managed via env vars / .env file by Rust layer.
+        # This endpoint is a pass-through for the frontend; actual
+        # config writing is done via Tauri commands → Rust → filesystem.
+        # For standalone dev (no Tauri), we return the patched values,
+        # filling in current values for fields not present in the patch.
+        return ConfigResponse(
+            anthropic_model=patch.anthropic_model,
+            max_budget_usd=patch.max_budget_usd,
+            max_turns=patch.max_turns,
+            gitlab_enabled=bool(patch.gitlab_enabled),
+            browser_enabled=bool(patch.browser_enabled),
+        )
+
+    @router.get("/skills", response_model=SkillListResponse)
+    async def list_skills():
+        return SkillListResponse(skills=_collect_skills())
+
+    @router.get("/diagnostics/logs-path")
+    async def get_logs_path():
+        """Return the absolute path to the logs directory so the frontend
+        can hand it to a Tauri `open_path` command. Returns 503 if logging
+        wasn't configured (e.g. startup failed before lifespan finished)."""
+        if logs_dir is None:
+            raise HTTPException(status_code=503, detail="logs not configured")
+        return {"path": str(logs_dir)}
+
+    @router.post("/upload")
+    async def upload_file(file: UploadFile = File(...)):
+        """Accept any file and persist it under <project_root>/.uploads/.
+
+        Returns the absolute saved path so the chat can reference it in the
+        prompt (the agent reads text-based files with its Read tool). Any
+        format is accepted; the name is sanitized to avoid path traversal."""
+        uploads = get_project_root() / ".uploads"
+        uploads.mkdir(parents=True, exist_ok=True)
+
+        raw_name = Path(file.filename or "upload").name  # strip any dir parts
+        safe = re.sub(r"[^\w.\-]+", "_", raw_name)[:80] or "upload"
+        dest = uploads / f"{int(time.time() * 1000)}_{safe}"
+
+        data = await file.read()
+        dest.write_bytes(data)
+        logger.info("Uploaded file %s -> %s (%d bytes)", raw_name, dest, len(data))
+        return {"path": str(dest), "name": raw_name, "size": len(data)}
+
+    @router.get("/presets")
+    async def get_presets():
+        """Return the provider presets list. Reads from a user-editable JSON
+        file next to the exe (``presets/providerPresets.json``); on first
+        launch copies the built-in presets there so the user can edit them.
+        Falls back to the built-in data if the file is missing or corrupt."""
+        import json as _json
+
+        presets_dir = get_project_root() / "presets"
+        user_file = presets_dir / "providerPresets.json"
+        if user_file.exists():
+            try:
+                return _json.loads(user_file.read_text(encoding="utf-8"))
+            except Exception:
+                pass
+        # First launch / missing file: write the built-in presets so the
+        # user can edit them, then serve them.
+        builtin = get_meipass() or get_project_root()
+        builtin_file = builtin / "presets" / "providerPresets.json"
+        if builtin_file.exists():
+            try:
+                data = _json.loads(builtin_file.read_text(encoding="utf-8"))
+                presets_dir.mkdir(parents=True, exist_ok=True)
+                user_file.write_text(_json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+                return data
+            except Exception:
+                pass
+        return []
+
+    @router.get("/preview")
+    async def preview_file(path: str = ""):
+        """Serve a local file for preview in the secondary sidebar."""
+        from pathlib import Path as _Path
+        from fastapi.responses import HTMLResponse, PlainTextResponse
+
+        p = _Path(path).resolve()
+        if not p.exists():
+            raise HTTPException(status_code=404, detail="File not found")
+        suf = p.suffix.lower()
+        if suf in (".html", ".htm"):
+            return HTMLResponse(p.read_text(encoding="utf-8"))
+        if suf in (".txt", ".md", ".json", ".xml", ".svg", ".csv", ".log",
+                    ".py", ".js", ".ts", ".tsx", ".jsx", ".css", ".java",
+                    ".c", ".cpp", ".h", ".hpp"):
+            return PlainTextResponse(p.read_text(encoding="utf-8"))
+        raise HTTPException(status_code=403, detail="Preview not supported for this file type")
+
+    return router

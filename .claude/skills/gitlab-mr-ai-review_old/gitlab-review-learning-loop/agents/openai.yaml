@@ -1,0 +1,4 @@
+interface:
+  display_name: "GitLab Review Learning Loop"
+  short_description: "Learn from MR review decisions and filter selected findings"
+  default_prompt: "Use $gitlab-review-learning-loop to prepare selective GitLab MR review disposition and update review memory."

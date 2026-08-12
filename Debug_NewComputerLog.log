@@ -1,0 +1,36 @@
+┌─ ═══ New Chat ═════ ═══ ═══|
+|    ├─ 💬 New Chat [1]      |
+|    └─ 💬 New Chat [3]      |
+|    └─ 💬 New Chat [3]      |
+|                            |
+└────────────────────────────└
+
+├─ ═══ New Workspace ══════════════════════════════════════════
+|    ├─ 📁 MyProject    💬 ✕    ← 缩进                        |
+|    |   ├─ 💬 New Chat [1]         ← 缩进，隶属于MyProject     |
+|    └─ 📁 AnotherWS    💬 ✕    ← 缩进                        |
+|        ├─ 💬 New Chat [2]         ← 缩进，隶属于AnotherWS     |
+|        ├─ 💬 New Chat [3]         ← 缩进，隶属于AnotherWS     |
+└────────────────────────────────────────────────────────────────────────────────
+
+# 工作空间优先级
+## 独立窗口创建会话时的 workspace 优先级：
+### 前提条件-1: 用户创建了workspace:
+  1. 用户在 workspace 内点击 "+" → session.workspace = 该 workspace
+  2. 用户点 "New Chat" / 首次发送 → session.workspace = 安装目录自动创建workspace
+  3. 没有任何 workspace → session.workspace = 安装目录自动创建workspace
+### 前提条件-2: 用户没有创建了workspace:
+  1. 用户点 "New Chat" / 首次发送 → session.workspace = 安装目录自动创建workspace
+
+## VS 插件窗口创建会话时的 workspace 优先级：
+### 前提条件-1: 用户创建了workspace:
+  1. 用户在 workspace 内点击 "+" → session.workspace = 该 workspace
+  2. 用户点 "New Chat" / 首次发送 → session.workspace = 安装目录自动创建workspace
+  3. 没有任何 workspace → session.workspace = 安装目录自动创建workspace
+### 前提条件-2: 用户没有创建了workspace:
+  1. 用户点 "New Chat" / 首次发送 → session.workspace = workspaces[0]（VSCode自动注册的）
+
+# Chat选择：
+1、手动创建了工作空间workspace[0]，紧接着发送了消息，Chat自动创建在此workspace内 session.workspace = workspace[0]
+2、当用户在workspace[0]内点击 "+" 创建了一个新的Chat，紧接着发送了消息，这个消息隶属于这个工作空间的chat，不要重新创建新的chat。
+3、即：最后创建的工作空间或Chat为当前活动对象，一切操作都隶属于当前活动对象。

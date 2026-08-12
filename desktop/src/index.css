@@ -545,7 +545,7 @@ body.loading-bg::after {
 
   .sidebar-overlay-panel {
     position: fixed;
-    top: clamp(80px, 15vh, 160px);
+    top: clamp(160px, 28vh, 240px);
     left: clamp(12px, 2vw, 20px);
     height: clamp(240px, 35vh, 380px);
     width: 260px;

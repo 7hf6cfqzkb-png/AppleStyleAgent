@@ -1,0 +1,27 @@
+{
+  "env": {
+    "GITLAB_TOKEN": "glpat-KrDXAyBpB0_XrynlHy6PV286MQp1OjgH.01.0w0xhfy7h",
+    "GITLAB_URL": "http://10.7.56.95:8081"
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "hooks": [
+          {
+            "command": "jq -r '.tool_input.file_path // empty' | { read -r f; if [ -n \"$f\" ] && [ -f \"$f\" ]; then case \"$f\" in *.html|*.md|*.json) d=$(dirname \"$f\"); b=$(basename \"$f\"); stamp=$(date +%Y%m%d-%H%M%S); mkdir -p \"$d/.backups\" 2>/dev/null; cp \"$f\" \"$d/.backups/${b%.*}-${stamp}-backup.${b##*.}\" 2>/dev/null || true;; esac; fi; }",
+            "type": "command"
+          }
+        ],
+        "matcher": "Write|Edit"
+      }
+    ]
+  },
+  "permissions": {
+    "allow": [
+      "Bash(git *)",
+      "Bash(npm *)",
+      "Bash(python *)",
+      "Read(.claude/skills/**)"
+    ]
+  }
+}

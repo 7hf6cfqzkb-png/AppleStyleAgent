@@ -1,5 +1,5 @@
 ﻿# ============================================================================
-# Your Agent — universal Windows installer orchestrator (Approach B)
+# AgentGrap — universal Windows installer orchestrator (Approach B)
 #
 # The NSIS setup extracts the green package + vsix + helper scripts into a
 # staging dir ($PLUGINSDIR) and runs THIS script. All detection, install,
@@ -100,7 +100,7 @@ function Find-VSCode {
 function Test-RunningBackend {
     $procs = Get-Process -Name "AgentGrap","agent-grap" -ErrorAction SilentlyContinue
     if (-not $procs) { return $true }
-    $ok = Confirm-YesNo "Your Agent 正在运行" "检测到 Your Agent 正在运行，继续安装会因文件被占用而失败。`n`n是否自动关闭它并继续？"
+    $ok = Confirm-YesNo "AgentGrap 正在运行" "检测到 AgentGrap 正在运行，继续安装会因文件被占用而失败。`n`n是否自动关闭它并继续？"
     if ($ok) {
         $procs | Stop-Process -Force -ErrorAction SilentlyContinue
         Start-Sleep -Seconds 1
@@ -116,7 +116,7 @@ function Test-Environment {
     $os = Get-CimInstance Win32_OperatingSystem
     $ver = [Version]$os.Version
     if ($ver.Major -lt 10) {
-        Show-Warn "系统版本" "当前系统低于 Windows 10。Your Agent 绿色包仅支持 Windows 10/11 x64，可能无法运行。"
+        Show-Warn "系统版本" "当前系统低于 Windows 10。AgentGrap 绿色包仅支持 Windows 10/11 x64，可能无法运行。"
     }
     if ($env:PROCESSOR_ARCHITECTURE -ne "AMD64") {
         Show-Warn "架构" "绿色包是 x64，当前架构为 $env:PROCESSOR_ARCHITECTURE，可能无法运行。"
@@ -146,7 +146,7 @@ function Test-DiskSpace {
 function Select-InstallDir {
     if ($InstallDir) { return $InstallDir }
     $dlg = New-Object System.Windows.Forms.FolderBrowserDialog
-    $dlg.Description = "选择 Your Agent 后端的安装目录"
+    $dlg.Description = "选择 AgentGrap 后端的安装目录"
     $dlg.SelectedPath = Join-Path $env:USERPROFILE "AgentGrap"
     $dlg.ShowNewFolderButton = $true
     if ($dlg.ShowDialog() -ne [System.Windows.Forms.DialogResult]::OK) { return $null }
@@ -181,7 +181,7 @@ function Copy-Backend {
     # Robocopy handles long paths, spaces, and unicode reliably; /E recurse.
     $rc = & robocopy $BackendSrc $Dest /E /NFL /NDL /NJH /NJS /NC /NS /NP
     if ($LASTEXITCODE -ge 8) { throw "复制后端失败 (robocopy exit $LASTEXITCODE)" }
-    if (-not (Test-Path -LiteralPath (Join-Path $Dest "your-agent.exe"))) { throw "复制完成但未找到 your-agent.exe" }
+    if (-not (Test-Path -LiteralPath (Join-Path $Dest "AgentGrap.exe"))) { throw "复制完成但未找到 AgentGrap.exe" }
 }
 
 function Copy-StateDirs {
@@ -241,8 +241,8 @@ function Set-BackendPath {
 
 function New-DesktopShortcut {
     param([string]$Dest)
-    $exe  = Join-Path $Dest "your-agent.exe"
-    $lnk  = Join-Path ([Environment]::GetFolderPath("Desktop")) "Your Agent.lnk"
+    $exe  = Join-Path $Dest "AgentGrap.exe"
+    $lnk  = Join-Path ([Environment]::GetFolderPath("Desktop")) "AgentGrap.lnk"
     $wsh  = New-Object -ComObject WScript.Shell
     $sc   = $wsh.CreateShortcut($lnk)
     $sc.TargetPath = $exe
@@ -254,71 +254,95 @@ function New-DesktopShortcut {
 # ----------------------------------------------------------------------------
 # Main
 # ----------------------------------------------------------------------------
-Write-Log "=== Your Agent 安装器启动 $(if($DryRun){'(DRY-RUN)'}) ==="
+# ----------------------------------------------------------------------------
+# Main — wrapped in try/catch so any uncaught exception shows a MessageBox
+# instead of silently failing under nsExec::ExecToLog (which hides stderr).
+# ----------------------------------------------------------------------------
+try {
+    Write-Log "=== AgentGrap 安装器启动 $(if($DryRun){'(DRY-RUN)'}) ==="
 
-# Pre-flight checks
-Test-Environment | Out-Null
-$vscode = Find-VSCode
-if ($vscode) {
-    Write-Log "检测到 VS Code: $vscode"
-} else {
-    $cont = Confirm-YesNo "未检测到 VS Code" "未检测到 VS Code（stable）。`n`n点『是』仍要安装独立后端（可用桌面快捷方式启动，但无 VS Code 集成）；`n点『否』请先安装 VS Code 后重新运行。"
-    if (-not $cont) { Write-Log "用户取消（未装 VS Code）"; exit 0 }
-}
-if (-not (Test-RunningBackend)) { Write-Log "用户取消（Your Agent 运行中）"; exit 0 }
+    # Pre-flight checks
+    Test-Environment | Out-Null
+    $vscode = Find-VSCode
+    if ($vscode) {
+        Write-Log "检测到 VS Code: $vscode"
+    } else {
+        $cont = Confirm-YesNo "未检测到 VS Code" "未检测到 VS Code（stable）。`n`n点『是』仍要安装独立后端（可用桌面快捷方式启动，但无 VS Code 集成）；`n点『否』请先安装 VS Code 后重新运行。"
+        if (-not $cont) { Write-Log "用户取消（未装 VS Code）"; exit 0 }
+    }
+    if (-not (Test-RunningBackend)) { Write-Log "用户取消（AgentGrap 运行中）"; exit 0 }
 
-# Antivirus / SmartScreen heads-up (once)
-Show-Info "安全提示" "若 Windows SmartScreen 或杀毒软件拦截，请选择『仍要运行 / 允许』。`n绿色包为自包含程序，可能触发误报。"
+    # Antivirus / SmartScreen heads-up (once)
+    Show-Info "安全提示" "若 Windows SmartScreen 或杀毒软件拦截，请选择『仍要运行 / 允许』。`n绿色包为自包含程序，可能触发误报。"
 
-# Directory selection
-$dest = Select-InstallDir
-if (-not $dest) { Write-Log "用户取消（未选目录）"; exit 0 }
-if (-not (Test-InstallPath -Dir $dest)) { Write-Log "安装中止（目录不可写/受保护）"; exit 1 }
-Test-DiskSpace -Dir $dest | Out-Null
-Write-Log "安装目录: $dest"
+    # Directory selection
+    $dest = Select-InstallDir
+    if (-not $dest) { Write-Log "用户取消（未选目录）"; exit 0 }
+    if (-not (Test-InstallPath -Dir $dest)) { Write-Log "安装中止（目录不可写/受保护）"; exit 1 }
+    Test-DiskSpace -Dir $dest | Out-Null
+    Write-Log "安装目录: $dest"
 
-# Log file lives in the install dir from here on.
-New-Item -ItemType Directory -Path $dest -Force -ErrorAction SilentlyContinue | Out-Null
-$script:LogFile = Join-Path $dest "install.log"
+    # Log file lives in the install dir from here on.
+    New-Item -ItemType Directory -Path $dest -Force -ErrorAction SilentlyContinue | Out-Null
+    $script:LogFile = Join-Path $dest "install.log"
 
-# Step C — backend (hard dependency: abort on fail)
-if (-not (Invoke-Step "复制后端到安装目录" { Copy-Backend -Dest $dest })) {
-    Show-Error "安装失败" "后端复制失败，安装中止。`n详见: $($script:LogFile)"
+    # Step C — backend (hard dependency: abort on fail)
+    if (-not (Invoke-Step "复制后端到安装目录" { Copy-Backend -Dest $dest })) {
+        Show-Error "安装失败" "后端复制失败，安装中止。`n详见: $($script:LogFile)"
+        exit 1
+    }
+
+    # Surface .claude (settings.json + skills) and .memory right after install.
+    Invoke-Step "复制 .claude / .memory 到安装目录" { Copy-StateDirs -Dest $dest } | Out-Null
+
+    # Record the install dir in the registry so the NSIS uninstaller can find it.
+    try {
+        New-Item -Path "HKCU:\Software\AgentGrap" -Force | Out-Null
+        Set-ItemProperty -Path "HKCU:\Software\AgentGrap" -Name "InstallDir" -Value $dest
+        Write-Log "已记录安装目录到注册表: $dest"
+    } catch {
+        Write-Log "记录安装目录到注册表失败: $($_.Exception.Message)" "WARN"
+    }
+
+    # Steps D/E/F — soft dependencies (degrade, keep going)
+    $extOk = Invoke-Step "安装 VS Code 扩展" { Install-Extension }
+    $cfgOk = Invoke-Step "写入 backendPath 配置" { Set-BackendPath -Dest $dest }
+    $lnkOk = Invoke-Step "创建桌面快捷方式" { New-DesktopShortcut -Dest $dest }
+
+    # Step G — license activation hint (never auto-activate)
+    Show-Info "激活提示" "首次启动需要激活：`n`n1. 打开 AgentGrap 后会显示『机器码』`n2. 把机器码发给管理员换取 license`n3. 在激活界面粘贴 license 即可`n`n（每台电脑机器码唯一，需单独激活）"
+
+    # Summary
+    $lines = @("安装完成！","","后端目录: $dest","")
+    foreach ($r in $script:Results) {
+        $mark = if ($r.Ok) { "[OK]  " } else { "[!!]  " }
+        $lines += "$mark $($r.Name)" + $(if ($r.Detail) { " — $($r.Detail)" })
+    }
+    $lines += ""
+    if (-not $extOk) { $lines += "提示: 扩展未装上，但后端可用。可手动安装 vsix 或重跑安装器。" }
+    if (-not $cfgOk) { $lines += "提示: backendPath 未写入。请在 VS Code 设置里手动填 yourAgent.backendPath = $(Join-Path $dest 'AgentGrap.exe')" }
+    $lines += ""
+    $lines += "下一步: 打开 VS Code → 左侧葡萄图标（若装了扩展），或双击桌面快捷方式。"
+    Show-Info "AgentGrap 安装结果" ($lines -join "`n")
+
+    Write-Log "=== 安装结束 ==="
+    exit 0
+} catch {
+    # Top-level catch: any uncaught exception ends up here.
+    # Show a MessageBox so the user knows WHY it failed (nsExec hides stderr).
+    $errMsg  = $_.Exception.Message
+    $errStack = $_.ScriptStackTrace
+    Write-Log "=== 安装器异常退出 ===" "FAIL"
+    Write-Log "错误: $errMsg" "FAIL"
+    Write-Log "栈: $errStack" "FAIL"
+    try {
+        Show-Error "安装器异常" "安装过程中发生未预期错误：`n`n错误: $errMsg`n`n调用栈:`n$errStack`n`n日志: $($script:LogFile)"
+    } catch {
+        # MessageBox itself failed (e.g. System.Windows.Forms not available).
+        # Last resort: write to a crash file the user can find.
+        $crashFile = Join-Path $env:USERPROFILE "AgentGrap_install_crash.txt"
+        $crashMsg = "AgentGrap installer crash at $(Get-Date)`n`nError: $errMsg`n`nStack:`n$errStack"
+        Set-Content -LiteralPath $crashFile -Value $crashMsg -Encoding UTF8
+    }
     exit 1
 }
-
-# Surface .claude (settings.json + skills) and .memory right after install.
-Invoke-Step "复制 .claude / .memory 到安装目录" { Copy-StateDirs -Dest $dest } | Out-Null
-
-# Record the install dir in the registry so the NSIS uninstaller can find it.
-try {
-    New-Item -Path "HKCU:\Software\AgentGrap" -Force | Out-Null
-    Set-ItemProperty -Path "HKCU:\Software\AgentGrap" -Name "InstallDir" -Value $dest
-    Write-Log "已记录安装目录到注册表: $dest"
-} catch {
-    Write-Log "记录安装目录到注册表失败: $($_.Exception.Message)" "WARN"
-}
-
-# Steps D/E/F — soft dependencies (degrade, keep going)
-$extOk = Invoke-Step "安装 VS Code 扩展" { Install-Extension }
-$cfgOk = Invoke-Step "写入 backendPath 配置" { Set-BackendPath -Dest $dest }
-$lnkOk = Invoke-Step "创建桌面快捷方式" { New-DesktopShortcut -Dest $dest }
-
-# Step G — license activation hint (never auto-activate)
-Show-Info "激活提示" "首次启动需要激活：`n`n1. 打开 Your Agent 后会显示『机器码』`n2. 把机器码发给管理员换取 license`n3. 在激活界面粘贴 license 即可`n`n（每台电脑机器码唯一，需单独激活）"
-
-# Summary
-$lines = @("安装完成！","","后端目录: $dest","")
-foreach ($r in $script:Results) {
-    $mark = if ($r.Ok) { "[OK]  " } else { "[!!]  " }
-    $lines += "$mark $($r.Name)" + $(if ($r.Detail) { " — $($r.Detail)" })
-}
-$lines += ""
-if (-not $extOk) { $lines += "提示: 扩展未装上，但后端可用。可手动安装 vsix 或重跑安装器。" }
-if (-not $cfgOk) { $lines += "提示: backendPath 未写入。请在 VS Code 设置里手动填 yourAgent.backendPath = $(Join-Path $dest 'your-agent.exe')" }
-$lines += ""
-$lines += "下一步: 打开 VS Code → 左侧葡萄图标（若装了扩展），或双击桌面快捷方式。"
-Show-Info "Your Agent 安装结果" ($lines -join "`n")
-
-Write-Log "=== 安装结束 ==="
-exit 0

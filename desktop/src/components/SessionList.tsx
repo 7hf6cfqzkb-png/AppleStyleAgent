@@ -1,5 +1,5 @@
 import { AnimatePresence } from 'framer-motion'
-import { useSessionStore } from '../store'
+import { useSessionStore, useConfigStore } from '../store'
 import SessionItem from './SessionItem'
 
 interface Props {
@@ -10,11 +10,13 @@ interface Props {
 export default function SessionList({ sessionIds, compact }: Props) {
   const list = useSessionStore((s) => s.list)
   const activeId = useSessionStore((s) => s.activeId)
+  const workspaces = useConfigStore((s) => s.settings.workspaces)
 
-  // Filter to independent (no workspace) sessions unless explicit IDs given
+  // Show in standalone area if workspace is empty OR not in the manually
+  // created workspaces list (e.g. projectRoot / vscode folder = implicit).
   const filtered = sessionIds
     ? list.filter((s) => sessionIds.includes(s.id))
-    : list.filter((s) => !s.workspace)
+    : list.filter((s) => !s.workspace || !workspaces.includes(s.workspace))
 
   if (filtered.length === 0) return null
 

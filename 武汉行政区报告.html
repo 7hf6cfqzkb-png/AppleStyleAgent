@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>武汉市行政区划报告</title>
+<style>
+  :root {
+    --bg: #0f1419;
+    --card: #1a2028;
+    --accent: #2d6cdf;
+    --accent-soft: rgba(45, 108, 223, 0.15);
+    --text: #e6edf3;
+    --muted: #8b98a9;
+    --border: rgba(255, 255, 255, 0.08);
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: "PingFang SC", "Microsoft YaHei", -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.7;
+    padding: 48px 24px;
+  }
+  .container { max-width: 920px; margin: 0 auto; }
+  .hero {
+    background: linear-gradient(135deg, var(--accent-soft), transparent);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 40px 36px;
+    margin-bottom: 32px;
+  }
+  .hero h1 { font-size: 32px; font-weight: 700; margin-bottom: 12px; }
+  .hero .lead { color: var(--muted); font-size: 16px; }
+  .stat {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 8px;
+    margin-top: 20px;
+    padding: 10px 20px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+  }
+  .stat .num { font-size: 28px; font-weight: 700; color: var(--accent); }
+  .stat .label { color: var(--muted); font-size: 14px; }
+  .section { margin-bottom: 32px; }
+  .section h2 {
+    font-size: 20px;
+    margin-bottom: 16px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 12px;
+  }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px 18px;
+    transition: transform 0.15s ease, border-color 0.15s ease;
+  }
+  .card:hover { transform: translateY(-2px); border-color: var(--accent); }
+  .card .name { font-size: 16px; font-weight: 600; margin-bottom: 4px; }
+  .card .type { font-size: 12px; color: var(--accent); }
+  .card .desc { font-size: 13px; color: var(--muted); margin-top: 6px; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  th, td { padding: 12px 16px; text-align: left; border-bottom: 1px solid var(--border); }
+  th { background: rgba(255,255,255,0.03); color: var(--muted); font-weight: 600; font-size: 13px; }
+  td .tag {
+    display: inline-block;
+    padding: 2px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+  }
+  .tag.main { background: rgba(45,108,223,0.18); color: #6aa0ff; }
+  .tag.new { background: rgba(72,187,120,0.18); color: #6fdd9e; }
+  footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 40px; }
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="hero">
+    <h1>武汉市行政区划报告</h1>
+    <p class="lead">武汉市是湖北省省会、副省级市、超大城市，国家中心城市。长江与汉江在此交汇，将城市划分为武昌、汉口、汉阳三镇。</p>
+    <div class="stat">
+      <span class="num">13</span><span class="label">个市辖区</span>
+    </div>
+  </div>
+
+  <div class="section">
+    <h2>行政区总览</h2>
+    <div class="grid">
+      <div class="card"><div class="name">江岸区</div><div class="type">主城区</div><div class="desc">汉口核心，市政府驻地</div></div>
+      <div class="card"><div class="name">江汉区</div><div class="type">主城区</div><div class="desc">汉口商业金融中心</div></div>
+      <div class="card"><div class="name">硚口区</div><div class="type">主城区</div><div class="desc">汉口老城，商贸重地</div></div>
+      <div class="card"><div class="name">汉阳区</div><div class="type">主城区</div><div class="desc">工业与历史文化重镇</div></div>
+      <div class="card"><div class="name">武昌区</div><div class="type">主城区</div><div class="desc">湖北省政治中心，黄鹤楼所在</div></div>
+      <div class="card"><div class="name">青山区</div><div class="type">主城区</div><div class="desc">钢铁工业基地，武钢所在</div></div>
+      <div class="card"><div class="name">洪山区</div><div class="type">主城区</div><div class="desc">高校密集，科教重地</div></div>
+      <div class="card"><div class="name">东西湖区</div><div class="type">新城区</div><div class="desc">临空港经济开发区</div></div>
+      <div class="card"><div class="name">汉南区</div><div class="type">新城区</div><div class="desc">汽车产业，与沌口共建车谷</div></div>
+      <div class="card"><div class="name">蔡甸区</div><div class="type">新城区</div><div class="desc">中法生态示范城</div></div>
+      <div class="card"><div class="name">江夏区</div><div class="type">新城区</div><div class="desc">南大门，科教与制造业</div></div>
+      <div class="card"><div class="name">黄陂区</div><div class="type">新城区</div><div class="desc">面积最大，木兰文化之乡</div></div>
+      <div class="card"><div class="name">新洲区</div><div class="type">新城区</div><div class="desc">阳逻港，航运物流重地</div></div>
+    </div>
+  </div>
+
+  <div class="section">
+    <h2>分区分类明细</h2>
+    <table>
+      <thead>
+        <tr><th>区名</th><th>类别</th><th>所属区域</th><th>简要特征</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>江岸区</td><td><span class="tag main">主城区</span></td><td>汉口</td><td>市级行政中心</td></tr>
+        <tr><td>江汉区</td><td><span class="tag main">主城区</span></td><td>汉口</td><td>核心商圈与金融</td></tr>
+        <tr><td>硚口区</td><td><span class="tag main">主城区</span></td><td>汉口</td><td>传统商贸老城</td></tr>
+        <tr><td>汉阳区</td><td><span class="tag main">主城区</span></td><td>汉阳</td><td>工业与文旅</td></tr>
+        <tr><td>武昌区</td><td><span class="tag main">主城区</span></td><td>武昌</td><td>省政文教中心</td></tr>
+        <tr><td>青山区</td><td><span class="tag main">主城区</span></td><td>武昌</td><td>重工业基地</td></tr>
+        <tr><td>洪山区</td><td><span class="tag main">主城区</span></td><td>武昌</td><td>高校林立</td></tr>
+        <tr><td>东西湖区</td><td><span class="tag new">新城区</span></td><td>汉口</td><td>临空港经济</td></tr>
+        <tr><td>汉南区</td><td><span class="tag new">新城区</span></td><td>汉阳</td><td>汽车与智能制造</td></tr>
+        <tr><td>蔡甸区</td><td><span class="tag new">新城区</span></td><td>汉阳</td><td>生态新城</td></tr>
+        <tr><td>江夏区</td><td><span class="tag new">新城区</span></td><td>武昌</td><td>南部门户</td></tr>
+        <tr><td>黄陂区</td><td><span class="tag new">新城区</span></td><td>汉口</td><td>面积最大</td></tr>
+        <tr><td>新洲区</td><td><span class="tag new">新城区</span></td><td>武昌</td><td>阳逻深水港</td></tr>
+      </tbody>
+    </table>
+    <p style="color:var(--muted);font-size:13px;margin-top:12px;">
+      说明：另有武汉经济技术开发区（沌口）、东湖新技术开发区（光谷）、武汉化工区等功能区，
+      在行政上分属蔡甸、江夏、洪山等区，不单独计入 13 个行政区。
+    </p>
+  </div>
+
+  <footer>
+    武汉市行政区划报告 · 数据依据公开行政区划资料整理 · 生成于 2026-08-06
+  </footer>
+</div>
+</body>
+</html>

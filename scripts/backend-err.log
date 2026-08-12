@@ -1,0 +1,1243 @@
+INFO:     Started server process [22376]
+INFO:     Waiting for application startup.
+23:05:00 INFO  your_agent.service.app | Backend started; logs_dir=D:\Users\Documents\00_Workspace\31_Agents\03_Agents\python-agent-project\logs
+23:05:00 INFO  your_agent.core.win32_no_window | Installed CREATE_NO_WINDOW patch on loop.subprocess_exec
+23:05:00 INFO  your_agent.service.app | STT router mounted at /ws/stt
+23:06:40 INFO  your_agent.service.ws | WS prompt received: model=deepseek-v4-flash base_url=https://token-plan.cn-beijing.maas.aliyuncs.com/apps/anthropic api_key=None session_id=sess_mshnfm05
+23:06:40 INFO  your_agent.service.ws | auto mode picked model=deepseek-v4-pro for session sess_mshnfm05 (session-cached=False)
+23:06:40 INFO  your_agent.service.ws | WS config: model=deepseek-v4-pro base_url=https://token-plan.cn-beijing.maas.aliyuncs.com/apps/anthropic api_key=None
+23:06:40 INFO  your_agent.tools.registry | Loaded 2 user MCP server(s): ['browser', 'trace32']
+23:06:40 INFO  your_agent.tools.registry | SDK env (options.env): {'ANTHROPIC_AUTH_TOKEN': 'sk-sp-H....', 'ANTHROPIC_BASE_URL': 'https://token-plan.cn-beijing.maas.aliyuncs.com/apps/anthropic', 'ANTHROPIC_MODEL': 'deepseek-v4-pro', 'ANTHROPIC_DEFAULT_HAIKU_MODEL': 'deepseek-v4-flash', 'ANTHROPIC_DEFAULT_SONNET_MODEL': 'deepseek-v4-pro', 'ANTHROPIC_DEFAULT_OPUS_MODEL': 'glm-5.2', 'CLAUDE_CONFIG_DIR': 'D:\\Users\\Documents\\00_Workspace\\31_Agents\\03_Agents\\python-agent-project\\.claude'}
+23:06:40 INFO  your_agent.tools.registry | SDK model=deepseek-v4-pro (thinking_mode=auto) effort=None setting_sources=user,project,local
+23:06:40 INFO  claude_agent_sdk._internal.transport.subprocess_cli | Using bundled Claude Code CLI: D:\Users\Documents\00_Workspace\31_Agents\03_Agents\python-agent-project\.venv\Lib\site-packages\claude_agent_sdk\_bundled\claude.exe
+23:06:41 INFO  your_agent.service.models_router | set_active_agent=set
+23:06:41 INFO  your_agent.service.ws | agent create session=sess_mshnfm05 model=deepseek-v4-pro
+23:06:41 INFO  your_agent.service.ws | stream start session=sess_mshnfm05
+23:06:41 INFO  your_agent.service.ws | Auto-titled session sess_mshnfm05 -> 分别给我生成两份html文件，一个是武汉
+23:06:46 INFO  your_agent.core.hooks | PreToolUse: tool=WebSearch tool_use_id=toolu_22e8b6fc829141f08314b7e9
+23:06:46 INFO  your_agent.core.hooks | PreToolUse: tool=WebSearch tool_use_id=toolu_dcd11dfa83504d73a54ef7ca
+23:07:26 INFO  your_agent.core.hooks | PreToolUse: tool=Write tool_use_id=toolu_e025f85c28c04b7abec46327
+23:08:08 INFO  your_agent.core.hooks | PreToolUse: tool=Write tool_use_id=toolu_f45f58803d9c4aa5b138c831
+23:08:12 INFO  your_agent.service.ws | No [QUESTIONS] block in response for session sess_mshnfm05 — model worked directly
+23:08:12 INFO  your_agent.service.ws | stream done session=sess_mshnfm05 success=True
+23:24:21 INFO  your_agent.service.ws | WS prompt received: model=deepseek-v4-flash base_url=https://token-plan.cn-beijing.maas.aliyuncs.com/apps/anthropic api_key=None session_id=sess_mshnfm05
+23:24:21 INFO  your_agent.service.ws | auto mode picked model=deepseek-v4-pro for session sess_mshnfm05 (session-cached=False)
+23:24:21 INFO  your_agent.service.ws | WS config: model=deepseek-v4-pro base_url=https://token-plan.cn-beijing.maas.aliyuncs.com/apps/anthropic api_key=None
+23:24:21 INFO  your_agent.tools.registry | Loaded 2 user MCP server(s): ['browser', 'trace32']
+23:24:21 INFO  your_agent.tools.registry | SDK env (options.env): {'ANTHROPIC_AUTH_TOKEN': 'sk-sp-H....', 'ANTHROPIC_BASE_URL': 'https://token-plan.cn-beijing.maas.aliyuncs.com/apps/anthropic', 'ANTHROPIC_MODEL': 'deepseek-v4-pro', 'ANTHROPIC_DEFAULT_HAIKU_MODEL': 'deepseek-v4-flash', 'ANTHROPIC_DEFAULT_SONNET_MODEL': 'deepseek-v4-pro', 'ANTHROPIC_DEFAULT_OPUS_MODEL': 'glm-5.2', 'CLAUDE_CONFIG_DIR': 'D:\\Users\\Documents\\00_Workspace\\31_Agents\\03_Agents\\python-agent-project\\.claude'}
+23:24:21 INFO  your_agent.tools.registry | SDK model=deepseek-v4-pro (thinking_mode=auto) effort=None setting_sources=user,project,local
+23:24:21 INFO  claude_agent_sdk._internal.transport.subprocess_cli | Using bundled Claude Code CLI: D:\Users\Documents\00_Workspace\31_Agents\03_Agents\python-agent-project\.venv\Lib\site-packages\claude_agent_sdk\_bundled\claude.exe
+23:24:22 INFO  your_agent.service.models_router | set_active_agent=set
+23:24:22 INFO  your_agent.service.ws | agent create session=sess_mshnfm05 model=deepseek-v4-pro
+23:24:22 INFO  your_agent.service.ws | stream start session=sess_mshnfm05
+23:24:29 INFO  your_agent.core.hooks | PreToolUse: tool=WebSearch tool_use_id=toolu_5bd99226041c47838134d131
+23:24:29 INFO  your_agent.core.hooks | PreToolUse: tool=WebSearch tool_use_id=toolu_132d6fc6fa2f46239c5f5cea
+23:24:40 INFO  your_agent.core.hooks | PreToolUse: tool=WebSearch tool_use_id=toolu_e45319d6057d4b87bb45cf10
+23:25:26 INFO  your_agent.core.hooks | PreToolUse: tool=Write tool_use_id=toolu_38b353827461420ca035efa3
+23:26:16 INFO  your_agent.core.hooks | PreToolUse: tool=Write tool_use_id=toolu_2171cbe5c6304c628cd7ef91
+23:26:29 INFO  your_agent.service.ws | No [QUESTIONS] block in response for session sess_mshnfm05 — model worked directly
+23:26:29 INFO  your_agent.service.ws | stream done session=sess_mshnfm05 success=True
+23:28:03 INFO  your_agent.service.ws | agent destroy session=sess_mshnfm05 reason=ws_disconnect
+23:28:03 INFO  your_agent.service.models_router | set_active_agent=clear
+23:37:09 INFO  your_agent.service.models_router | set_active_agent=clear
+23:37:09 INFO  your_agent.service.models_router | set_active_agent=clear
+23:37:11 INFO  your_agent.service.ws | agent destroy session=sess_mshnfm05 reason=ws_disconnect
+23:37:11 INFO  your_agent.service.models_router | set_active_agent=clear
+23:37:41 INFO  your_agent.service.models_router | set_active_agent=clear
+23:37:41 INFO  your_agent.service.models_router | set_active_agent=clear
+23:37:51 INFO  your_agent.service.models_router | set_active_agent=clear
+23:37:51 INFO  your_agent.service.models_router | set_active_agent=clear
+23:38:01 INFO  your_agent.service.models_router | set_active_agent=clear
+23:38:01 INFO  your_agent.service.models_router | set_active_agent=clear
+23:38:39 INFO  your_agent.service.models_router | set_active_agent=clear
+23:38:39 INFO  your_agent.service.models_router | set_active_agent=clear
+00:21:32 INFO  your_agent.service.models_router | set_active_agent=clear
+00:21:45 INFO  your_agent.service.ws | WS prompt received: model=deepseek-v4-flash base_url=https://token-plan.cn-beijing.maas.aliyuncs.com/apps/anthropic api_key=None session_id=sess_mshnfm05
+00:21:45 INFO  your_agent.service.ws | auto mode picked model=deepseek-v4-pro for session sess_mshnfm05 (session-cached=False)
+00:21:45 INFO  your_agent.service.ws | WS config: model=deepseek-v4-pro base_url=https://token-plan.cn-beijing.maas.aliyuncs.com/apps/anthropic api_key=None
+00:21:45 INFO  your_agent.tools.registry | Loaded 2 user MCP server(s): ['browser', 'trace32']
+00:21:45 INFO  your_agent.tools.registry | SDK env (options.env): {'ANTHROPIC_AUTH_TOKEN': 'sk-sp-H....', 'ANTHROPIC_BASE_URL': 'https://token-plan.cn-beijing.maas.aliyuncs.com/apps/anthropic', 'ANTHROPIC_MODEL': 'deepseek-v4-pro', 'ANTHROPIC_DEFAULT_HAIKU_MODEL': 'deepseek-v4-flash', 'ANTHROPIC_DEFAULT_SONNET_MODEL': 'deepseek-v4-pro', 'ANTHROPIC_DEFAULT_OPUS_MODEL': 'glm-5.2', 'CLAUDE_CONFIG_DIR': 'D:\\Users\\Documents\\00_Workspace\\31_Agents\\03_Agents\\python-agent-project\\.claude'}
+00:21:45 INFO  your_agent.tools.registry | SDK model=deepseek-v4-pro (thinking_mode=auto) effort=None setting_sources=user,project,local
+00:21:45 INFO  claude_agent_sdk._internal.transport.subprocess_cli | Using bundled Claude Code CLI: D:\Users\Documents\00_Workspace\31_Agents\03_Agents\python-agent-project\.venv\Lib\site-packages\claude_agent_sdk\_bundled\claude.exe
+00:21:46 INFO  your_agent.service.models_router | set_active_agent=set
+00:21:46 INFO  your_agent.service.ws | agent create session=sess_mshnfm05 model=deepseek-v4-pro
+00:21:46 INFO  your_agent.service.ws | stream start session=sess_mshnfm05
+00:21:53 INFO  your_agent.core.hooks | PreToolUse: tool=WebSearch tool_use_id=toolu_33ec8db182584884be6247c5
+00:21:53 INFO  your_agent.core.hooks | PreToolUse: tool=WebSearch tool_use_id=toolu_f3fcd4248ddb4c26a4fa9fbc
+00:22:11 INFO  your_agent.core.hooks | PreToolUse: tool=WebSearch tool_use_id=toolu_37384e6f9066437295c89034
+00:23:52 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=toolu_2b99092af6214689a7acd91f
+00:24:18 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=toolu_b6470f35da3d4d91b09bf0ec
+00:24:24 INFO  your_agent.service.ws | No [QUESTIONS] block in response for session sess_mshnfm05 — model worked directly
+00:24:24 INFO  your_agent.service.ws | stream done session=sess_mshnfm05 success=True
+00:46:35 INFO  your_agent.service.models_router | set_active_agent=clear
+00:52:12 INFO  your_agent.service.ws | WS prompt received: model=deepseek-v4-pro base_url=https://api.deepseek.com/anthropic api_key=None session_id=sess_mshnfm05
+00:52:12 INFO  your_agent.service.ws | auto mode picked model=claude-sonnet-4-6[1M] for session sess_mshnfm05 (session-cached=False)
+00:52:12 INFO  your_agent.service.ws | WS config: model=claude-sonnet-4-6[1M] base_url=https://api.deepseek.com/anthropic api_key=None
+00:52:12 INFO  your_agent.tools.registry | Loaded 2 user MCP server(s): ['browser', 'trace32']
+00:52:12 INFO  your_agent.tools.registry | SDK env (options.env): {'ANTHROPIC_AUTH_TOKEN': 'sk-405f5...', 'ANTHROPIC_BASE_URL': 'https://api.deepseek.com/anthropic', 'ANTHROPIC_MODEL': 'claude-sonnet-4-6[1M]', 'ANTHROPIC_DEFAULT_HAIKU_MODEL': 'claude-haiku-4-5', 'ANTHROPIC_DEFAULT_SONNET_MODEL': 'claude-sonnet-4-6[1M]', 'ANTHROPIC_DEFAULT_OPUS_MODEL': 'claude-opus-4-8[1M]', 'CLAUDE_CONFIG_DIR': 'D:\\Users\\Documents\\00_Workspace\\31_Agents\\03_Agents\\python-agent-project\\.claude'}
+00:52:12 INFO  your_agent.tools.registry | SDK model=claude-sonnet-4-6[1M] (thinking_mode=auto) effort=None setting_sources=user,project,local
+00:52:12 INFO  claude_agent_sdk._internal.transport.subprocess_cli | Using bundled Claude Code CLI: D:\Users\Documents\00_Workspace\31_Agents\03_Agents\python-agent-project\.venv\Lib\site-packages\claude_agent_sdk\_bundled\claude.exe
+00:52:14 INFO  your_agent.service.models_router | set_active_agent=set
+00:52:14 INFO  your_agent.service.ws | agent create session=sess_mshnfm05 model=claude-sonnet-4-6[1M]
+00:52:14 INFO  your_agent.service.ws | stream start session=sess_mshnfm05
+00:52:30 INFO  your_agent.core.hooks | PreToolUse: tool=WebSearch tool_use_id=call_00_jbvCHASG8Xi2r1WqDATf1015
+00:52:30 INFO  your_agent.core.hooks | PreToolUse: tool=WebSearch tool_use_id=call_01_ugSZIxyYUrEgw0JU6dSI6241
+00:52:38 INFO  your_agent.core.hooks | PreToolUse: tool=WebFetch tool_use_id=call_00_bmCDY2HWhoF76EGFsba02968
+00:52:41 INFO  your_agent.core.hooks | PreToolUse: tool=WebFetch tool_use_id=call_00_KOK2JcUA6T5Vd51bd2HS1347
+00:53:45 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_UwKy2VqhgTODwy06yGmo7956
+00:53:51 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_00_rPZ9qOzzsQALnQ907EuF7655
+00:53:51 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_01_S0U963kFZv1zl71uVlaJ2816
+00:54:11 ERROR your_agent.service.ws | Unexpected stream error for session sess_mshnfm05: 
+Traceback (most recent call last):
+  File "D:\Users\Documents\00_Workspace\31_Agents\03_Agents\python-agent-project\.venv\Lib\site-packages\starlette\websockets.py", line 86, in send
+    await self._send(message)
+  File "D:\Users\Documents\00_Workspace\31_Agents\03_Agents\python-agent-project\.venv\Lib\site-packages\starlette\_exception_handler.py", line 39, in sender
+    await send(message)
+  File "D:\Users\Documents\00_Workspace\31_Agents\03_Agents\python-agent-project\.venv\Lib\site-packages\uvicorn\protocols\websockets\websockets_sansio_impl.py", line 436, in send
+    raise ClientDisconnected()
+uvicorn.protocols.utils.ClientDisconnected
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "D:\Users\Documents\00_Workspace\31_Agents\03_Agents\python-agent-project\your_agent\service\ws.py", line 655, in ws_chat
+    success = await _stream_and_forward(agent, prompt_text, session_id)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\Users\Documents\00_Workspace\31_Agents\03_Agents\python-agent-project\your_agent\service\ws.py", line 386, in _stream_and_forward
+    full_text, stopped = await _drain_stream(agent, augmented_prompt, session_id)
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\Users\Documents\00_Workspace\31_Agents\03_Agents\python-agent-project\your_agent\service\ws.py", line 335, in _drain_stream
+    await websocket.send_json(
+  File "D:\Users\Documents\00_Workspace\31_Agents\03_Agents\python-agent-project\.venv\Lib\site-packages\starlette\websockets.py", line 176, in send_json
+    await self.send({"type": "websocket.send", "text": text})
+  File "D:\Users\Documents\00_Workspace\31_Agents\03_Agents\python-agent-project\.venv\Lib\site-packages\starlette\websockets.py", line 89, in send
+    raise WebSocketDisconnect(code=1006)
+starlette.websockets.WebSocketDisconnect
+00:54:11 INFO  your_agent.service.ws | stream done session=sess_mshnfm05 success=False
+00:54:17 INFO  your_agent.service.models_router | set_active_agent=clear
+00:54:17 INFO  your_agent.service.ws | agent destroy session=sess_mshnfm05 reason=exception
+00:54:17 ERROR your_agent.service.ws | WebSocket error: Cannot call "send" once a close message has been sent.
+Traceback (most recent call last):
+  File "D:\Users\Documents\00_Workspace\31_Agents\03_Agents\python-agent-project\your_agent\service\ws.py", line 745, in ws_chat
+    await websocket.send_json(done_msg)
+  File "D:\Users\Documents\00_Workspace\31_Agents\03_Agents\python-agent-project\.venv\Lib\site-packages\starlette\websockets.py", line 176, in send_json
+    await self.send({"type": "websocket.send", "text": text})
+  File "D:\Users\Documents\00_Workspace\31_Agents\03_Agents\python-agent-project\.venv\Lib\site-packages\starlette\websockets.py", line 98, in send
+    raise RuntimeError('Cannot call "send" once a close message has been sent.')
+RuntimeError: Cannot call "send" once a close message has been sent.
+00:54:17 INFO  your_agent.service.models_router | set_active_agent=clear
+00:54:25 INFO  your_agent.service.ws | WS prompt received: model=deepseek-v4-pro base_url=https://api.deepseek.com/anthropic api_key=None session_id=sess_mshnfm05
+00:54:25 INFO  your_agent.service.ws | auto mode picked model=claude-sonnet-4-6[1M] for session sess_mshnfm05 (session-cached=False)
+00:54:25 INFO  your_agent.service.ws | WS config: model=claude-sonnet-4-6[1M] base_url=https://api.deepseek.com/anthropic api_key=None
+00:54:25 INFO  your_agent.tools.registry | Loaded 2 user MCP server(s): ['browser', 'trace32']
+00:54:25 INFO  your_agent.tools.registry | SDK env (options.env): {'ANTHROPIC_AUTH_TOKEN': 'sk-4c2b8...', 'ANTHROPIC_BASE_URL': 'https://api.deepseek.com/anthropic', 'ANTHROPIC_MODEL': 'claude-sonnet-4-6[1M]', 'ANTHROPIC_DEFAULT_HAIKU_MODEL': 'claude-haiku-4-5', 'ANTHROPIC_DEFAULT_SONNET_MODEL': 'claude-sonnet-4-6[1M]', 'ANTHROPIC_DEFAULT_OPUS_MODEL': 'claude-opus-4-8[1M]', 'CLAUDE_CONFIG_DIR': 'D:\\Users\\Documents\\00_Workspace\\31_Agents\\03_Agents\\python-agent-project\\.claude'}
+00:54:25 INFO  your_agent.tools.registry | SDK model=claude-sonnet-4-6[1M] (thinking_mode=auto) effort=None setting_sources=user,project,local
+00:54:25 INFO  claude_agent_sdk._internal.transport.subprocess_cli | Using bundled Claude Code CLI: D:\Users\Documents\00_Workspace\31_Agents\03_Agents\python-agent-project\.venv\Lib\site-packages\claude_agent_sdk\_bundled\claude.exe
+00:54:27 INFO  your_agent.service.models_router | set_active_agent=set
+00:54:27 INFO  your_agent.service.ws | agent create session=sess_mshnfm05 model=claude-sonnet-4-6[1M]
+00:54:27 INFO  your_agent.service.ws | stream start session=sess_mshnfm05
+00:54:39 INFO  your_agent.core.hooks | PreToolUse: tool=WebSearch tool_use_id=call_00_qEujVCftksV4dOuZTL0v4548
+00:54:39 INFO  your_agent.core.hooks | PreToolUse: tool=WebSearch tool_use_id=call_01_sBpIvUjCvz7Af89H2Gf65629
+00:55:03 INFO  your_agent.core.hooks | PreToolUse: tool=Glob tool_use_id=call_00_SqlqBtSD6fa1tmpjERST4220
+00:55:05 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_00_ET_Tr0IJMdPHZHeSsxaoMKa0536
+00:55:05 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_01_ET_MOcFdti3vCd65Ca3MpHM3554
+00:55:18 INFO  your_agent.service.ws | No [QUESTIONS] block in response for session sess_mshnfm05 — model worked directly
+00:55:18 INFO  your_agent.service.ws | stream done session=sess_mshnfm05 success=True
+00:55:31 INFO  your_agent.service.ws | WS prompt received: model=deepseek-v4-pro base_url=https://api.deepseek.com/anthropic api_key=None session_id=sess_mshnfm05
+00:55:31 INFO  your_agent.service.ws | auto mode picked model=claude-sonnet-4-6[1M] for session sess_mshnfm05 (session-cached=True)
+00:55:31 INFO  your_agent.service.ws | WS config: model=claude-sonnet-4-6[1M] base_url=https://api.deepseek.com/anthropic api_key=None
+00:55:31 INFO  your_agent.service.ws | stream start session=sess_mshnfm05
+00:55:34 INFO  your_agent.core.hooks | PreToolUse: tool=mcp__browser__browser_navigate tool_use_id=call_00_4LIPoZqtW4GKO36MJ1vs4696
+00:55:38 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_Q7yljOGf3NomZNJ5oSMY1418
+00:55:46 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_zbNYXhZhmVJ7IpJk8D7f0342
+00:55:48 INFO  your_agent.service.models_router | stop requested session=sess_mshnfm05
+00:55:48 INFO  your_agent.service.models_router | set_active_agent=clear
+00:55:48 INFO  your_agent.service.models_router | subprocess killed session=sess_mshnfm05
+00:55:48 ERROR claude_agent_sdk._internal.query | Fatal error in message reader: Command failed with exit code 1 (exit code: 1)
+Error output: Check stderr output for details
+00:55:48 INFO  your_agent.service.ws | Stream aborted by stop for session sess_mshnfm05: Command failed with exit code 1 (exit code: 1)
+Error output: Check stderr output for details
+00:55:48 INFO  your_agent.service.ws | stream done session=sess_mshnfm05 success=False
+00:55:48 INFO  your_agent.service.models_router | set_active_agent=clear
+00:55:48 INFO  your_agent.service.ws | agent destroy session=sess_mshnfm05 reason=stop
+00:55:48 INFO  your_agent.service.models_router | stop requested session=sess_mshnfm05
+00:55:48 INFO  your_agent.service.models_router | set_active_agent=clear
+00:56:26 INFO  your_agent.service.models_router | set_active_agent=clear
+00:57:47 INFO  your_agent.service.models_router | set_active_agent=clear
+00:59:50 INFO  your_agent.service.models_router | set_active_agent=clear
+01:12:05 INFO  your_agent.service.models_router | set_active_agent=clear
+01:14:45 INFO  your_agent.service.ws | WS prompt received: model=deepseek-v4-pro base_url=https://api.deepseek.com/anthropic api_key=None session_id=sess_mshrc9qj
+01:14:45 INFO  your_agent.service.ws | auto mode picked model=claude-sonnet-4-6[1M] for session sess_mshrc9qj (session-cached=False)
+01:14:45 INFO  your_agent.service.ws | WS config: model=claude-sonnet-4-6[1M] base_url=https://api.deepseek.com/anthropic api_key=None
+01:14:45 INFO  your_agent.tools.registry | Loaded 2 user MCP server(s): ['browser', 'trace32']
+01:14:45 INFO  your_agent.tools.registry | SDK env (options.env): {'ANTHROPIC_AUTH_TOKEN': 'sk-4c2b8...', 'ANTHROPIC_BASE_URL': 'https://api.deepseek.com/anthropic', 'ANTHROPIC_MODEL': 'claude-sonnet-4-6[1M]', 'ANTHROPIC_DEFAULT_HAIKU_MODEL': 'claude-haiku-4-5', 'ANTHROPIC_DEFAULT_SONNET_MODEL': 'claude-sonnet-4-6[1M]', 'ANTHROPIC_DEFAULT_OPUS_MODEL': 'claude-opus-4-8[1M]', 'CLAUDE_CONFIG_DIR': 'D:\\Users\\Documents\\00_Workspace\\31_Agents\\03_Agents\\python-agent-project\\.claude'}
+01:14:45 INFO  your_agent.tools.registry | SDK model=claude-sonnet-4-6[1M] (thinking_mode=auto) effort=None setting_sources=user,project,local
+01:14:45 INFO  claude_agent_sdk._internal.transport.subprocess_cli | Using bundled Claude Code CLI: D:\Users\Documents\00_Workspace\31_Agents\03_Agents\python-agent-project\.venv\Lib\site-packages\claude_agent_sdk\_bundled\claude.exe
+01:14:45 WARNING your_agent.service.ws | Title summarization failed, will use prefix: HTTP Error 400: Bad Request
+01:14:45 INFO  your_agent.service.ws | Auto-titled session sess_mshrc9qj -> 分别给我生成两份html文件，一个是武汉
+01:14:46 INFO  your_agent.service.models_router | set_active_agent=set
+01:14:46 INFO  your_agent.service.ws | agent create session=sess_mshrc9qj model=claude-sonnet-4-6[1M]
+01:14:46 INFO  your_agent.service.ws | stream start session=sess_mshrc9qj
+01:15:02 INFO  your_agent.core.hooks | PreToolUse: tool=WebSearch tool_use_id=call_00_K2scV7BZwiZiuGBPU0tG8826
+01:15:03 INFO  your_agent.core.hooks | PreToolUse: tool=WebSearch tool_use_id=call_01_YCQyQcw0uHierf1T9MJu1272
+01:15:53 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_qFMdJlflwjR5JZh3N0ke3149
+01:16:00 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_00_MoPzU2LvFIOOH9WEBsWh7004
+01:16:00 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_01_XzrmhahFWx8MUTWR9e586488
+01:16:22 INFO  your_agent.core.hooks | PreToolUse: tool=WebSearch tool_use_id=call_00_cQCIc8z4MWQKHKX6UDt71447
+01:16:49 INFO  your_agent.core.hooks | PreToolUse: tool=Write tool_use_id=call_00_sddXO4jlbhWMuXmgE0yR9793
+01:17:07 INFO  your_agent.core.hooks | PreToolUse: tool=Write tool_use_id=call_00_ET_M1ExgKBQ4ITtnkaTbxLh7970
+01:17:10 INFO  your_agent.core.hooks | PreToolUse: tool=mcp__browser__browser_navigate tool_use_id=call_00_OTUc7kd3BFJW33HOgOWV9889
+01:17:14 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_hv4Vqt6CjCsQm4ldyCAt7365
+01:17:21 INFO  your_agent.service.ws | No [QUESTIONS] block in response for session sess_mshrc9qj — model worked directly
+01:17:21 INFO  your_agent.service.ws | stream done session=sess_mshrc9qj success=True
+01:25:11 INFO  your_agent.service.ws | agent destroy session=sess_mshnfm05 reason=ws_disconnect
+01:25:11 INFO  your_agent.service.models_router | set_active_agent=clear
+01:29:05 INFO  your_agent.service.models_router | set_active_agent=clear
+01:30:23 INFO  your_agent.service.models_router | set_active_agent=clear
+01:30:23 INFO  your_agent.service.models_router | set_active_agent=clear
+01:31:19 INFO  your_agent.service.models_router | set_active_agent=clear
+01:35:51 INFO  your_agent.service.models_router | set_active_agent=clear
+01:35:51 INFO  your_agent.service.models_router | set_active_agent=clear
+01:36:53 INFO  your_agent.service.models_router | set_active_agent=clear
+01:36:53 INFO  your_agent.service.models_router | set_active_agent=clear
+Exception ignored in: <function _ProactorBasePipeTransport.__del__ at 0x000001B6988E3EC0>
+Traceback (most recent call last):
+  File "C:\Users\user001\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\asyncio\proactor_events.py", line 116, in __del__
+    _warn(f"unclosed transport {self!r}", ResourceWarning, source=self)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\user001\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\asyncio\proactor_events.py", line 80, in __repr__
+    info.append(f'fd={self._sock.fileno()}')
+                      ^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\user001\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\asyncio\windows_utils.py", line 102, in fileno
+    raise ValueError("I/O operation on closed pipe")
+ValueError: I/O operation on closed pipe
+01:37:15 INFO  your_agent.service.models_router | set_active_agent=clear
+01:37:15 INFO  your_agent.service.models_router | set_active_agent=clear
+01:38:08 INFO  your_agent.service.models_router | set_active_agent=clear
+01:39:36 INFO  your_agent.service.models_router | set_active_agent=clear
+01:42:02 INFO  your_agent.service.models_router | set_active_agent=clear
+01:42:02 INFO  your_agent.service.models_router | set_active_agent=clear
+01:43:11 INFO  your_agent.service.models_router | set_active_agent=clear
+01:47:49 INFO  your_agent.service.models_router | set_active_agent=clear
+01:47:49 INFO  your_agent.service.models_router | set_active_agent=clear
+01:49:26 INFO  your_agent.service.models_router | set_active_agent=clear
+01:50:57 INFO  your_agent.service.models_router | set_active_agent=clear
+01:52:40 INFO  your_agent.service.models_router | set_active_agent=clear
+01:59:39 INFO  your_agent.service.ws | agent destroy session=sess_mshrc9qj reason=ws_disconnect
+01:59:39 INFO  your_agent.service.models_router | set_active_agent=clear
+02:02:30 INFO  your_agent.service.models_router | set_active_agent=clear
+02:05:51 INFO  your_agent.service.models_router | set_active_agent=clear
+02:05:51 INFO  your_agent.service.models_router | set_active_agent=clear
+02:05:51 INFO  your_agent.service.models_router | set_active_agent=clear
+09:31:15 INFO  your_agent.service.models_router | set_active_agent=clear
+09:31:17 INFO  your_agent.service.models_router | set_active_agent=clear
+09:31:17 INFO  your_agent.service.models_router | set_active_agent=clear
+09:31:23 INFO  your_agent.service.models_router | set_active_agent=clear
+09:38:46 INFO  your_agent.service.models_router | set_active_agent=clear
+09:42:58 INFO  your_agent.service.ws | WS prompt received: model=deepseek-v4-pro base_url=https://api.deepseek.com/anthropic api_key=None session_id=sess_msia5who
+09:42:58 INFO  your_agent.service.ws | auto mode picked model=claude-opus-4-8[1M] for session sess_msia5who (session-cached=False)
+09:42:58 INFO  your_agent.service.ws | WS config: model=claude-opus-4-8[1M] base_url=https://api.deepseek.com/anthropic api_key=None
+09:42:58 INFO  your_agent.tools.registry | Loaded 2 user MCP server(s): ['browser', 'trace32']
+09:42:58 INFO  your_agent.tools.registry | SDK env (options.env): {'ANTHROPIC_AUTH_TOKEN': 'sk-405f5...', 'ANTHROPIC_BASE_URL': 'https://api.deepseek.com/anthropic', 'ANTHROPIC_MODEL': 'claude-opus-4-8[1M]', 'ANTHROPIC_DEFAULT_HAIKU_MODEL': 'claude-haiku-4-5', 'ANTHROPIC_DEFAULT_SONNET_MODEL': 'claude-sonnet-4-6[1M]', 'ANTHROPIC_DEFAULT_OPUS_MODEL': 'claude-opus-4-8[1M]', 'CLAUDE_CONFIG_DIR': 'D:\\Users\\Documents\\00_Workspace\\31_Agents\\03_Agents\\python-agent-project\\.claude'}
+09:42:58 INFO  your_agent.tools.registry | SDK model=claude-opus-4-8[1M] (thinking_mode=auto) effort=None setting_sources=user,project,local
+09:42:58 INFO  claude_agent_sdk._internal.transport.subprocess_cli | Using bundled Claude Code CLI: D:\Users\Documents\00_Workspace\31_Agents\03_Agents\python-agent-project\.venv\Lib\site-packages\claude_agent_sdk\_bundled\claude.exe
+09:42:58 WARNING your_agent.service.ws | Title summarization failed, will use prefix: HTTP Error 400: Bad Request
+09:42:58 INFO  your_agent.service.ws | Auto-titled session sess_msia5who -> gitlab-review-orches
+09:43:01 INFO  your_agent.service.models_router | set_active_agent=set
+09:43:01 INFO  your_agent.service.ws | agent create session=sess_msia5who model=claude-opus-4-8[1M]
+09:43:01 INFO  your_agent.service.ws | stream start session=sess_msia5who
+09:43:09 INFO  your_agent.core.hooks | PreToolUse: tool=Skill tool_use_id=call_00_zifpiphyyrtVADtbGqwT1941
+09:43:25 INFO  your_agent.core.hooks | PreToolUse: tool=mcp__gitlab__get_merge_request tool_use_id=call_00_t3MjgEr7BOar96bvEPxJ7805
+09:43:25 INFO  your_agent.core.hooks | PreToolUse: tool=Glob tool_use_id=call_01_4hPRfkT2OpfrSzKmKXWr3475
+09:43:25 INFO  your_agent.core.hooks | PreToolUse: tool=Glob tool_use_id=call_02_BlkLfkA0Xt5OhWYmcOp07982
+09:43:26 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_03_yNo09zv72K4Wi4fCt2zW4166
+09:43:37 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_00_x1egJhDmQXnoQDcxAJmw9935
+09:43:38 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_01_ZbiAKffQAVvKBZCeMNlN7648
+09:43:38 INFO  your_agent.core.hooks | PreToolUse: tool=Glob tool_use_id=call_02_hx6OwgICWZFOAtzdWcTT3658
+09:43:38 INFO  your_agent.core.hooks | PreToolUse: tool=Glob tool_use_id=call_03_c4lnAm02p7jfZOnTkA3E3831
+09:43:49 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_00_4ByMomK20reLCQInJdNo9085
+09:43:50 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_01_HNvgoiVn4FpjzilcO0sb6374
+09:43:51 INFO  your_agent.core.hooks | PreToolUse: tool=WebFetch tool_use_id=call_02_xuteJiDxDLyTzrRK7wMi4613
+09:44:03 INFO  your_agent.core.hooks | PreToolUse: tool=Glob tool_use_id=call_00_BdP4KoLUtGu3zazAUQO92129
+09:44:04 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_01_DDS7cWBxIY7DqJFH1uPJ1151
+09:44:04 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_02_cO5MpcDuQwTbveb6rDMm5524
+09:44:05 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_03_RKM3PgQUX8I2uxQ87yTY5504
+09:44:29 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_00_JL89qoRqvM5rLGXKJ6CA3384
+09:44:30 INFO  your_agent.core.hooks | PreToolUse: tool=Glob tool_use_id=call_01_PTIFnGf1Kz01wWpNoweP3082
+09:44:30 INFO  your_agent.core.hooks | PreToolUse: tool=Glob tool_use_id=call_02_QWRjq8hJMWEQ4wcooXdz4888
+09:44:31 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_03_DOqZvrxxE3t5YoSsBfcF6425
+09:45:00 INFO  your_agent.service.ws | Parsed 2 questions for session sess_msia5who: ['检测到 R1 审阅已完成（16条findings，SHA=8daa9c1e，MR未更新）。如何继续？', 'GitLab token 未配置。如何提供？']
+09:45:00 INFO  your_agent.service.ws | Asking question 1/2 for session sess_msia5who
+09:45:00 INFO  your_agent.service.ws | ASK_USER sent: question='检测到 R1 审阅已完成（16条findings，SHA=8daa9c1e，MR未更新）。如何继续？' options=2 multi=False
+09:45:26 INFO  your_agent.service.ws | ASK_USER response: selected=['重启 R2']
+09:45:26 INFO  your_agent.service.ws | Asking question 2/2 for session sess_msia5who
+09:45:26 INFO  your_agent.service.ws | ASK_USER sent: question='GitLab token 未配置。如何提供？' options=2 multi=False
+09:45:32 INFO  your_agent.service.ws | ASK_USER response: selected=['我提供token']
+09:45:32 INFO  your_agent.service.ws | Feeding 2 answers (0 skipped) back for session sess_msia5who
+09:45:37 INFO  your_agent.service.ws | stream done session=sess_msia5who success=True
+09:45:59 INFO  your_agent.service.ws | WS prompt received: model=deepseek-v4-pro base_url=https://api.deepseek.com/anthropic api_key=None session_id=sess_msia5who
+09:45:59 INFO  your_agent.service.ws | auto mode picked model=claude-opus-4-8[1M] for session sess_msia5who (session-cached=True)
+09:45:59 INFO  your_agent.service.ws | WS config: model=claude-opus-4-8[1M] base_url=https://api.deepseek.com/anthropic api_key=None
+09:45:59 INFO  your_agent.service.ws | stream start session=sess_msia5who
+09:46:09 INFO  your_agent.core.hooks | PreToolUse: tool=Glob tool_use_id=call_00_EdVdxAw4nGKB2iMWvcHh6289
+09:46:10 INFO  your_agent.core.hooks | PreToolUse: tool=Glob tool_use_id=call_01_CdUGUbckPt1eFnBDdjk20285
+09:46:13 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_00_6sJFaydDEyx3JoCxJLe87491
+09:46:14 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_01_A5NS0gC2BelQtF9v9EqQ0391
+09:46:21 INFO  your_agent.core.hooks | PreToolUse: tool=mcp__gitlab__get_merge_request tool_use_id=call_00_6zOicFl9hLSGCf0AWFpp9678
+09:46:26 INFO  your_agent.core.hooks | PreToolUse: tool=Grep tool_use_id=call_00_Twn7rMQYwbqLEK0aQkzY3292
+09:46:26 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_01_IxE5YsThMXaUWwTuGX2y0404
+09:46:33 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_00_KQ8DCYejZ3nc6UguCtnp7530
+09:46:34 INFO  your_agent.core.hooks | PreToolUse: tool=Grep tool_use_id=call_01_VoZjt5S41VCDuGMYC26a2413
+09:46:39 INFO  your_agent.core.hooks | PreToolUse: tool=Grep tool_use_id=call_00_iPkzovrmuwxm7B1hwOfx6250
+09:46:42 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_00_O8d3AuRaPm8b9QDRq70v2755
+09:47:00 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_Sbsw2cGlxpqOUTRBIWrB2345
+09:47:12 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_bvtyIVQxfd0xH9JBG5hs1071
+09:47:16 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_01_Hr5Zn3LDgl35kmUAALf75583
+09:47:27 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_SKcMiUpsmB0PuT49FpNj9823
+09:47:43 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_CdIB01dgOuNrQOv9Yb2i0253
+09:47:45 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_01_hXdNUEm2oNA9udW6RoF17149
+09:47:50 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_St5E8T7Uup4Vne0qWrzc8971
+09:47:52 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_01_Rxg9aRh4JMPDGFtZr1V09589
+09:47:59 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_bvEFgaVygQEmD4mHAp9L0586
+09:48:21 INFO  your_agent.core.hooks | PreToolUse: tool=TaskCreate tool_use_id=call_00_Gukr3fzbxYsv6NraDOcJ9389
+09:48:25 INFO  your_agent.core.hooks | PreToolUse: tool=TaskUpdate tool_use_id=call_00_LRz85wTYfsqJnmhey3VM4890
+09:48:36 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_KVKCwllkAImaOBpc0sFq9104
+09:49:03 INFO  your_agent.core.hooks | PreToolUse: tool=Agent tool_use_id=call_00_kb4GcoBWpJOC3OwLK9KU5656
+09:49:06 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_AMrFXfpJq9ZBL6fuxYYu0203
+09:49:06 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_01_VrWxEAAu3SurOLla5b4t0684
+09:49:09 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_ET_267O0qu5c77OKyQStdbO1222
+09:49:11 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_ET_l25mponq6OJxYXbwNwl40594
+09:49:13 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_ET_eccAvKju6qclJodVzqo11397
+09:49:16 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_ocWQWHREoK3PBotwlG9q2919
+09:49:17 INFO  your_agent.core.hooks | PreToolUse: tool=Agent tool_use_id=call_01_bhCClJwDXR2JGdyc2Uok7454
+09:49:19 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_o9kPRGZujGYXCdqitFbq4203
+09:49:19 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_cZzM0uecgJi7CP7GlviQ8142
+09:49:22 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_SPKcM51MFY6FEwensrjh9747
+09:49:23 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_FGhGKHaRRNvxkA4Z2YBe7310
+09:49:25 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_00_ET_MlvxKFSHMjdZXpiVo2J13288
+09:49:25 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_pMGVWS5xEuLjFUD0HwOn0076
+09:49:28 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_ET_RoUFKHqLzvBNxAvc2Qir1697
+09:49:28 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_PAvFtggb7JLlWwiTavAY3867
+09:49:31 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_M4fi2ORi7hu5Y5JRvvMp3571
+09:49:31 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_ET_PR64UI9hS94pCUc4Y6B80904
+09:49:32 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_00_ET_l7C8QkTqkCIdqTmmOQv44263
+09:49:34 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_00_mUEFXLkdOgjNfv9EMcwv4975
+09:49:36 INFO  your_agent.core.hooks | PreToolUse: tool=Agent tool_use_id=call_02_IkmPgle3NeQRVJPDQIZd0881
+09:49:40 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_00_nvh3dOZhtmKmmAcIXCK69556
+09:49:41 INFO  your_agent.core.hooks | PreToolUse: tool=Skill tool_use_id=call_00_qLjwzkB1RcovCd1AjZzc2602
+09:49:42 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_01_OoaaBoZloDs6e5R1TFKp0601
+09:49:42 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_00_ET_IIFMO4XbD86y5PYcUeTG8112
+09:49:43 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_00_ET_kn1Qmlvc0RXHgCd23Rlo9760
+09:49:44 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_gB2az6QBr2iCMaxkXe986080
+09:49:44 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_WiVPwZclyf9XgwuQAsac8206
+09:49:45 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_01_34YTnt730vYnVLNKkKZc0814
+09:49:46 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_gD2IsySnOFccvkqDoBeI7719
+09:49:48 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_1RDFtqcRcYfe4KpjqrMs1450
+09:49:49 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_01_gipRybnhk8C7x8qzooKU8998
+09:49:49 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_ET_mh1cCoyvFQyomUg6YuGU1082
+09:49:52 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_sGKUMEsBWvMrowDTyY964491
+09:49:52 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_ET_YZXmPSyXqNhTgIve5tcq5201
+09:49:54 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_SsCq1jMaFaRVb1LCVDD23152
+09:49:54 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_dIBQ6C9wCjQPGjEAikew4979
+09:49:55 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_ZPLYU42mDUirx1XSu8Tu6020
+09:49:58 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_1y9TsWijzqlh46z2TrUY4338
+09:49:59 INFO  your_agent.core.hooks | PreToolUse: tool=Write tool_use_id=call_00_wgPmdJhkbC1jerojl9iG7325
+09:50:02 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_ET_WieoDQ61tBA7R4Pvg5m09488
+09:50:04 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_00_7ili4XOiHTUdaUfNqY9c0654
+09:50:06 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_LTvQBCpZIHcj7RyuEQOD5097
+09:50:08 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_Mi8gGDGClrdjXb5UKm9d6364
+09:50:10 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_01_dG0urLc9bOQQpmI16EbH8452
+09:50:11 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_00_VyK2QeZrrrje2MpjEb3w2194
+09:50:16 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_hZZfpLGNt05t9g8TbEYt5083
+09:50:16 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_01_mj2Cqc44RPpAH5mHQwgQ0555
+09:50:22 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_9zpnqmfEP6jtizBor01n6377
+09:50:23 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_01_YL1v2siUFqwpMgDsW2281226
+09:50:25 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_00_ET_ek62emW6PByfICGu2SPF9551
+09:50:26 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_01_ET_4nsninPpt5XltG5uzWlP4623
+09:50:33 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_jyrk86vPch7MNdzk1FaJ1679
+09:50:45 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_3f86sllB241jzucaCcFA3011
+09:50:59 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_GDvY9r0jf4kGhkXzOJ3m2132
+09:51:00 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_01_fyjYKZau1Mzng5iI4kcs4159
+09:51:02 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_00_ET_SGV3QH3GYKhKRWvWwwRg3352
+09:51:02 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_01_ET_SzjtyN6ojLeX4wxi1laH6053
+09:51:28 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_4eOtwbI2yQIgYp8rdOKn1662
+09:51:32 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_TGvmJBoa1D12JX49uvQN3075
+09:51:34 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_j6BStShGHiDyJdIF8hmS5936
+09:51:35 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_H6PSNZSpWFErzxrfeByF2128
+09:51:36 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_01_4U9KgbYOYQrhxgky8pzf5742
+09:51:38 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_00_ET_AuzwedGZ06y6PwpgEHcw0125
+09:51:40 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_5wwDxRwdIxQSEvkVKBPd6879
+09:51:43 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_FBTqGrR6DoYoMaPL6odp3714
+09:51:45 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_00_qXnVrT61PT0aqPG763aM1612
+09:51:53 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_CbAZicPFWKxxsqqtlhze6067
+09:51:58 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_ET_Av7AT1hQiBVezFxAoqwZ5921
+09:52:07 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_ET_jI1bc6OduVliHB1uv60j8876
+09:52:10 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_YxW9RK6CRXkS7J5yLWgQ3641
+09:52:12 INFO  your_agent.core.hooks | PreToolUse: tool=Write tool_use_id=call_00_CR6Ftr8D79QGtyb7Rk0X0516
+09:52:13 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_00_q969HuRKrOCCnmwK4fiM7599
+09:52:14 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_avUsbBFJOe2tP7OeyXlk4512
+09:52:15 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_31MqbLwF6WBVBXrEsEUa6504
+09:52:20 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_yUQZbOXzytJeLpxmjIHC1092
+09:52:21 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_kIlzLoNfNQENA6PYKoaQ9060
+09:52:22 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_jaJfcwTjjW2aD3VRYPcK1713
+09:52:23 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_ET_TSeYzUG36Fq0PFKshIUf0703
+09:52:25 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_01_jISW9ApYGxvAaZCtdn0r2880
+09:52:25 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_KZupIxRwdKxKIJ7uNSIk1181
+09:52:26 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_u5z6KaPCFmBmbXz5Wh2v0028
+09:52:26 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_01_d6xQ16Imt8kT4jYOTvwT2292
+09:52:29 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_TXRHVf6hx1argSUDSiX76980
+09:52:29 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_noYdg7AEUzDCUsnZPuLM3128
+09:52:32 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_68nVRdghUsCqCzkhrhSI4187
+09:52:35 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_wSQzJ854xQVIJiAAjxH57026
+09:52:38 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_svq03O3e73bhXzPVbREd8986
+09:52:42 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_106vXwNFWRGQcBx7kGYZ2816
+09:52:43 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_5kzHLiXs680cda5SqSdL9613
+09:52:46 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_zSRrcjy9KRlQvktCKMrT5599
+09:52:48 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_oCqylT7JGYBA7FV8LblD4083
+09:52:48 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_01_2eHZ136mUhcwbViwexPf9575
+09:53:04 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_qUxGHQl9lDWgFBmvlzb04481
+09:53:08 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_pI0sflmVRGIoC2yyLI656094
+09:53:14 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_zGznp2N8qCNQv0NZ4KZi8851
+09:53:17 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_hYVljYc9E1CNwVpkkpdu9021
+09:53:21 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_xmjNUdRXFJd12PiPzknt3303
+09:53:24 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_gIKNgCJxcLf8DGjXWVUs8131
+09:53:25 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_01_juo5mlkU8Df4IguAq9my1344
+09:53:29 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_CkmsqPwJsZIGuebkPQSF1238
+09:53:31 INFO  your_agent.core.hooks | PreToolUse: tool=Write tool_use_id=call_00_D6OjnjIHxhOz485usobv6810
+09:53:41 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_PH35JAjAmU9ZGeqVyO4x7271
+09:53:45 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_ykSLGRtlu9i4FBURaiec3978
+09:53:55 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_QJexp9j2MalxmY2NNEZO8606
+09:54:01 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_bX4JcEemFPEyxMafTJfB0765
+09:54:07 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_TVEyM8fPHSNKylutMJ9Z7970
+09:54:15 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_uC1HPpSkjMS7Io9mIPe75854
+09:54:20 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_PqePlJvTIhsD0sJd6BYu9208
+09:54:31 INFO  your_agent.core.hooks | PreToolUse: tool=Write tool_use_id=call_00_ET_u2CYji2HyMr3z50GJK4s8180
+09:54:34 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_M9FCv9gVat3m4mqkZHB79025
+09:54:36 INFO  your_agent.core.hooks | PreToolUse: tool=Write tool_use_id=call_00_z1fXhkPXN5lMaucFseMN1922
+09:54:40 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_jrXaaVCM9EA7nieQt8Zw2494
+09:54:45 INFO  your_agent.service.ws | No [QUESTIONS] block in response for session sess_msia5who — model worked directly
+09:54:45 INFO  your_agent.service.ws | stream done session=sess_msia5who success=True
+09:54:59 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_j2184ChPNdTldqAhjnb17894
+10:13:25 INFO  your_agent.service.ws | agent destroy session=sess_msia5who reason=ws_disconnect
+10:13:25 INFO  your_agent.service.models_router | set_active_agent=clear
+10:14:44 INFO  your_agent.service.ws | WS prompt received: model=deepseek-v4-pro base_url=https://api.deepseek.com/anthropic api_key=None session_id=sess_msia5who
+10:14:44 INFO  your_agent.service.ws | auto mode picked model=claude-haiku-4-5 for session sess_msia5who (session-cached=False)
+10:14:44 INFO  your_agent.service.ws | WS config: model=claude-haiku-4-5 base_url=https://api.deepseek.com/anthropic api_key=None
+10:14:44 INFO  your_agent.tools.registry | Loaded 2 user MCP server(s): ['browser', 'trace32']
+10:14:44 INFO  your_agent.tools.registry | SDK env (options.env): {'ANTHROPIC_AUTH_TOKEN': 'sk-405f5...', 'ANTHROPIC_BASE_URL': 'https://api.deepseek.com/anthropic', 'ANTHROPIC_MODEL': 'claude-haiku-4-5', 'ANTHROPIC_DEFAULT_HAIKU_MODEL': 'claude-haiku-4-5', 'ANTHROPIC_DEFAULT_SONNET_MODEL': 'claude-sonnet-4-6[1M]', 'ANTHROPIC_DEFAULT_OPUS_MODEL': 'claude-opus-4-8[1M]', 'CLAUDE_CONFIG_DIR': 'D:\\Users\\Documents\\00_Workspace\\31_Agents\\03_Agents\\python-agent-project\\.claude'}
+10:14:44 INFO  your_agent.tools.registry | SDK model=claude-haiku-4-5 (thinking_mode=auto) effort=None setting_sources=user,project,local
+10:14:44 INFO  claude_agent_sdk._internal.transport.subprocess_cli | Using bundled Claude Code CLI: D:\Users\Documents\00_Workspace\31_Agents\03_Agents\python-agent-project\.venv\Lib\site-packages\claude_agent_sdk\_bundled\claude.exe
+10:14:46 INFO  your_agent.service.models_router | set_active_agent=set
+10:14:46 INFO  your_agent.service.ws | agent create session=sess_msia5who model=claude-haiku-4-5
+10:14:46 INFO  your_agent.service.ws | stream start session=sess_msia5who
+10:14:50 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_00_67oqsKIMbccSavSK5BPc4739
+10:14:50 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_01_FdNuQuMmgDWeQi62SIjW1257
+10:14:51 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_02_KBwqD8IieAr6w6htSSGt4658
+10:14:53 INFO  your_agent.core.hooks | PreToolUse: tool=Glob tool_use_id=call_00_ZRE8WkLHKOHhf47ft5QB6248
+10:14:53 INFO  your_agent.core.hooks | PreToolUse: tool=Glob tool_use_id=call_01_6d6Hve41dUgBbrUJqdZD3994
+10:14:56 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_kPqEZmKeTnIPuVrW3Och7065
+10:14:59 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_01_mIDGR0al3LBq9Q6aoNYW7793
+10:14:59 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_02_uNGAp5DucuOpkl8QfcGl1367
+10:15:01 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_ynAH8GOXt87mniJA8xWT2770
+10:15:02 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_01_3FBkmXMrtKmzSStEpZ9y8358
+10:15:04 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_00_4D6BkZ4q5hBxDil1HvYw9795
+10:15:04 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_01_NbxHztlRPx5zLsRQAYCz8204
+10:15:05 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_02_QWnLWZKFVBwUaDCP9qOc8475
+10:15:10 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_3U8srarQOjhLyGxlc09R7674
+10:15:11 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_01_9j5Yd5P1YEB5yk9Bl81p0350
+10:15:28 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_00_rzZdS9uotZTqcE1TUiWs1648
+10:15:28 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_01_csTDyKiwQnfm6c47tjdp1146
+10:15:34 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_BObEpRQOoWCU1uGbKKxN2669
+10:15:34 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_01_ZM6H8DI8DWEeN1m5tHk95815
+10:15:37 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_7dH9bfomuAr2C2UbqU5I8908
+10:15:40 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_mdcOAGNpU3DbziLvMyxF5223
+10:15:40 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_01_eOeFGrjL6R0BS1zDvDKk7026
+10:15:45 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_o7or3ZVac3lpdZyha9A64475
+10:15:49 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_G3h8KPmxQEdJ4NmSpqnz4426
+10:15:54 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_tiyNVdB5vgpfOlKhqgx38082
+10:16:02 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_00_Qe8CpaBkRKPwpiYpKNbE2273
+10:16:02 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_01_iUdjWZ0ghCzWu5pln6kZ6452
+10:16:09 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_dww8rythOFhNteWEa5V49789
+10:16:15 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_wDGoo6WeTpQJ1oM0JTxB7290
+10:16:21 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_uAKVHMSAWBuT8U0eP8Ge6493
+10:16:23 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_00_IEXhRb4Yxefc0GGtVOUV8813
+10:16:25 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_01_16UVylOQHI2AtGFIgY6f8914
+10:16:30 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_aGwoo6xHNGl1V9InGjrx7641
+10:16:40 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_WInxIdqYFR68mr8Jcoty6901
+10:16:40 INFO  your_agent.service.models_router | set_active_agent=clear
+10:16:47 INFO  your_agent.core.hooks | PreToolUse: tool=Skill tool_use_id=call_00_fpbuY9ABdFWzRLH26RqD4714
+10:17:20 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_FaAyc7pty8dLck2ZLEnM4264
+10:17:41 INFO  your_agent.core.hooks | PreToolUse: tool=mcp__gitlab__get_merge_request tool_use_id=call_00_xAfMkk26FsOqyH6XhVMv2130
+10:17:41 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_01_5mg8K1DTyViaQPOJa1bc7614
+10:17:45 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_zAYtsmgRqXn1e4W3fxl50543
+10:17:47 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_00_dALZNdk1R3NrNejWxXDU9442
+10:17:48 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_01_riklKgBkj3GBgTQNx1qB9730
+10:17:51 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_CRRAxeRzRolNvkuMqvar1841
+10:18:06 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_AojMR9WT9GIe6uluRjXG1437
+10:18:21 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_7jtTSCEw9xFQOdFZPi435293
+10:18:36 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_00_28USeSmx1P4cuTR2RoJa5501
+10:18:57 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_NuYrkzYELXTMn0L9twYB2140
+10:18:58 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_01_8NsjY3EJ5Lc9m94TnQPJ3937
+10:19:07 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_TTC2hkJzutKEyoLTAWYp4102
+10:19:17 INFO  your_agent.core.hooks | PreToolUse: tool=TaskCreate tool_use_id=call_00_1wdD24kHEUPgHvAU2mvG3118
+10:19:18 INFO  your_agent.core.hooks | PreToolUse: tool=TaskCreate tool_use_id=call_01_LJxNSwYc1cFaWgcyoRF62171
+10:19:19 INFO  your_agent.core.hooks | PreToolUse: tool=TaskCreate tool_use_id=call_02_B9ZVm8QaWItsF23I4l332144
+10:19:19 INFO  your_agent.core.hooks | PreToolUse: tool=TaskCreate tool_use_id=call_03_jGi1o1A6HALWxhvdYV8m3012
+10:19:20 INFO  your_agent.core.hooks | PreToolUse: tool=TaskCreate tool_use_id=call_04_lFwYnI4ZQs8ltQOcvxDr9219
+10:19:21 INFO  your_agent.core.hooks | PreToolUse: tool=TaskCreate tool_use_id=call_05_WDcwf7WdKj2IzPg3UndN3313
+10:19:23 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_00_ET_1dtejlTqMVX99vR6iyU64360
+10:19:34 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_00_ix5YSjxrgnxXfHczJBrA1825
+10:19:37 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_ET_P0IXaynlPh1zfmXjoaW49295
+10:19:41 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_ET_gf7vyYwhuyiMjnfF9Dux9049
+10:19:45 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_ET_NfwR9o2QHas5986winLf6823
+10:19:47 INFO  your_agent.core.hooks | PreToolUse: tool=TaskUpdate tool_use_id=call_00_ET_ha2wqIrLBKAjAZfchLYR5951
+10:19:57 INFO  your_agent.core.hooks | PreToolUse: tool=Agent tool_use_id=call_00_ET_lGB1HsyT74Iglvb64V7r4734
+10:20:00 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_bdggCdNCpVtFMtOA7lfs4270
+10:20:01 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_01_8y3faEmz2H81NjEj2vVZ1057
+10:20:02 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_00_FitZ7cGwOpq9klVL7iGG9155
+10:20:03 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_01_WgiDrPC7FI436mTWuaj30675
+10:20:04 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_00_Ktg0HZ1tNzcr2QYB8uNM8165
+10:20:04 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_01_f51FXrgaUF2a3VMFhjJa7140
+10:20:06 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_00_97rmhYOSZRcvCqGoWNuw8884
+10:20:07 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_01_Cyaiv8hNAbdhywdyvLy08956
+10:20:07 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_02_2avxwPBMJxnb0sSxKMll5156
+10:20:07 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_03_2AGs8rkTfjqDOCxZ6Acg9318
+10:20:08 INFO  your_agent.core.hooks | PreToolUse: tool=Agent tool_use_id=call_01_ET_bfoHh8gVY1HUT4yCigLQ6055
+10:20:09 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_00_o7NPEwWJvpqGZLqOqbSd1623
+10:20:09 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_01_z54iSqs4fetvfq57hUMu1237
+10:20:10 INFO  your_agent.core.hooks | PreToolUse: tool=TaskUpdate tool_use_id=call_00_ET_4QgECD4aJJgcbhe41bHC5424
+10:20:10 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_02_ae6omyBZotNhuIOly4Vl6795
+10:20:10 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_jD9tu9v27GLYyclxCZB64181
+10:20:10 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_03_oS7ypFndH5DxgyutDZOF6297
+10:20:10 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_01_pQQvuV9HTlZOP8x1ZOK32163
+10:20:10 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_04_GZATwd8wxFpEdNedV10r7328
+10:20:11 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_05_O2ahtUvMMEELKMwYu3J44721
+10:20:12 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_00_nWupboPKnICkCKDTMJUc1015
+10:20:12 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_01_Q7Wo4UioMid8hQxULEbB7958
+10:20:13 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_ET_O03Vb9WXebDPssoPKmix5088
+10:20:14 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_00_YED9Ykh0cwzD7UkxRZJl1081
+10:20:14 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_01_kPi5Y9HWesQODlno0H744536
+10:20:16 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_ET_j0zmVckNsqQz0N1EAXvh9210
+10:20:17 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_01_ET_k4dLD1oSJCEHqLB3dOvh9940
+10:20:18 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_02_ET_fMdDXQjttt0mYhDR3udW4093
+10:20:18 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_00_q3MCUYoh4WlBFjBmb4lo5266
+10:20:20 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_00_rJqewhZx4455ZS0Y4BRP0169
+10:20:21 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_ET_eLfslXlTttnMLDSMPw6E2477
+10:20:22 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_01_ET_nFojLBg7iChwJSmgyGHF6882
+10:20:22 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_02_ET_BnLH810awbuOSSvADNsr4417
+10:20:25 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_ET_7wzceltU3kOmPlXjjjpx0904
+10:20:26 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_01_ET_13gZVgBVKLq8t8RNrVBd2388
+10:20:26 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_00_qD784ROYpRFdM9nTEOuB9739
+10:20:27 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_01_N3MsYiUh1zEmpHhAhbrN4898
+10:20:27 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_02_ET_wF1Q4v0RgxSZX5QDIls44389
+10:20:27 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_03_ET_aRytBuPOWHKbfMtW31yk4140
+10:20:31 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_ET_N0YtXTFFYoRpUcN7ZA5W7025
+10:20:34 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_ET_5Af04dMGdwRIPwtXuslu2766
+10:20:38 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_ET_ldJVjMtNDWmsP8U8SpwA2535
+10:20:44 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_ET_iQuucZfY9ldSocfB2JJ50500
+10:20:47 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_ET_3O7a77VD9Wq2ZcNsU9uT1845
+10:20:51 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_ET_vxfwZ78wxEVzhI9hl9GZ7887
+10:20:54 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_ET_gVVdQJ5RrTIm0VjQh5so1957
+10:20:58 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_ET_52JVHW31uZZIlezw6pyj1679
+10:21:03 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_ET_gc344awf3WfHeGqusG2k9023
+10:21:04 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_00_oyoromNvz6xURzsohNTs7306
+10:21:05 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_01_tjySwveQ3Uuntv5ZspXH5034
+10:21:05 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_ET_McaPyiCUN3SiFsyZSKIT7574
+10:21:05 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_02_t4ZMsT34zYhKlf9is9GE8004
+10:21:08 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_AQ5HMR8NkIh9qEDLGcKf8708
+10:21:09 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_01_3baDbAGWy4RUnlJzyE4d0408
+10:21:10 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_ET_s1PUGvylCCbPGW4YTHq86157
+10:21:13 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_ET_wCzhPZTT132iNI7drOEt6971
+10:21:17 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_ET_u7EO5ppWnsTG9n7PIo2o9997
+10:21:19 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_00_pIsgH99RLCyIWvWseWvB8448
+10:21:19 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_01_8gZP5T3Y0iuF2K6JcjY67248
+10:21:20 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_02_Kx43VeZskBNOIxF4U6Dz0431
+10:21:20 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_03_orG1gLTWN9CLk803I4QP4216
+10:21:21 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_ET_53G826IyulIHJ0eLWmv04657
+10:21:24 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_ET_HSdHOGLAGNypCiAYjSFq2721
+10:21:28 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_ET_mAWrAm73Lr5E8bf4nyY60436
+10:21:32 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_ET_ADWm7A8D9TaJHj3mMIdR6987
+10:21:35 INFO  your_agent.core.hooks | PreToolUse: tool=TaskUpdate tool_use_id=call_00_ET_rZYRtEKPZT4GmlybC7H26974
+10:21:38 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_ET_THKJbA6sDEoLcTy2vT2C2811
+10:21:42 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_ET_aZNPUCc1kBmInMWE5PIM0349
+10:21:45 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_ET_D7TA5n14nEWSlqouhja99398
+10:21:49 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_ET_B6De3zUm1VPWjKcTaeim0256
+10:21:53 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_ET_sUZjnd7PXu48Q68ASYFJ9867
+10:21:56 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_ET_LRHWDlwexnMABXoiFay88990
+10:22:01 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_ET_tztoDXug1Wl36z6fLcav5458
+10:22:01 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_oxK0z90o8ZNYLYaLw5l06582
+10:22:03 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_00_SBLjHvrbexuVxRCArMQF0143
+10:22:03 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_01_IWPSSQzJ8gGAg3Dwm3Hi6878
+10:22:03 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_02_RezSHqoJ4UIFdq5QTxPk8891
+10:22:05 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_00_1ikknD2eVqRUCOScGto63480
+10:22:05 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_ET_9Z3MZCAhUCBTzQYQ15ch2465
+10:22:05 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_01_hKbiBssToNxbHQOEZBve7359
+10:22:05 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_02_Z2ymOjUwWJxt4ClvbNnf7661
+10:22:14 INFO  your_agent.core.hooks | PreToolUse: tool=Write tool_use_id=call_00_ET_dSrLHSZf4BnOb8XCQkK66668
+10:22:16 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_00_QSpPaaNGKPpUTJo4moMY9229
+10:22:17 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_01_pOFWqgWH7X2y8UBvT2f10723
+10:22:17 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_02_nc9clIz9STbSMdZy2TjS6839
+10:22:17 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_03_UniYAdyhirP4MiacJRGV3974
+10:22:18 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_04_x3hotieFkiegptG7zNsl5016
+10:22:18 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_ET_WepueyvRFuorTcxYD8ju5652
+10:22:22 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_ET_cwN7931VI4Pme9AB4QPk1364
+10:22:25 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_ET_Wl5qRD5RLhkLH6HBlwtH3675
+10:22:28 INFO  your_agent.core.hooks | PreToolUse: tool=TaskOutput tool_use_id=call_00_ET_nreBHWfhKpKpYvDBH0kP5018
+10:22:36 INFO  your_agent.core.hooks | PreToolUse: tool=Grep tool_use_id=call_00_kCyoC01cI6iuHx5S4yrq8202
+10:22:36 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_01_FZEnlrmbbNk85Syujfex2587
+10:22:36 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_02_YDsBLBBZ0NGSW1umEkED3387
+10:22:50 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_asFxMXa5VQjLP9pwV0tw3761
+10:23:07 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_90cygsubhKKDpJnyBqjc4244
+10:23:09 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_01_ucZN2n3z8hKagjpzf7MR6606
+10:23:17 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_OSRsgL5621360Ctfegz29256
+10:23:18 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_01_oOtFRkZjzfyuT8R1r2WE2485
+10:23:29 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_imUOVDDdG7ErivylYJQo8687
+10:23:30 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_01_6CyPvy7Ov2209GN8kKHx7297
+10:23:30 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_02_wUJ6p2HWz3srVh9Ot4VR3369
+10:23:33 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_ET_ljKN2gm6RuYh6mI08xQl9364
+10:23:33 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_01_ET_35V6siBOjJdoyRljPP0Y1345
+10:23:34 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_02_ET_rRIbe8gGfb0Qd134JvU56447
+10:23:37 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_ET_ZzlPC2gaXDAiuKR5rDju9215
+10:23:38 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_01_ET_RUBXFDBB2cSslmCP15WM0995
+10:23:39 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_02_ET_SVE1SDwCcCrNIWIlPwYN4997
+10:23:42 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_uIH6wcTWQsQPyRu623Y39722
+10:23:43 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_01_mCSnb1MnAh9zswBB1Wi16556
+10:23:44 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_02_mqjA2qNGce1xsEXGgO8l3697
+10:23:48 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_hwfd1NKmkt5z9s6i8d446158
+10:23:49 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_01_jUPadjUdGGFSrnlon6EK4740
+10:23:49 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_02_jZkCtICyPk5vnwSnxlp72310
+10:24:01 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_PJIGPIjOKSjFZbZjacVl7267
+10:24:05 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_ET_zHBJ9yrVhujelp5l4Yaz1399
+10:24:08 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_ET_Oa3sHwPMDZK0HKD8QXZO2996
+10:24:15 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_yWFZpRCZBS10eHiSovwH4547
+10:25:12 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_bJk7lhjJZssOlmHLd8tL9577
+10:25:13 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_01_1CDQydUELW3bO2YXr2Qi7843
+10:25:30 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_2sqixBuDW805aQyhs5YL3237
+10:26:44 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_sib1Y64e1Lt36VCt1iBx4500
+10:26:46 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_L0Hf9nD31GztICuQkc6D8979
+10:26:47 INFO  your_agent.service.ws | stream done session=sess_msia5who success=False
+10:26:52 INFO  your_agent.service.models_router | set_active_agent=clear
+10:26:52 INFO  your_agent.service.ws | agent destroy session=sess_msia5who reason=agent_error
+10:44:10 INFO  your_agent.service.models_router | set_active_agent=clear
+16:32:42 INFO  your_agent.service.models_router | set_active_agent=clear
+16:32:42 INFO  your_agent.service.models_router | set_active_agent=clear
+17:16:50 INFO  your_agent.service.models_router | set_active_agent=clear
+17:22:43 INFO  your_agent.service.models_router | set_active_agent=clear
+17:24:14 INFO  your_agent.service.ws | WS prompt received: model=deepseek-v4-pro base_url=https://api.deepseek.com/anthropic api_key=None session_id=sess_msiqn3ce
+17:24:14 INFO  your_agent.service.ws | auto mode picked model=claude-opus-4-8[1M] for session sess_msiqn3ce (session-cached=False)
+17:24:14 INFO  your_agent.service.ws | WS config: model=claude-opus-4-8[1M] base_url=https://api.deepseek.com/anthropic api_key=None
+17:24:14 INFO  your_agent.tools.registry | Loaded 2 user MCP server(s): ['browser', 'trace32']
+17:24:14 INFO  your_agent.tools.registry | SDK env (options.env): {'ANTHROPIC_AUTH_TOKEN': 'sk-405f5...', 'ANTHROPIC_BASE_URL': 'https://api.deepseek.com/anthropic', 'ANTHROPIC_MODEL': 'claude-opus-4-8[1M]', 'ANTHROPIC_DEFAULT_HAIKU_MODEL': 'claude-haiku-4-5', 'ANTHROPIC_DEFAULT_SONNET_MODEL': 'claude-sonnet-4-6[1M]', 'ANTHROPIC_DEFAULT_OPUS_MODEL': 'claude-opus-4-8[1M]', 'CLAUDE_CONFIG_DIR': 'D:\\Users\\Documents\\00_Workspace\\31_Agents\\03_Agents\\python-agent-project\\.claude'}
+17:24:14 INFO  your_agent.tools.registry | SDK model=claude-opus-4-8[1M] (thinking_mode=auto) effort=None setting_sources=user,project,local
+17:24:14 INFO  claude_agent_sdk._internal.transport.subprocess_cli | Using bundled Claude Code CLI: D:\Users\Documents\00_Workspace\31_Agents\03_Agents\python-agent-project\.venv\Lib\site-packages\claude_agent_sdk\_bundled\claude.exe
+17:24:14 WARNING your_agent.service.ws | Title summarization failed, will use prefix: HTTP Error 400: Bad Request
+17:24:14 INFO  your_agent.service.ws | Auto-titled session sess_msiqn3ce -> gitlab-review-orches
+17:24:16 INFO  your_agent.service.models_router | set_active_agent=set
+17:24:16 INFO  your_agent.service.ws | agent create session=sess_msiqn3ce model=claude-opus-4-8[1M]
+17:24:16 INFO  your_agent.service.ws | stream start session=sess_msiqn3ce
+17:24:22 INFO  your_agent.core.hooks | PreToolUse: tool=Skill tool_use_id=call_00_olvz4XcdbADZg2blJzgz7362
+17:24:29 INFO  your_agent.core.hooks | PreToolUse: tool=mcp__gitlab__get_merge_request tool_use_id=call_00_5sap7F0iWQnfAOabj6qs6848
+17:24:30 INFO  your_agent.core.hooks | PreToolUse: tool=mcp__gitlab__get_mr_diff tool_use_id=call_01_esDSidFSCDwmPd8k8MU41538
+17:24:34 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_00_gJHMgKkhJVRh7Rpveze53968
+17:24:34 INFO  your_agent.core.hooks | PreToolUse: tool=Glob tool_use_id=call_01_MCWg4Ek1XjZQg4YU27oS9196
+17:24:42 INFO  your_agent.core.hooks | PreToolUse: tool=Grep tool_use_id=call_00_rVXD2KgmlwXRRF22Aq1A1027
+17:24:42 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_01_c43pDxD6tHArIHS9vx0L8569
+17:24:49 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_4vzkzv3eqHG6fY8lOaiQ4855
+17:24:54 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_01_b5tpGvT9L9PlhTG6wRPr4787
+17:25:12 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_244fRJyevmPSUcbVnb4t1192
+17:25:15 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_01_6PDhyNgjnoMFCevtv1998283
+17:25:20 INFO  your_agent.core.hooks | PreToolUse: tool=Glob tool_use_id=call_00_uIWUukNed10s8hdvN3CK8865
+17:25:21 INFO  your_agent.core.hooks | PreToolUse: tool=Skill tool_use_id=call_01_JZ2xKkRudQKd6UF5nI042718
+17:25:26 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_00_0WdwjgwoKVaeWRu5TpdB3146
+17:25:44 INFO  your_agent.core.hooks | PreToolUse: tool=Skill tool_use_id=call_00_bEMEQbTZuRJ2axwgD2U68398
+17:26:06 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_Cjc24GVFVwuC9MgCtxz52413
+17:26:12 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_01_vwWniMbqbJMDlcqhczd86054
+17:26:28 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_GMznjuCIngyMrTc8Mo991995
+17:26:33 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_01_xByUAbq3eoyjpGkKtltb4674
+17:26:38 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_02_gt1yONKLexhO39xmsMef3424
+17:26:44 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_00_oGr8vYeGaeZPwvuQAgLu5224
+17:26:45 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_01_2IMqqDHAW02qY3IxzlIr1464
+17:26:46 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_02_U1XOxn0zQ9dn3VxyX6qO3520
+17:26:49 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_00_sHXDqe8Min8OB5wq9A1Q6340
+17:26:50 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_01_ZqOfvuIowvSs5jIklQJO0867
+17:26:50 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_02_BTqzlzbzayVGvoJysiwz8279
+17:27:58 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_00_tyVnb3z0sxVMGom1byFw9194
+17:27:59 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_01_s73hSFlms2VJwvAzbkqG7676
+17:28:00 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_02_1OOz1ep70UDAFCXIu1sE7752
+17:28:05 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_00_cmaO7IzJ1rolDxyTBkdH4161
+17:28:05 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_01_eKYW28l2a2zFtS4m8oOq4503
+17:28:07 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_02_Qo1UZet1krHaOPVi0Pis1330
+17:28:07 INFO  your_agent.service.ws | stream done session=sess_msiqn3ce success=False
+17:28:09 INFO  your_agent.service.models_router | set_active_agent=clear
+17:28:09 INFO  your_agent.service.ws | agent destroy session=sess_msiqn3ce reason=agent_error
+17:34:08 INFO  your_agent.service.ws | WS prompt received: model=deepseek-v4-pro base_url=https://api.deepseek.com/anthropic api_key=None session_id=sess_msiqn3ce
+17:34:08 INFO  your_agent.service.ws | auto mode picked model=claude-opus-4-8[1M] for session sess_msiqn3ce (session-cached=True)
+17:34:08 INFO  your_agent.service.ws | WS config: model=claude-opus-4-8[1M] base_url=https://api.deepseek.com/anthropic api_key=None
+17:34:08 INFO  your_agent.tools.registry | Loaded 2 user MCP server(s): ['browser', 'trace32']
+17:34:08 INFO  your_agent.tools.registry | SDK env (options.env): {'ANTHROPIC_AUTH_TOKEN': 'sk-405f5...', 'ANTHROPIC_BASE_URL': 'https://api.deepseek.com/anthropic', 'ANTHROPIC_MODEL': 'claude-opus-4-8[1M]', 'ANTHROPIC_DEFAULT_HAIKU_MODEL': 'claude-haiku-4-5', 'ANTHROPIC_DEFAULT_SONNET_MODEL': 'claude-sonnet-4-6[1M]', 'ANTHROPIC_DEFAULT_OPUS_MODEL': 'claude-opus-4-8[1M]', 'CLAUDE_CONFIG_DIR': 'D:\\Users\\Documents\\00_Workspace\\31_Agents\\03_Agents\\python-agent-project\\.claude'}
+17:34:08 INFO  your_agent.tools.registry | SDK model=claude-opus-4-8[1M] (thinking_mode=auto) effort=None setting_sources=user,project,local
+17:34:08 INFO  claude_agent_sdk._internal.transport.subprocess_cli | Using bundled Claude Code CLI: D:\Users\Documents\00_Workspace\31_Agents\03_Agents\python-agent-project\.venv\Lib\site-packages\claude_agent_sdk\_bundled\claude.exe
+17:34:09 INFO  your_agent.service.models_router | set_active_agent=set
+17:34:09 INFO  your_agent.service.ws | agent create session=sess_msiqn3ce model=claude-opus-4-8[1M]
+17:34:09 INFO  your_agent.service.ws | stream start session=sess_msiqn3ce
+17:34:11 INFO  your_agent.service.ws | stream done session=sess_msiqn3ce success=False
+17:34:13 INFO  your_agent.service.models_router | set_active_agent=clear
+17:34:13 INFO  your_agent.service.ws | agent destroy session=sess_msiqn3ce reason=agent_error
+17:34:23 INFO  your_agent.service.ws | WS prompt received: model=deepseek-v4-pro base_url=https://api.deepseek.com/anthropic api_key=None session_id=sess_msiqn3ce
+17:34:23 INFO  your_agent.service.ws | auto mode picked model=claude-opus-4-8[1M] for session sess_msiqn3ce (session-cached=True)
+17:34:23 INFO  your_agent.service.ws | WS config: model=claude-opus-4-8[1M] base_url=https://api.deepseek.com/anthropic api_key=None
+17:34:23 INFO  your_agent.tools.registry | Loaded 2 user MCP server(s): ['browser', 'trace32']
+17:34:23 INFO  your_agent.tools.registry | SDK env (options.env): {'ANTHROPIC_AUTH_TOKEN': 'sk-405f5...', 'ANTHROPIC_BASE_URL': 'https://api.deepseek.com/anthropic', 'ANTHROPIC_MODEL': 'claude-opus-4-8[1M]', 'ANTHROPIC_DEFAULT_HAIKU_MODEL': 'claude-haiku-4-5', 'ANTHROPIC_DEFAULT_SONNET_MODEL': 'claude-sonnet-4-6[1M]', 'ANTHROPIC_DEFAULT_OPUS_MODEL': 'claude-opus-4-8[1M]', 'CLAUDE_CONFIG_DIR': 'D:\\Users\\Documents\\00_Workspace\\31_Agents\\03_Agents\\python-agent-project\\.claude'}
+17:34:23 INFO  your_agent.tools.registry | SDK model=claude-opus-4-8[1M] (thinking_mode=auto) effort=None setting_sources=user,project,local
+17:34:23 INFO  claude_agent_sdk._internal.transport.subprocess_cli | Using bundled Claude Code CLI: D:\Users\Documents\00_Workspace\31_Agents\03_Agents\python-agent-project\.venv\Lib\site-packages\claude_agent_sdk\_bundled\claude.exe
+17:34:24 INFO  your_agent.service.models_router | set_active_agent=set
+17:34:24 INFO  your_agent.service.ws | agent create session=sess_msiqn3ce model=claude-opus-4-8[1M]
+17:34:24 INFO  your_agent.service.ws | stream start session=sess_msiqn3ce
+17:34:27 INFO  your_agent.service.ws | stream done session=sess_msiqn3ce success=False
+17:34:28 INFO  your_agent.service.models_router | set_active_agent=clear
+17:34:28 INFO  your_agent.service.ws | agent destroy session=sess_msiqn3ce reason=agent_error
+17:35:36 INFO  your_agent.service.ws | WS prompt received: model=deepseek-v4-pro base_url=https://api.deepseek.com/anthropic api_key=None session_id=sess_msiqn3ce
+17:35:36 INFO  your_agent.service.ws | auto mode picked model=claude-opus-4-8[1M] for session sess_msiqn3ce (session-cached=True)
+17:35:36 INFO  your_agent.service.ws | WS config: model=claude-opus-4-8[1M] base_url=https://api.deepseek.com/anthropic api_key=None
+17:35:36 INFO  your_agent.tools.registry | Loaded 2 user MCP server(s): ['browser', 'trace32']
+17:35:36 INFO  your_agent.tools.registry | SDK env (options.env): {'ANTHROPIC_AUTH_TOKEN': 'sk-405f5...', 'ANTHROPIC_BASE_URL': 'https://api.deepseek.com/anthropic', 'ANTHROPIC_MODEL': 'claude-opus-4-8[1M]', 'ANTHROPIC_DEFAULT_HAIKU_MODEL': 'claude-haiku-4-5', 'ANTHROPIC_DEFAULT_SONNET_MODEL': 'claude-sonnet-4-6[1M]', 'ANTHROPIC_DEFAULT_OPUS_MODEL': 'claude-opus-4-8[1M]', 'CLAUDE_CONFIG_DIR': 'D:\\Users\\Documents\\00_Workspace\\31_Agents\\03_Agents\\python-agent-project\\.claude'}
+17:35:36 INFO  your_agent.tools.registry | SDK model=claude-opus-4-8[1M] (thinking_mode=auto) effort=None setting_sources=user,project,local
+17:35:36 INFO  claude_agent_sdk._internal.transport.subprocess_cli | Using bundled Claude Code CLI: D:\Users\Documents\00_Workspace\31_Agents\03_Agents\python-agent-project\.venv\Lib\site-packages\claude_agent_sdk\_bundled\claude.exe
+17:35:37 INFO  your_agent.service.models_router | set_active_agent=set
+17:35:37 INFO  your_agent.service.ws | agent create session=sess_msiqn3ce model=claude-opus-4-8[1M]
+17:35:37 INFO  your_agent.service.ws | stream start session=sess_msiqn3ce
+17:35:43 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_00_E1g9XbIMrdQeTxEGUHMZ5626
+17:35:43 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_01_Y9JmBWGEHobtzJD8j3B13707
+17:35:50 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_00_dWROPoZgLAg7xR5MQbfk9242
+17:35:50 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_01_LsdHtu3eZ0bfZX1tBxRE7339
+17:35:53 INFO  your_agent.core.hooks | PreToolUse: tool=Glob tool_use_id=call_00_dCgKH1T8jMpTWYq0JwAK9709
+17:35:54 INFO  your_agent.core.hooks | PreToolUse: tool=Glob tool_use_id=call_01_upw0vnJkJ3ZlJtFo0SxY7405
+17:35:58 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_00_rQlBIrMLUiO2i5Hj5qV55875
+17:35:58 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_01_cn4IHC2TjOTWbnEUlCLR9342
+17:36:02 INFO  your_agent.core.hooks | PreToolUse: tool=Glob tool_use_id=call_00_mmKj2CamP5VEFQydabTD7914
+17:36:03 INFO  your_agent.core.hooks | PreToolUse: tool=Glob tool_use_id=call_01_od19MdAYuxUj6mNobu4a9155
+17:36:08 INFO  your_agent.service.ws | Parsed 1 questions for session sess_msiqn3ce: ['你想让我继续什么？我无法看到之前会话的内容。']
+17:36:08 INFO  your_agent.service.ws | Asking question 1/1 for session sess_msiqn3ce
+17:36:08 INFO  your_agent.service.ws | ASK_USER sent: question='你想让我继续什么？我无法看到之前会话的内容。' options=2 multi=False
+17:41:06 INFO  your_agent.service.ws | ASK_USER response: selected=[]
+17:41:06 INFO  your_agent.service.ws | Question 1/1 cancelled by user, skipping (session sess_msiqn3ce)
+17:41:06 INFO  your_agent.service.ws | Feeding 1 answers (1 skipped) back for session sess_msiqn3ce
+17:41:10 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_uNXiHF6cyAXQJ5oosVKP4881
+17:41:13 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_01_9LVpHZD37II0ZRJIJscS1467
+17:41:13 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_02_J65mVDMGvndFBEHY7v6H1876
+17:41:16 INFO  your_agent.service.models_router | stop requested session=sess_msiqn3ce
+17:41:16 INFO  your_agent.service.models_router | set_active_agent=clear
+17:41:16 INFO  your_agent.service.models_router | subprocess killed session=sess_msiqn3ce
+17:41:16 ERROR claude_agent_sdk._internal.query | Fatal error in message reader: Command failed with exit code 1 (exit code: 1)
+Error output: Check stderr output for details
+17:41:16 INFO  your_agent.service.ws | Stream aborted by stop for session sess_msiqn3ce: Command failed with exit code 1 (exit code: 1)
+Error output: Check stderr output for details
+17:41:16 INFO  your_agent.service.ws | stream done session=sess_msiqn3ce success=False
+17:41:16 INFO  your_agent.service.models_router | set_active_agent=clear
+17:41:16 INFO  your_agent.service.ws | agent destroy session=sess_msiqn3ce reason=stop
+17:41:16 INFO  your_agent.service.models_router | stop requested session=sess_msiqn3ce
+17:41:16 INFO  your_agent.service.models_router | set_active_agent=clear
+17:49:30 INFO  your_agent.service.models_router | set_active_agent=clear
+19:25:26 INFO  your_agent.service.models_router | set_active_agent=clear
+19:33:20 INFO  your_agent.service.ws | WS prompt received: model=deepseek-v4-pro base_url=https://api.deepseek.com/anthropic api_key=None session_id=sess_msiv94la
+19:33:20 INFO  your_agent.service.ws | auto mode picked model=claude-opus-4-8[1M] for session sess_msiv94la (session-cached=False)
+19:33:20 INFO  your_agent.service.ws | WS config: model=claude-opus-4-8[1M] base_url=https://api.deepseek.com/anthropic api_key=None
+19:33:20 INFO  your_agent.tools.registry | Loaded 2 user MCP server(s): ['browser', 'trace32']
+19:33:20 INFO  your_agent.tools.registry | SDK env (options.env): {'ANTHROPIC_AUTH_TOKEN': 'sk-405f5...', 'ANTHROPIC_BASE_URL': 'https://api.deepseek.com/anthropic', 'ANTHROPIC_MODEL': 'claude-opus-4-8[1M]', 'ANTHROPIC_DEFAULT_HAIKU_MODEL': 'claude-haiku-4-5', 'ANTHROPIC_DEFAULT_SONNET_MODEL': 'claude-sonnet-4-6[1M]', 'ANTHROPIC_DEFAULT_OPUS_MODEL': 'claude-opus-4-8[1M]', 'CLAUDE_CONFIG_DIR': 'D:\\Users\\Documents\\00_Workspace\\31_Agents\\03_Agents\\python-agent-project\\.claude'}
+19:33:20 INFO  your_agent.tools.registry | SDK model=claude-opus-4-8[1M] (thinking_mode=auto) effort=None setting_sources=user,project,local
+19:33:20 INFO  claude_agent_sdk._internal.transport.subprocess_cli | Using bundled Claude Code CLI: D:\Users\Documents\00_Workspace\31_Agents\03_Agents\python-agent-project\.venv\Lib\site-packages\claude_agent_sdk\_bundled\claude.exe
+19:33:20 WARNING your_agent.service.ws | Title summarization failed, will use prefix: HTTP Error 400: Bad Request
+19:33:20 INFO  your_agent.service.ws | Auto-titled session sess_msiv94la -> gitlab-review-orches
+19:33:22 INFO  your_agent.service.models_router | set_active_agent=set
+19:33:22 INFO  your_agent.service.ws | agent create session=sess_msiv94la model=claude-opus-4-8[1M]
+19:33:22 INFO  your_agent.service.ws | stream start session=sess_msiv94la
+19:33:28 INFO  your_agent.core.hooks | PreToolUse: tool=Skill tool_use_id=call_00_NuesjPTMdHcw47wMtbkC3114
+19:33:34 INFO  your_agent.core.hooks | PreToolUse: tool=mcp__gitlab__get_merge_request tool_use_id=call_00_m3Le7O4BcGNXjJaPLvRH0293
+19:33:36 INFO  your_agent.core.hooks | PreToolUse: tool=Grep tool_use_id=call_00_g2G5RpRs0OViy91kmQxW6579
+19:33:37 INFO  your_agent.core.hooks | PreToolUse: tool=Glob tool_use_id=call_01_CFe7J2fTshhnVXYKIoxO2863
+19:33:46 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_00_Rb0QMMSiJACdS0Xh0loG7684
+19:33:51 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_WQSVSnWYasqJybo0KK6D1759
+19:33:55 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_01_0UwvYzyZYJarhpsppOWN7168
+19:33:55 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_02_meu6FrySqV4X6ntdNRTJ3397
+19:34:07 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_qt7dw6HeS4QtD7dKHBNW3690
+19:34:10 INFO  your_agent.core.hooks | PreToolUse: tool=Glob tool_use_id=call_01_YP8xMucPzzsH42g4X4u70098
+19:34:10 INFO  your_agent.core.hooks | PreToolUse: tool=Glob tool_use_id=call_02_opo5fxN1PpUcYGGC7woP1248
+19:34:22 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_xvFJspGPVv7k7vCLqHeW1736
+19:34:25 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_01_UPgXeEMjmsw4b4JDqpzV8271
+19:34:26 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_02_7gIxvhNljvdH6e7I8Y8G7452
+19:34:53 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_eR2TltswInxwrhIRXIBl5974
+19:34:57 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_01_hrOeLhktVtTc2DnMtt1h5719
+19:35:09 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_9hXlCwSByuRv7xknuT5j4034
+19:35:11 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_01_3cBFyXTHivMdmf7IB0BZ5395
+19:35:42 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_j5zfRkZfEzTmvYCF3hox6283
+19:35:59 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_iZVZWhic9kQiQDaFCpWu1193
+19:36:27 INFO  your_agent.core.hooks | PreToolUse: tool=Agent tool_use_id=call_00_WudjDoGYF3gtQvzGE8uE0081
+19:36:31 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_00_wczLyTkWGApMd8Ulzhe95703
+19:36:32 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_01_SsR4sdLB9I3hW0CdkqiP1294
+19:36:32 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_02_IhYZjVGrLqdxdRPPWleY0220
+19:36:36 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_00_jyRAWn3ekXcmoezn0FaJ2169
+19:36:37 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_01_mm9iABCKSixPynxCPW5j8708
+19:36:38 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_02_yUwa2RKu6B6Z27R1JgJi2488
+19:36:44 INFO  your_agent.core.hooks | PreToolUse: tool=Agent tool_use_id=call_01_esRySDlTsvgAUp3lLAig6285
+19:36:48 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_00_ry1lvYgIN43Ip9yPTmzz8435
+19:36:48 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_01_SY0il69ith59n64M7bI67868
+19:36:49 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_02_cOjZaHpv6NlyBspyiugp5153
+19:36:49 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_03_QGKO3jyJVuSFkyEbQArZ5876
+19:36:54 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_00_lOO53J3jrGikTAvtWTbq5538
+19:36:55 INFO  your_agent.core.hooks | PreToolUse: tool=Glob tool_use_id=call_01_rLaiG8unobaOBG1V7VVH4133
+19:37:01 INFO  your_agent.core.hooks | PreToolUse: tool=Agent tool_use_id=call_02_Lfa3dnYjOwQ3Y3zPO6FA1968
+19:37:03 INFO  your_agent.core.hooks | PreToolUse: tool=Skill tool_use_id=call_00_lgY2lczWYwWncAKaf49q3858
+19:37:06 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_00_kmPrgpH3aiaVqSHhfbGg8640
+19:37:07 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_mTPtVj46iI5KH5EjsBBc5252
+19:37:07 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_01_7D0qkZd2vsTOA2XnHwfO9759
+19:37:07 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_02_bqSoWAg4w6OLioYKwjE58274
+19:37:08 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_03_yzBJfoyggRFZI7CPlW1F8067
+19:37:09 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_01_HDefZaqFSooNHsK8isjO5073
+19:37:13 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_00_Lp7Je67By4qMkZIBg9nF5616
+19:37:13 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_01_OUJtVIBvG9IA0MSLphWc5446
+19:37:39 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_hNSaX9pnMqXky2eaY32J6475
+19:37:42 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_JHQY4k4V6ce0vfxCXAa83550
+19:37:43 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_9HO2ecwRhFM04lRzczLB5927
+19:37:44 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_01_2HH0jpFB3n2U9XcwnjGr1258
+19:37:45 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_02_s71aVt7JPmy62JMhnqcq3055
+19:37:47 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_yMmn7l4ETke0IF71Aa7s8127
+19:37:47 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_03_Mzkhndz0IaGCuJfaCXom3540
+19:37:54 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_EtyZq6uwxQRu8kwPPKbD5124
+19:37:55 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_ohxMLk2A4WY28HDo6q042838
+19:37:55 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_7leR7HTVR5Y3E7ZWZUMJ4956
+19:37:56 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_01_xriFAZB2R4fA8LHujSqo2345
+19:37:56 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_01_USpjamy0I88xP2eAII4j1678
+19:37:56 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_01_NLulgOUHijIVB2o9QAW92057
+19:37:57 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_02_X2YonBDFEPL5uKSN4g232620
+19:37:58 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_02_ufrJFPmTscOQ9C6c9dBZ9326
+19:37:58 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_02_PfBHGFPL80iKi3hikE6L2349
+19:37:59 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_03_nfbQ3RsK4pVgsgTi3mW01525
+19:37:59 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_03_AIhGbQkZlRLFYUxi25fH6996
+19:37:59 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_03_g4XQSAQu9eQXmkJWWyVQ4896
+19:38:01 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_04_HVypZrWdVxvzS9TQxxJJ2740
+19:38:01 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_04_wc1oDXs1A61vhrxtco5m9234
+19:38:02 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_05_2nKheWJCSjHEHmABPxXn8238
+19:38:02 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_05_R75XEixcnsRielo5gFLj6115
+19:38:04 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_06_3MoL5rVpgO89uGgr5UTO9722
+19:38:05 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_07_kNBEllITxdcawH1dfGHU7672
+19:38:06 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_6XavvAcpo8Ja7FSuIZy83969
+19:38:07 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_08_TlCPP6CvYXHqVfbiKN3i3679
+19:38:08 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_01_ekamGsY1GHfMggfaNoUN3327
+19:38:08 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_09_A3SGj2WZNwh6eiBljIgw7842
+19:38:09 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_02_upVPa4NjFwn1ohvKLWXi5096
+19:38:11 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_03_Cgda3c3o0DacB0TWc5M34133
+19:38:12 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_04_YwRM6nEUQzPHqCUWBWWY3004
+19:38:14 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_05_78yJrV1BlpHNug0cPN1L5958
+19:38:14 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_iBdOHummHlv3rDaJ9XwZ6434
+19:38:15 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_mWU4UgGhet3FwcnBph7p3405
+19:38:16 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_01_Afw92sSzoWvkyRLrKHaz6148
+19:38:17 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_01_JErvij7XOHCemXatXoPx4406
+19:38:17 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_02_tjDlnE89Zhzp0RCsHNX33888
+19:38:18 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_aAesf2GtJyvX49qZUKWH6083
+19:38:19 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_03_A4Kv89XZ2VEiCLjOTLrM7798
+19:38:19 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_01_KNgzPu3kzaVUhHEybzaI9491
+19:38:19 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_hjWCjaihVS03ftRGAGKH0761
+19:38:20 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_04_ENib1HuSZ9ISXWm4OmIo4481
+19:38:21 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_02_N1OlTdZqSotEsabbRpM55544
+19:38:21 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_01_k8EMXDqTBhuQJajpTDep8802
+19:38:22 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_05_tbcnufSpG2mGJrZeIols1300
+19:38:22 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_03_G7tTIuFSvIzQD0DJBBdt0063
+19:38:23 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_02_Rfvbt4g7qP7vqMYTw3Pg9696
+19:38:23 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_06_uq76vBJfQ0FGC5O4vz3k4412
+19:38:24 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_04_nFsgNY9Kb6T0HvYhFBmv4404
+19:38:24 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_03_1o24LXrJXjVdx5Vnf9ZX4776
+19:38:26 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_05_JVV9On91hTM4SPmrdelf1668
+19:38:29 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_vYuIUT5OSCV7EDKnuwKL7632
+19:38:30 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_01_dFy41smQ7sUFmLrBcbX36220
+19:38:32 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_02_fJOLaMGOqF2zmPZmXrwN9774
+19:38:33 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_03_nKDZAKaPyx97SOj2KiOD3720
+19:38:38 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_7e6NNSIW7owTf4Xyv0Rv8328
+19:38:39 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_01_pbztgLYy69nMVmEIqQiq6296
+19:38:41 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_02_MfjGorVPjAKUwkhj6LNy0213
+19:38:42 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_03_dlOX70NeQeMxM0uVlKB15643
+19:38:46 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_YefmkajlMmqRkPbs6bKm7792
+19:38:47 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_2DYSPoXfbiGmoHA2VYr14864
+19:38:48 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_01_UzcBx1HRdFZpdiYKrMMa0840
+19:38:49 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_01_Eohw6Bg16mlqjg4RtjGA3936
+19:38:49 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_02_iwd1iJXTaNCKPwoQNRy43386
+19:38:51 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_02_EKWOaCoyTwNueNvD9Znc8684
+19:38:51 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_03_JJiZ8BWnURGJTWL1u5S91928
+19:38:52 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_03_ZgpOZIg7zWaqx2Dz086k3583
+19:38:57 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_BDSEYMRVwhdHpziEWYna6285
+19:38:58 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_nl6hpFWbroTZCzGhKZlo1172
+19:38:59 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_01_e7stvJrRSan9hs7t1oYF6218
+19:38:59 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_01_3OQJ7oNvW2OZNpkFZHkA9212
+19:39:00 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_02_MbwgBdoB4irtCuc8MH7a1752
+19:39:01 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_02_OXInWPUu75zfTuqnQrvn7222
+19:39:02 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_03_tOzp3Y8ghfHi7HPOwNyR9712
+19:39:13 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_F4PsMtU6djQsyqdNxE3A1914
+19:39:15 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_01_vxmCTMa0jZKzx4DZWzrC2847
+19:39:16 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_0ukFmd6EpiOERg5M9UlE7133
+19:39:16 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_tR3ws0LVdRzRjgcob1c91362
+19:39:17 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_02_qljABjfNxPvMbwsvKMv42694
+19:39:17 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_01_KP85fuH3KKmhkUxaoPFz4944
+19:39:18 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_01_npGRDRI4U3HcSdeffzoH6707
+19:39:18 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_03_Hhdc4EEvSoDtCQtgjdDW0530
+19:39:19 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_02_REDckUByyw9GvOAef9P23321
+19:39:19 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_02_tRyiyQ676OhoErQKSHoC3906
+19:39:20 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_04_KJjSLjkGvcFOf04kWHy50311
+19:39:20 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_03_1RyLgPzbepSrLCyW4zDi8672
+19:39:21 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_03_cMqITC8Ph9E2El9LhNoG8034
+19:39:22 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_05_LlIS0QxbFEJvdAfpggrS4748
+19:39:26 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_LLhDeeIj3lKElOb90fJ07186
+19:39:26 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_zKwN9meCnMxmRfWhu6Yj3247
+19:39:28 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_01_zXY9anBHI0vukoRCFUfU5531
+19:39:28 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_01_V519z653mP1fAk37XOPr3382
+19:39:29 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_02_uG6Dyd6M0RJGWHAWKuXx5141
+19:39:31 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_03_2eutoL0pykPZxPMpaQPq3597
+19:39:32 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_04_isRiqKEKfClfIFhy8uNT3315
+19:39:47 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_ahgxrlGYAuAu14YjNUWI1536
+19:39:48 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_01_1p1QHu9eV60v6q1B97QY0681
+19:39:50 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_02_JjUgTqOmuLixT6Vs2oLR6123
+19:39:52 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_03_PpHCQ9itjL10EdHIjKF22935
+19:39:57 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_XQHzcri2ka86efGIYSQU7697
+19:39:58 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_01_R0Fx8MTIsZxlc7VSyL5h5416
+19:40:00 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_02_3CJAQuiOvVXn8m1bIRRl3195
+19:40:39 INFO  your_agent.core.hooks | PreToolUse: tool=Write tool_use_id=call_00_lDRIAI0H445wI2gystHV8777
+19:40:41 INFO  your_agent.core.hooks | PreToolUse: tool=Write tool_use_id=call_00_jYBL21bNS5ZI1LHeOiks8381
+19:40:43 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_msfIXpvOLFhIq58A9Wm64302
+19:40:44 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_01_NP0WYWeDojX4AQhqRsrb3101
+19:40:46 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_02_F4WlsOawnsPOlRwHedJI0190
+19:40:50 INFO  your_agent.core.hooks | PreToolUse: tool=Glob tool_use_id=call_00_A2XJQ4bUQZ2yqUCbW10p9931
+19:40:51 INFO  your_agent.core.hooks | PreToolUse: tool=Glob tool_use_id=call_01_sjG6yIP6EHoJiG98R6uA2077
+19:40:53 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_00_yCkIwYrEDlsgruoncAoe5589
+19:40:53 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_01_YI4SSjirNhbacPdNjeuu6338
+19:40:58 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_rxDZe9lpItjAvTPErcTA0071
+19:40:58 INFO  your_agent.core.hooks | PreToolUse: tool=Edit tool_use_id=call_00_apjabVrOo7UnYQ9KaH4R5884
+19:40:59 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_01_ah35wZktUkGNLDJFSCtm8946
+19:41:06 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_00_3cS5lfPWPUu7J5e0w3Gn1672
+19:41:10 INFO  your_agent.core.hooks | PreToolUse: tool=Write tool_use_id=call_00_EghP0O66zWHZpCEjd4KD1035
+19:41:15 INFO  your_agent.core.hooks | PreToolUse: tool=Write tool_use_id=call_00_h0r7dtfy4GBbOUvyB3Kc9561
+19:41:15 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_1vL7lOvyT8DMkSRnEW0q0609
+19:41:15 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_ZAaErPWUyDFu960moCA14645
+19:41:17 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_01_XbadTuhHwUET7e0fXBmq0720
+19:41:18 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_02_WoouhX8nDBw7hWWZNk924733
+19:41:18 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_CecF0iGadQiJDXM5CzUd6713
+19:41:20 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_LjEnuqI3ki0fWMM9JIQd7776
+19:41:28 INFO  your_agent.core.hooks | PreToolUse: tool=TaskCreate tool_use_id=call_00_mS06VZKR6AiWJlbwy8ZK0126
+19:41:31 INFO  your_agent.core.hooks | PreToolUse: tool=TaskUpdate tool_use_id=call_00_fajHlQ0nMEmMDV8LyvsO7310
+19:41:38 INFO  your_agent.core.hooks | PreToolUse: tool=TaskUpdate tool_use_id=call_00_3rMIHgaRHzqKkQSnNcK53991
+19:41:44 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_00_2WqaRUr7l9geIB8jyScm7676
+19:41:45 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_01_NgFMzawG37Q0c4Qkrimy3257
+19:41:46 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_02_vqIzyo363JgPLEB2AoT10382
+19:42:06 INFO  your_agent.core.hooks | PreToolUse: tool=TaskUpdate tool_use_id=call_00_zBPHRShOegAxppNeKPV46716
+19:43:51 INFO  your_agent.core.hooks | PreToolUse: tool=Write tool_use_id=call_00_LCWtDjnbTHbxaXce5GHN7551
+19:44:00 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_BhugLvycinYZHAjAorXl6615
+19:44:05 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_wTdRCWQFGSmlO36tf6Jl7886
+19:44:08 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_00_TocautEvxhmsw6iSakkU4524
+19:44:13 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_lGDsZWv1oeKeHK0QfxJ48975
+19:44:17 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_00_bhBTscPhIjJsSR8oNTbD5834
+19:44:20 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_00_5WCWAx8qsEKVlG04RgBc3955
+19:44:23 INFO  your_agent.core.hooks | PreToolUse: tool=Grep tool_use_id=call_00_nWxUvIrpNpAro8qj5YAS3523
+19:44:28 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_3DUB6sLvmpENwJmPQvua9790
+19:45:22 INFO  your_agent.service.ws | Parsed 4 questions for session sess_msiv94la: ['\U0001f534 HIGH 1/2 — Key Safety & Security Logic Defects (multi-sele', '\U0001f534 HIGH 2/2 + \U0001f7e1 KEY MEDIUM — Data Integrity & Functional Gaps', '\U0001f7e1 MEDIUM — NVM路径 + 结构/接口问题 (multi-select — 按类选择)', '\U0001f7e2 LOW + 确认 — 工具链/清理 + 推送策略 (multi-select)']
+19:45:22 INFO  your_agent.service.ws | Asking question 1/4 for session sess_msiv94la
+19:45:22 INFO  your_agent.service.ws | ASK_USER sent: question='\U0001f534 HIGH 1/2 — Key Safety & Security Logic Defects (multi-select — select which to push)' options=4 multi=True
+19:46:50 INFO  your_agent.service.ws | ASK_USER response: selected=['F001: SecKeyM switch缺break → 状态机回退', 'F002: GetVerificationStatus if-else不可达 → 故障上报死代码', 'F003: #pragma GCC optimize("O0") → 编译器不兼容', 'F004: Secoc_key[16] 全局明文 → 密钥暴露']
+19:46:50 INFO  your_agent.service.ws | Asking question 2/4 for session sess_msiv94la
+19:46:50 INFO  your_agent.service.ws | ASK_USER sent: question='\U0001f534 HIGH 2/2 + \U0001f7e1 KEY MEDIUM — Data Integrity & Functional Gaps (multi-select)' options=4 multi=True
+19:47:35 INFO  your_agent.service.ws | ASK_USER response: selected=['F007: SecKeyM_InjectKey 缺NULL检查 → 运行时崩溃风险', 'F008-F011: FreshnessM 逻辑缺陷集 (4条)']
+19:47:35 INFO  your_agent.service.ws | Asking question 3/4 for session sess_msiv94la
+19:47:35 INFO  your_agent.service.ws | ASK_USER sent: question='\U0001f7e1 MEDIUM — NVM路径 + 结构/接口问题 (multi-select — 按类选择)' options=4 multi=True
+19:48:01 INFO  your_agent.service.ws | ASK_USER response: selected=[]
+19:48:01 INFO  your_agent.service.ws | Question 3/4 cancelled by user, skipping (session sess_msiv94la)
+19:48:01 INFO  your_agent.service.ws | Asking question 4/4 for session sess_msiv94la
+19:48:01 INFO  your_agent.service.ws | ASK_USER sent: question='\U0001f7e2 LOW + 确认 — 工具链/清理 + 推送策略 (multi-select)' options=4 multi=True
+19:48:48 INFO  your_agent.service.ws | ASK_USER response: selected=[]
+19:48:48 INFO  your_agent.service.ws | Question 4/4 cancelled by user, skipping (session sess_msiv94la)
+19:48:48 INFO  your_agent.service.ws | Feeding 4 answers (2 skipped) back for session sess_msiv94la
+19:49:02 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_576IQHkGhOk8HhoDe6yE0941
+19:49:08 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_Cwa3cU7AvcqJ6RTKrWbt7054
+19:49:13 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_OrReRdEiCi0vTMSi5uLL1998
+19:49:23 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_00_IIWuwypv14zLVmZ3a1847906
+19:49:39 INFO  your_agent.core.hooks | PreToolUse: tool=Edit tool_use_id=call_00_jhqs01OcgAj7QRREDWvo6176
+19:49:52 INFO  your_agent.service.ws | stream done session=sess_msiv94la success=True
+20:40:51 INFO  your_agent.service.ws | WS prompt received: model=deepseek-v4-pro base_url=https://api.deepseek.com/anthropic api_key=None session_id=sess_msiv94la
+20:40:51 INFO  your_agent.service.ws | auto mode picked model=claude-opus-4-8[1M] for session sess_msiv94la (session-cached=True)
+20:40:51 INFO  your_agent.service.ws | WS config: model=claude-opus-4-8[1M] base_url=https://api.deepseek.com/anthropic api_key=None
+20:40:51 INFO  your_agent.service.ws | stream start session=sess_msiv94la
+20:40:59 INFO  your_agent.service.ws | No [QUESTIONS] block in response for session sess_msiv94la — model worked directly
+20:40:59 INFO  your_agent.service.ws | stream done session=sess_msiv94la success=True
+21:29:15 INFO  your_agent.service.ws | WS prompt received: model=deepseek-v4-pro base_url=https://api.deepseek.com/anthropic api_key=None session_id=sess_msiv94la
+21:29:15 INFO  your_agent.service.ws | auto mode picked model=claude-opus-4-8[1M] for session sess_msiv94la (session-cached=True)
+21:29:15 INFO  your_agent.service.ws | WS config: model=claude-opus-4-8[1M] base_url=https://api.deepseek.com/anthropic api_key=None
+21:29:15 INFO  your_agent.service.ws | stream start session=sess_msiv94la
+21:29:20 INFO  your_agent.service.ws | No [QUESTIONS] block in response for session sess_msiv94la — model worked directly
+21:29:20 INFO  your_agent.service.ws | stream done session=sess_msiv94la success=True
+22:02:46 INFO  your_agent.service.models_router | set_active_agent=clear
+10:26:10 INFO  your_agent.service.ws | agent destroy session=sess_msiv94la reason=ws_disconnect
+10:26:11 INFO  your_agent.service.models_router | set_active_agent=clear
+11:27:39 INFO  your_agent.service.models_router | set_active_agent=clear
+15:11:05 INFO  your_agent.service.models_router | set_active_agent=clear
+15:32:14 INFO  your_agent.service.models_router | set_active_agent=clear
+15:40:31 INFO  your_agent.service.models_router | set_active_agent=clear
+15:52:11 INFO  your_agent.service.ws | WS prompt received: model=deepseek-v4-pro base_url=https://api.deepseek.com/anthropic api_key=None session_id=sess_msk2skv7
+15:52:11 INFO  your_agent.service.ws | auto mode picked model=claude-sonnet-4-6[1M] for session sess_msk2skv7 (session-cached=False)
+15:52:11 INFO  your_agent.service.ws | WS config: model=claude-sonnet-4-6[1M] base_url=https://api.deepseek.com/anthropic api_key=None
+15:52:11 INFO  your_agent.tools.registry | Loaded 2 user MCP server(s): ['browser', 'trace32']
+15:52:11 INFO  your_agent.tools.registry | SDK env (options.env): {'ANTHROPIC_AUTH_TOKEN': 'sk-405f5...', 'ANTHROPIC_BASE_URL': 'https://api.deepseek.com/anthropic', 'ANTHROPIC_MODEL': 'claude-sonnet-4-6[1M]', 'ANTHROPIC_DEFAULT_HAIKU_MODEL': 'claude-haiku-4-5', 'ANTHROPIC_DEFAULT_SONNET_MODEL': 'claude-sonnet-4-6[1M]', 'ANTHROPIC_DEFAULT_OPUS_MODEL': 'claude-opus-4-8[1M]', 'CLAUDE_CONFIG_DIR': 'D:\\Users\\Documents\\00_Workspace\\31_Agents\\03_Agents\\python-agent-project\\.claude'}
+15:52:11 INFO  your_agent.tools.registry | SDK model=claude-sonnet-4-6[1M] (thinking_mode=auto) effort=None setting_sources=user,project,local
+15:52:11 INFO  claude_agent_sdk._internal.transport.subprocess_cli | Using bundled Claude Code CLI: D:\Users\Documents\00_Workspace\31_Agents\03_Agents\python-agent-project\.venv\Lib\site-packages\claude_agent_sdk\_bundled\claude.exe
+15:52:11 WARNING your_agent.service.ws | Title summarization failed, will use prefix: HTTP Error 400: Bad Request
+15:52:11 INFO  your_agent.service.ws | Auto-titled session sess_msk2skv7 -> 这一行是什么内容  [Attached 
+15:52:13 INFO  your_agent.service.models_router | set_active_agent=set
+15:52:13 INFO  your_agent.service.ws | agent create session=sess_msk2skv7 model=claude-sonnet-4-6[1M]
+15:52:13 INFO  your_agent.service.ws | stream start session=sess_msk2skv7
+15:52:18 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_00_SZ18uRtJRmeQhMzELSoe8968
+15:52:20 INFO  your_agent.core.hooks | PreToolUse: tool=Grep tool_use_id=call_00_D5o81TfFh7OBiwie6dPq7144
+15:52:24 INFO  your_agent.service.ws | No [QUESTIONS] block in response for session sess_msk2skv7 — model worked directly
+15:52:24 INFO  your_agent.service.ws | stream done session=sess_msk2skv7 success=True
+15:53:07 INFO  your_agent.service.ws | agent destroy session=sess_msk2skv7 reason=ws_disconnect
+15:53:07 INFO  your_agent.service.models_router | set_active_agent=clear
+16:11:46 INFO  your_agent.service.models_router | set_active_agent=clear
+16:18:18 INFO  your_agent.service.models_router | set_active_agent=clear
+16:23:53 INFO  your_agent.service.models_router | set_active_agent=clear
+16:24:35 INFO  your_agent.service.models_router | set_active_agent=clear
+16:27:09 INFO  your_agent.service.ws | WS prompt received: model=deepseek-v4-pro base_url=https://api.deepseek.com/anthropic api_key=None session_id=sess_msk41jql
+16:27:09 INFO  your_agent.service.ws | auto mode picked model=claude-sonnet-4-6[1M] for session sess_msk41jql (session-cached=False)
+16:27:09 INFO  your_agent.service.ws | WS config: model=claude-sonnet-4-6[1M] base_url=https://api.deepseek.com/anthropic api_key=None
+16:27:09 INFO  your_agent.tools.registry | Loaded 2 user MCP server(s): ['browser', 'trace32']
+16:27:09 INFO  your_agent.tools.registry | SDK env (options.env): {'ANTHROPIC_AUTH_TOKEN': 'sk-405f5...', 'ANTHROPIC_BASE_URL': 'https://api.deepseek.com/anthropic', 'ANTHROPIC_MODEL': 'claude-sonnet-4-6[1M]', 'ANTHROPIC_DEFAULT_HAIKU_MODEL': 'claude-haiku-4-5', 'ANTHROPIC_DEFAULT_SONNET_MODEL': 'claude-sonnet-4-6[1M]', 'ANTHROPIC_DEFAULT_OPUS_MODEL': 'claude-opus-4-8[1M]', 'CLAUDE_CONFIG_DIR': 'D:\\Users\\Documents\\00_Workspace\\31_Agents\\03_Agents\\python-agent-project\\.claude'}
+16:27:09 INFO  your_agent.tools.registry | SDK model=claude-sonnet-4-6[1M] (thinking_mode=auto) effort=None setting_sources=user,project,local
+16:27:09 INFO  claude_agent_sdk._internal.transport.subprocess_cli | Using bundled Claude Code CLI: D:\Users\Documents\00_Workspace\31_Agents\03_Agents\python-agent-project\.venv\Lib\site-packages\claude_agent_sdk\_bundled\claude.exe
+16:27:09 WARNING your_agent.service.ws | Title summarization failed, will use prefix: HTTP Error 400: Bad Request
+16:27:09 INFO  your_agent.service.ws | Auto-titled session sess_msk41jql -> 这个文件是用来将加密后的文件转换成txt
+16:27:11 INFO  your_agent.service.models_router | set_active_agent=set
+16:27:11 INFO  your_agent.service.ws | agent create session=sess_msk41jql model=claude-sonnet-4-6[1M]
+16:27:11 INFO  your_agent.service.ws | stream start session=sess_msk41jql
+16:27:16 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_00_IEQb5GXsMId9r51zln4K6375
+16:27:27 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_UXzwWlDMfl45F5hs5IJa5897
+16:27:28 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_01_O9S5qxxI8NksZOL2Bdrw0047
+16:27:36 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_00_l2Ma7IamJUpyeNy4kq4p8206
+16:27:36 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_01_ugleieMeeZQPbCytrnLy0384
+16:28:06 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_H1j4XfHXic3NJ5d3m1hO3436
+16:28:15 INFO  your_agent.core.hooks | PreToolUse: tool=Write tool_use_id=call_00_bteISJ8UpNTWp1lLoP9x2931
+16:28:19 INFO  your_agent.core.hooks | PreToolUse: tool=Edit tool_use_id=call_00_vDvuxnq9guch3WH67tN54204
+16:28:20 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_ET_44jKVeVDzWA7prM8wbbi1406
+16:28:56 INFO  your_agent.core.hooks | PreToolUse: tool=Write tool_use_id=call_00_OFvXot6wQrAya5C5id7v9112
+16:28:57 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_ET_5YWC4JewAUA7o311ROR95628
+16:29:16 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_zVsgOyLcfhooslmAZbvk4303
+16:29:17 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_01_IeDrHz6RsMYi2ayLCELO3445
+16:29:33 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_R4Wyeb7X0lQJ7cJsTCcm4074
+16:29:34 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_01_qt9inKm7FU80VTCOARn38029
+16:29:47 INFO  your_agent.core.hooks | PreToolUse: tool=Write tool_use_id=call_00_PCft2VbsDG6aatdja7L89361
+16:29:49 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_ET_eD7XvELTt5gawyDX7G605767
+16:29:56 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_U0DuI4ORC4uRcSKS6XjP6542
+16:29:56 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_01_yJGoKrIaliKImdC5RN6j2449
+16:30:18 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_rnVLUnykABImNeHkTXYo4460
+16:30:19 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_01_1s6CNalBuQTAP1zifrKe7253
+16:30:21 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_Or5Eb8w9mxOJwA792Jh09579
+16:30:24 INFO  your_agent.core.hooks | PreToolUse: tool=Write tool_use_id=call_00_6mbyLxfdP9FWjtra86ZF7435
+16:30:26 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_ET_OSj759ZSrX3S21cslG4s7885
+16:30:38 INFO  your_agent.core.hooks | PreToolUse: tool=Write tool_use_id=call_00_UNDQcADs3XAY281NH7Ol2069
+16:30:39 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_ET_RG2hfPlJVZ48IPjgEQov5521
+16:31:05 INFO  your_agent.service.ws | No [QUESTIONS] block in response for session sess_msk41jql — model worked directly
+16:31:05 INFO  your_agent.service.ws | stream done session=sess_msk41jql success=True
+16:43:41 INFO  your_agent.service.ws | WS prompt received: model=deepseek-v4-pro base_url=https://api.deepseek.com/anthropic api_key=None session_id=sess_msk41jql
+16:43:41 INFO  your_agent.service.ws | auto mode picked model=claude-sonnet-4-6[1M] for session sess_msk41jql (session-cached=True)
+16:43:41 INFO  your_agent.service.ws | WS config: model=claude-sonnet-4-6[1M] base_url=https://api.deepseek.com/anthropic api_key=None
+16:43:41 INFO  your_agent.service.ws | stream start session=sess_msk41jql
+16:43:52 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_00_NyZ3pL3NAye0yyr4otHM3791
+16:43:54 INFO  your_agent.core.hooks | PreToolUse: tool=Edit tool_use_id=call_00_ET_8YHsWsy1007tLEX5Ohwh1417
+16:43:56 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_ET_Ucym0yXkTr7E2LlHSJTm0346
+16:44:00 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_ZqXikhjLyGz3vUJdW09r1627
+16:44:07 INFO  your_agent.service.ws | No [QUESTIONS] block in response for session sess_msk41jql — model worked directly
+16:44:07 INFO  your_agent.service.ws | stream done session=sess_msk41jql success=True
+09:37:39 INFO  your_agent.service.ws | agent destroy session=sess_msk41jql reason=ws_disconnect
+09:37:39 INFO  your_agent.service.models_router | set_active_agent=clear
+09:57:51 INFO  your_agent.service.ws | WS prompt received: model=deepseek-v4-pro base_url=http://127.0.0.1:15721 api_key=None session_id=sess_msml0m2o
+09:57:51 INFO  your_agent.service.ws | auto mode picked model=claude-opus-4-8[1M] for session sess_msml0m2o (session-cached=False)
+09:57:51 INFO  your_agent.service.ws | WS config: model=claude-opus-4-8[1M] base_url=http://127.0.0.1:15721 api_key=*******************************b73b
+09:57:51 INFO  your_agent.tools.registry | Loaded 2 user MCP server(s): ['browser', 'trace32']
+09:57:51 INFO  your_agent.tools.registry | SDK env (options.env): {'ANTHROPIC_AUTH_TOKEN': 'PROXY_MA...', 'ANTHROPIC_API_KEY': 'sk-93228...', 'ANTHROPIC_BASE_URL': 'http://127.0.0.1:15721', 'ANTHROPIC_MODEL': 'claude-opus-4-8[1M]', 'ANTHROPIC_DEFAULT_HAIKU_MODEL': 'claude-haiku-4-5', 'ANTHROPIC_DEFAULT_SONNET_MODEL': 'claude-sonnet-4-6[1M]', 'ANTHROPIC_DEFAULT_OPUS_MODEL': 'claude-opus-4-8[1M]', 'CLAUDE_CODE_MAX_CONTEXT_TOKENS': '800000', 'CLAUDE_CONFIG_DIR': 'D:\\Users\\Documents\\00_Workspace\\31_Agents\\03_Agents\\python-agent-project\\.claude'}
+09:57:51 INFO  your_agent.tools.registry | SDK model=claude-opus-4-8[1M] (thinking_mode=auto) effort=None setting_sources=user,project,local
+09:57:51 INFO  claude_agent_sdk._internal.transport.subprocess_cli | Using bundled Claude Code CLI: D:\Users\Documents\00_Workspace\31_Agents\03_Agents\python-agent-project\.venv\Lib\site-packages\claude_agent_sdk\_bundled\claude.exe
+09:57:53 INFO  your_agent.service.models_router | set_active_agent=set
+09:57:53 INFO  your_agent.service.ws | agent create session=sess_msml0m2o model=claude-opus-4-8[1M]
+09:57:53 INFO  your_agent.service.ws | stream start session=sess_msml0m2o
+09:57:54 INFO  your_agent.service.ws | Auto-titled session sess_msml0m2o -> gitlab-review-orches
+09:58:00 INFO  your_agent.core.hooks | PreToolUse: tool=Skill tool_use_id=call_00_0IYnm0QgTNUpmPSsw7Bu7506
+09:58:13 INFO  your_agent.core.hooks | PreToolUse: tool=mcp__gitlab__get_merge_request tool_use_id=call_00_uWJOg6Y3rrgpGo5hjM2P3112
+09:58:14 INFO  your_agent.core.hooks | PreToolUse: tool=mcp__gitlab__get_mr_diff tool_use_id=call_01_FuI9YBgxllwZ7MLsq9cR7770
+09:58:20 INFO  your_agent.core.hooks | PreToolUse: tool=mcp__gitlab__get_merge_request tool_use_id=call_00_12r9Lfs7xHyRvRDmSRne9761
+09:58:21 INFO  your_agent.core.hooks | PreToolUse: tool=mcp__gitlab__get_mr_diff tool_use_id=call_01_PVIsUaQNa5schr46bOPm5295
+09:58:27 INFO  your_agent.core.hooks | PreToolUse: tool=Glob tool_use_id=call_00_rmhZgyxc7Jin6xwcq2XN0001
+09:58:28 INFO  your_agent.core.hooks | PreToolUse: tool=Glob tool_use_id=call_01_o55R7e3dukTj95Mj9s2O1430
+09:58:29 INFO  your_agent.core.hooks | PreToolUse: tool=Grep tool_use_id=call_02_YPfSrxV2RD46QLF28BV90227
+09:58:42 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_sB54mJA4GdME5ntUvEpx8063
+09:58:55 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_z9fTLKdibG0JQQ09PqiH1552
+09:59:00 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_01_J9rVoPk7FmlqIuwzItWt8843
+09:59:23 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_acf5mfE908T85RV7Sym03881
+09:59:47 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_Ncih7zd1oSS0kzlFnN8F6968
+09:59:49 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_01_UJqq4hjhspP4MFXFfIHx2432
+09:59:49 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_02_vReiku0bolhk3JqNP7An0465
+10:00:15 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_cOxKFWf6N18oC7rBIzVc0817
+10:00:17 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_01_1uMftCEvwJxXOU1JcK6z3939
+10:00:29 INFO  your_agent.core.hooks | PreToolUse: tool=Glob tool_use_id=call_00_r3YAmBdfiuWoGT0fJfX85928
+10:00:30 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_01_SY2eBvAeq5insKsjyE4Q1289
+10:00:40 INFO  your_agent.core.hooks | PreToolUse: tool=Glob tool_use_id=call_00_v4AOu74ywb5Eb2yXJzNG9200
+10:00:42 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_01_vlxJfUyxWKascKq8pZhR1823
+10:00:50 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_00_KlmTZ3gImddwUCY0GVwh7004
+10:01:00 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_uJP50ASxaPLYdMnERpaq9384
+10:01:04 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_01_5aSzfgcUzPsQw7Olem8u4100
+10:01:30 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_XH8aoncMpZe5wEWtCEPc4002
+10:01:38 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_0JuDtDkgLV1rLN50PFaL7622
+10:01:43 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_00_HvEbFRYz4RqIsp0NZCOE3537
+10:01:44 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_01_MFIZN3rYOyR1p150aA7E2895
+10:01:44 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_02_YBThxkb9O9vzvOmMmz2f0745
+10:01:47 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_00_OXgNR4g4V4QXqdwMKwZP9689
+10:01:48 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_01_meEz3wxDeMcKH29L9olY8152
+10:01:51 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_00_Ip3bkzzspkfFUAAo0F6R8975
+10:01:52 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_01_I2oB7DIdelA3jzZpHJY78584
+10:02:05 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_Njry6AnQCqVio0XG5x7g3515
+10:02:12 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_1NI5z29zcSJARhnNf8Vh5943
+10:02:21 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_hWP3zOkDESn3o2z9dBVk5525
+10:02:25 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_00_O6JVZAizdbNUhRfxLm420672
+10:02:26 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_01_XxUZmsvUyUwbdcqRc82L7990
+10:02:26 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_02_fE0j8dUR0JhfRtgLdjdC4516
+10:02:30 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_00_WBrIVtXHkm4KlhLH13HN5613
+10:02:31 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_01_c4gcxCfcfDd2zA3fxzML9005
+10:02:31 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_02_zMjvgCTv7gpcGI6kaRnO9860
+10:03:00 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_UweVAEVZSvlLE9RkjWYm8264
+10:03:01 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_01_iG1yE5BO6xM3LUjW76wg1495
+10:03:02 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_02_yMkbIIK7wCbfIWIETwuW7612
+10:03:03 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_03_R49bwAVpOrcoY4CfE7cD8371
+10:03:07 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_vHvWF88SKnGaClElsvjH5924
+10:03:08 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_01_4Ey2yWWwLrWDqw7tdwfn2535
+10:03:09 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_02_eCXP2CEylKHX6xoIvcNu8908
+10:03:10 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_03_QWlqQzdKuIEZZtIVgyJl2772
+10:03:14 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_f9DsAU76NJhhSEi4IWju8112
+10:03:15 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_01_zMk59WAuYFQBJqRs0GbK3029
+10:03:16 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_02_bgTv3GMP064yc8qvWBrg3434
+10:03:17 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_03_OJom1nGIWK8zNyT8jhdy9486
+10:03:23 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_dIJpWwES6UQdvrXWy6bS1380
+10:03:24 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_01_2tgRRHSa1M9MsPdO8McC0333
+10:03:25 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_02_MrJk716lV1awaP2PvbNc9821
+10:03:27 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_03_Cw96WMFvtM4znuIolILC7241
+10:03:31 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_6T0hOADrA9fIVbb9FyDI6263
+10:03:32 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_01_eiVOl2KprPdDMCiECk2M4679
+10:03:34 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_02_hMRGVIvu9hXvgc99irNt7467
+10:03:35 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_03_3YqTI2Agc9LMFDZdEfFf5865
+10:03:39 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_uKuDWHAdpqhgToDzLyZe5272
+10:03:40 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_01_vYNAwVyOnW3YivxHm2Ul4658
+10:03:41 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_02_CjmR0591vHlxr6ZLSmEy0575
+10:03:58 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_QSVHh5T4P658OJBURjIR0765
+10:03:59 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_01_MoqxnOczZVMIeqTiW8zC7667
+10:04:00 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_02_wMoZbsHRrnnqbKDmEVPZ6855
+10:05:50 INFO  your_agent.core.hooks | PreToolUse: tool=Write tool_use_id=call_00_olVKmUg5wjR74amMQ3Qz5480
+10:05:55 INFO  your_agent.core.hooks | PreToolUse: tool=Glob tool_use_id=call_00_nNbMUuCds0815S5kYJsk1848
+10:05:59 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_00_4PZ9dj0Asd3ltLMun9NP5910
+10:05:59 INFO  your_agent.core.hooks | PreToolUse: tool=Glob tool_use_id=call_01_k3UYvuKbgC4HUWpN5pEi1776
+10:06:10 INFO  your_agent.core.hooks | PreToolUse: tool=Write tool_use_id=call_00_CJNu91pdrwxfYBISz91w6068
+10:06:25 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=call_00_OSTOUO6rzg4vcHHRhyDe2993
+10:06:30 INFO  your_agent.core.hooks | PreToolUse: tool=Bash tool_use_id=call_00_J47jDv64cr9ol23YRE4o7020
+10:07:14 INFO  your_agent.service.ws | Parsed 4 questions for session sess_msml0m2o: ['\U0001f534 HIGH 严重度 (4条) — 请选择要推送到 GitLab 的发现：', '\U0001f7e1 MEDIUM A — 数据完整性与并发安全 (4条)：', '\U0001f7e1 MEDIUM B — 接口安全与故障处理 (4条)：', '\U0001f7e2 LOW + MEDIUM C — 防御性与可维护性 (4条)：']
+10:07:14 INFO  your_agent.service.ws | Asking question 1/4 for session sess_msml0m2o
+10:07:14 INFO  your_agent.service.ws | ASK_USER sent: question='\U0001f534 HIGH 严重度 (4条) — 请选择要推送到 GitLab 的发现：' options=4 multi=True
+10:12:14 WARNING your_agent.service.ws | ASK_USER: timed out waiting for response
+10:12:14 INFO  your_agent.service.ws | stream done session=sess_msml0m2o success=True
+10:20:17 INFO  your_agent.service.ws | WS prompt received: model=deepseek-v4-pro base_url=http://127.0.0.1:15721 api_key=None session_id=sess_msml0m2o
+10:20:17 INFO  your_agent.service.ws | auto mode picked model=claude-opus-4-8[1M] for session sess_msml0m2o (session-cached=True)
+10:20:17 INFO  your_agent.service.ws | WS config: model=claude-opus-4-8[1M] base_url=http://127.0.0.1:15721 api_key=*******************************b73b
+10:20:17 INFO  your_agent.service.ws | stream start session=sess_msml0m2o
+10:20:18 INFO  your_agent.service.ws | stream done session=sess_msml0m2o success=False
+10:20:20 INFO  your_agent.service.models_router | set_active_agent=clear
+10:20:20 INFO  your_agent.service.ws | agent destroy session=sess_msml0m2o reason=agent_error
+10:21:18 INFO  your_agent.service.ws | WS prompt received: model=deepseek-v4-flash base_url=https://token-plan.cn-beijing.maas.aliyuncs.com/apps/anthropic api_key=None session_id=sess_msml0m2o
+10:21:18 INFO  your_agent.service.ws | auto mode picked model=claude-opus-4-8[1M] for session sess_msml0m2o (session-cached=True)
+10:21:18 INFO  your_agent.service.ws | WS config: model=claude-opus-4-8[1M] base_url=https://token-plan.cn-beijing.maas.aliyuncs.com/apps/anthropic api_key=*******************************b73b
+10:21:18 INFO  your_agent.tools.registry | Loaded 2 user MCP server(s): ['browser', 'trace32']
+10:21:18 INFO  your_agent.tools.registry | SDK env (options.env): {'ANTHROPIC_AUTH_TOKEN': 'sk-sp-H....', 'ANTHROPIC_API_KEY': 'sk-93228...', 'ANTHROPIC_BASE_URL': 'https://token-plan.cn-beijing.maas.aliyuncs.com/apps/anthropic', 'ANTHROPIC_MODEL': 'claude-opus-4-8[1M]', 'ANTHROPIC_DEFAULT_HAIKU_MODEL': 'deepseek-v4-flash', 'ANTHROPIC_DEFAULT_SONNET_MODEL': 'claude-sonnet-4-6[1M]', 'ANTHROPIC_DEFAULT_OPUS_MODEL': 'deepseek-v4-pro', 'CLAUDE_CODE_SUBAGENT_MODEL': 'deepseek-v4-flash', 'CLAUDE_CODE_MAX_CONTEXT_TOKENS': '800000', 'CLAUDE_CONFIG_DIR': 'D:\\Users\\Documents\\00_Workspace\\31_Agents\\03_Agents\\python-agent-project\\.claude'}
+10:21:18 INFO  your_agent.tools.registry | SDK model=claude-opus-4-8[1M] (thinking_mode=auto) effort=None setting_sources=user,project,local
+10:21:18 INFO  claude_agent_sdk._internal.transport.subprocess_cli | Using bundled Claude Code CLI: D:\Users\Documents\00_Workspace\31_Agents\03_Agents\python-agent-project\.venv\Lib\site-packages\claude_agent_sdk\_bundled\claude.exe
+10:21:19 INFO  your_agent.service.models_router | set_active_agent=set
+10:21:19 INFO  your_agent.service.ws | agent create session=sess_msml0m2o model=claude-opus-4-8[1M]
+10:21:19 INFO  your_agent.service.ws | stream start session=sess_msml0m2o
+10:21:22 INFO  your_agent.service.ws | stream done session=sess_msml0m2o success=False
+10:21:23 INFO  your_agent.service.models_router | set_active_agent=clear
+10:21:23 INFO  your_agent.service.ws | agent destroy session=sess_msml0m2o reason=agent_error
+11:27:34 INFO  your_agent.service.models_router | set_active_agent=clear
+11:32:52 INFO  your_agent.service.ws | WS prompt received: model=deepseek-v4-flash base_url=https://token-plan.cn-beijing.maas.aliyuncs.com/apps/anthropic api_key=None session_id=sess_msml0m2o
+11:32:52 INFO  your_agent.service.ws | auto mode picked model=claude-sonnet-4-6[1M] for session sess_msml0m2o (session-cached=False)
+11:32:52 INFO  your_agent.service.ws | WS config: model=claude-sonnet-4-6[1M] base_url=https://token-plan.cn-beijing.maas.aliyuncs.com/apps/anthropic api_key=*******************************b73b
+11:32:52 INFO  your_agent.tools.registry | Loaded 2 user MCP server(s): ['browser', 'trace32']
+11:32:52 INFO  your_agent.tools.registry | SDK env (options.env): {'ANTHROPIC_AUTH_TOKEN': 'sk-sp-H....', 'ANTHROPIC_API_KEY': 'sk-93228...', 'ANTHROPIC_BASE_URL': 'https://token-plan.cn-beijing.maas.aliyuncs.com/apps/anthropic', 'ANTHROPIC_MODEL': 'claude-sonnet-4-6[1M]', 'ANTHROPIC_DEFAULT_HAIKU_MODEL': 'deepseek-v4-flash', 'ANTHROPIC_DEFAULT_SONNET_MODEL': 'claude-sonnet-4-6[1M]', 'ANTHROPIC_DEFAULT_OPUS_MODEL': 'deepseek-v4-pro', 'CLAUDE_CODE_SUBAGENT_MODEL': 'deepseek-v4-flash', 'CLAUDE_CODE_MAX_CONTEXT_TOKENS': '800000', 'CLAUDE_CONFIG_DIR': 'D:\\Users\\Documents\\00_Workspace\\31_Agents\\03_Agents\\python-agent-project\\.claude'}
+11:32:52 INFO  your_agent.tools.registry | SDK model=claude-sonnet-4-6[1M] (thinking_mode=auto) effort=None setting_sources=user,project,local
+11:32:52 INFO  claude_agent_sdk._internal.transport.subprocess_cli | Using bundled Claude Code CLI: D:\Users\Documents\00_Workspace\31_Agents\03_Agents\python-agent-project\.venv\Lib\site-packages\claude_agent_sdk\_bundled\claude.exe
+11:32:54 INFO  your_agent.service.models_router | set_active_agent=set
+11:32:54 INFO  your_agent.service.ws | agent create session=sess_msml0m2o model=claude-sonnet-4-6[1M]
+11:32:54 INFO  your_agent.service.ws | stream start session=sess_msml0m2o
+11:35:50 INFO  your_agent.service.ws | stream done session=sess_msml0m2o success=False
+11:35:52 INFO  your_agent.service.models_router | set_active_agent=clear
+11:35:52 INFO  your_agent.service.ws | agent destroy session=sess_msml0m2o reason=agent_error
+11:41:16 INFO  your_agent.service.ws | WS prompt received: model=deepseek-v4-flash base_url=https://token-plan.cn-beijing.maas.aliyuncs.com/apps/anthropic api_key=None session_id=sess_msml0m2o
+11:41:16 INFO  your_agent.service.ws | auto mode picked model=claude-sonnet-4-6[1M] for session sess_msml0m2o (session-cached=True)
+11:41:16 INFO  your_agent.service.ws | WS config: model=claude-sonnet-4-6[1M] base_url=https://token-plan.cn-beijing.maas.aliyuncs.com/apps/anthropic api_key=*******************************b73b
+11:41:16 INFO  your_agent.tools.registry | Loaded 2 user MCP server(s): ['browser', 'trace32']
+11:41:16 INFO  your_agent.tools.registry | SDK env (options.env): {'ANTHROPIC_AUTH_TOKEN': 'sk-sp-H....', 'ANTHROPIC_API_KEY': 'sk-93228...', 'ANTHROPIC_BASE_URL': 'https://token-plan.cn-beijing.maas.aliyuncs.com/apps/anthropic', 'ANTHROPIC_MODEL': 'claude-sonnet-4-6[1M]', 'ANTHROPIC_DEFAULT_HAIKU_MODEL': 'deepseek-v4-flash', 'ANTHROPIC_DEFAULT_SONNET_MODEL': 'claude-sonnet-4-6[1M]', 'ANTHROPIC_DEFAULT_OPUS_MODEL': 'deepseek-v4-pro', 'CLAUDE_CODE_SUBAGENT_MODEL': 'deepseek-v4-flash', 'CLAUDE_CODE_MAX_CONTEXT_TOKENS': '800000', 'CLAUDE_CONFIG_DIR': 'D:\\Users\\Documents\\00_Workspace\\31_Agents\\03_Agents\\python-agent-project\\.claude'}
+11:41:16 INFO  your_agent.tools.registry | SDK model=claude-sonnet-4-6[1M] (thinking_mode=auto) effort=None setting_sources=user,project,local
+11:41:16 INFO  claude_agent_sdk._internal.transport.subprocess_cli | Using bundled Claude Code CLI: D:\Users\Documents\00_Workspace\31_Agents\03_Agents\python-agent-project\.venv\Lib\site-packages\claude_agent_sdk\_bundled\claude.exe
+11:41:17 INFO  your_agent.service.models_router | set_active_agent=set
+11:41:17 INFO  your_agent.service.ws | agent create session=sess_msml0m2o model=claude-sonnet-4-6[1M]
+11:41:17 INFO  your_agent.service.ws | stream start session=sess_msml0m2o
+11:41:20 INFO  your_agent.service.ws | stream done session=sess_msml0m2o success=False
+11:41:21 INFO  your_agent.service.models_router | set_active_agent=clear
+11:41:21 INFO  your_agent.service.ws | agent destroy session=sess_msml0m2o reason=agent_error
+11:58:36 INFO  your_agent.service.ws | WS prompt received: model=deepseek-v4-flash base_url=https://token-plan.cn-beijing.maas.aliyuncs.com/apps/anthropic api_key=None session_id=sess_msml0m2o
+11:58:36 INFO  your_agent.service.ws | auto mode picked model=claude-sonnet-4-6[1M] for session sess_msml0m2o (session-cached=False)
+11:58:36 INFO  your_agent.service.ws | WS config: model=claude-sonnet-4-6[1M] base_url=https://token-plan.cn-beijing.maas.aliyuncs.com/apps/anthropic api_key=*******************************b73b
+11:58:36 INFO  your_agent.tools.registry | Loaded 2 user MCP server(s): ['browser', 'trace32']
+11:58:36 INFO  your_agent.tools.registry | SDK env (options.env): {'ANTHROPIC_AUTH_TOKEN': 'sk-sp-H....', 'ANTHROPIC_API_KEY': 'sk-93228...', 'ANTHROPIC_BASE_URL': 'https://token-plan.cn-beijing.maas.aliyuncs.com/apps/anthropic', 'ANTHROPIC_MODEL': 'claude-sonnet-4-6[1M]', 'ANTHROPIC_DEFAULT_HAIKU_MODEL': 'deepseek-v4-flash', 'ANTHROPIC_DEFAULT_SONNET_MODEL': 'claude-sonnet-4-6[1M]', 'ANTHROPIC_DEFAULT_OPUS_MODEL': 'deepseek-v4-pro', 'CLAUDE_CODE_SUBAGENT_MODEL': 'deepseek-v4-flash', 'CLAUDE_CODE_MAX_CONTEXT_TOKENS': '800000', 'CLAUDE_CONFIG_DIR': 'D:\\Users\\Documents\\00_Workspace\\31_Agents\\03_Agents\\python-agent-project\\.claude'}
+11:58:36 INFO  your_agent.tools.registry | SDK model=claude-sonnet-4-6[1M] (thinking_mode=auto) effort=None setting_sources=user,project,local
+11:58:36 INFO  claude_agent_sdk._internal.transport.subprocess_cli | Using bundled Claude Code CLI: D:\Users\Documents\00_Workspace\31_Agents\03_Agents\python-agent-project\.venv\Lib\site-packages\claude_agent_sdk\_bundled\claude.exe
+11:58:38 INFO  your_agent.service.models_router | set_active_agent=set
+11:58:38 INFO  your_agent.service.ws | agent create session=sess_msml0m2o model=claude-sonnet-4-6[1M]
+11:58:38 INFO  your_agent.service.ws | stream start session=sess_msml0m2o
+11:58:40 INFO  your_agent.service.ws | stream done session=sess_msml0m2o success=False
+11:58:41 INFO  your_agent.service.models_router | set_active_agent=clear
+11:58:41 INFO  your_agent.service.ws | agent destroy session=sess_msml0m2o reason=agent_error
+12:07:37 INFO  your_agent.service.models_router | set_active_agent=clear
+12:08:10 INFO  your_agent.service.ws | WS prompt received: model=deepseek-v4-flash base_url=https://token-plan.cn-beijing.maas.aliyuncs.com/apps/anthropic api_key=None session_id=sess_msml0m2o
+12:08:10 INFO  your_agent.service.ws | auto mode picked model=claude-sonnet-4-6[1M] for session sess_msml0m2o (session-cached=False)
+12:08:10 INFO  your_agent.service.ws | WS config: model=claude-sonnet-4-6[1M] base_url=https://token-plan.cn-beijing.maas.aliyuncs.com/apps/anthropic api_key=*******************************b73b
+12:08:10 INFO  your_agent.tools.registry | Loaded 2 user MCP server(s): ['browser', 'trace32']
+12:08:10 INFO  your_agent.tools.registry | SDK env (options.env): {'ANTHROPIC_AUTH_TOKEN': 'sk-sp-H....', 'ANTHROPIC_API_KEY': 'sk-93228...', 'ANTHROPIC_BASE_URL': 'https://token-plan.cn-beijing.maas.aliyuncs.com/apps/anthropic', 'ANTHROPIC_MODEL': 'claude-sonnet-4-6[1M]', 'ANTHROPIC_DEFAULT_HAIKU_MODEL': 'deepseek-v4-flash', 'ANTHROPIC_DEFAULT_SONNET_MODEL': 'claude-sonnet-4-6[1M]', 'ANTHROPIC_DEFAULT_OPUS_MODEL': 'deepseek-v4-pro', 'CLAUDE_CODE_SUBAGENT_MODEL': 'deepseek-v4-flash', 'CLAUDE_CODE_MAX_CONTEXT_TOKENS': '800000', 'CLAUDE_CONFIG_DIR': 'D:\\Users\\Documents\\00_Workspace\\31_Agents\\03_Agents\\python-agent-project\\.claude'}
+12:08:10 INFO  your_agent.tools.registry | SDK model=claude-sonnet-4-6[1M] (thinking_mode=auto) effort=None setting_sources=user,project,local
+12:08:10 INFO  claude_agent_sdk._internal.transport.subprocess_cli | Using bundled Claude Code CLI: D:\Users\Documents\00_Workspace\31_Agents\03_Agents\python-agent-project\.venv\Lib\site-packages\claude_agent_sdk\_bundled\claude.exe
+12:08:12 INFO  your_agent.service.models_router | set_active_agent=set
+12:08:12 INFO  your_agent.service.ws | agent create session=sess_msml0m2o model=claude-sonnet-4-6[1M]
+12:08:12 INFO  your_agent.service.ws | stream start session=sess_msml0m2o
+12:08:14 INFO  your_agent.service.ws | stream done session=sess_msml0m2o success=False
+12:08:15 INFO  your_agent.service.models_router | set_active_agent=clear
+12:08:15 INFO  your_agent.service.ws | agent destroy session=sess_msml0m2o reason=agent_error
+12:08:43 INFO  your_agent.service.models_router | set_active_agent=clear
+12:08:44 INFO  your_agent.service.models_router | set_active_agent=clear
+12:09:57 INFO  your_agent.service.ws | WS prompt received: model=deepseek-v4-flash base_url=https://token-plan.cn-beijing.maas.aliyuncs.com/apps/anthropic api_key=None session_id=sess_msml0m2o
+12:09:57 INFO  your_agent.service.ws | auto mode picked model=deepseek-v4-flash for session sess_msml0m2o (session-cached=False)
+12:09:57 INFO  your_agent.service.ws | WS config: model=deepseek-v4-flash base_url=https://token-plan.cn-beijing.maas.aliyuncs.com/apps/anthropic api_key=*******************************b73b
+12:09:57 INFO  your_agent.tools.registry | Loaded 2 user MCP server(s): ['browser', 'trace32']
+12:09:57 INFO  your_agent.tools.registry | SDK env (options.env): {'ANTHROPIC_AUTH_TOKEN': 'sk-sp-H....', 'ANTHROPIC_API_KEY': 'sk-93228...', 'ANTHROPIC_BASE_URL': 'https://token-plan.cn-beijing.maas.aliyuncs.com/apps/anthropic', 'ANTHROPIC_MODEL': 'deepseek-v4-flash', 'ANTHROPIC_DEFAULT_HAIKU_MODEL': 'deepseek-v4-flash', 'ANTHROPIC_DEFAULT_SONNET_MODEL': 'claude-sonnet-4-6[1M]', 'ANTHROPIC_DEFAULT_OPUS_MODEL': 'deepseek-v4-pro', 'CLAUDE_CODE_SUBAGENT_MODEL': 'deepseek-v4-flash', 'CLAUDE_CODE_MAX_CONTEXT_TOKENS': '800000', 'CLAUDE_CONFIG_DIR': 'D:\\Users\\Documents\\00_Workspace\\31_Agents\\03_Agents\\python-agent-project\\.claude'}
+12:09:57 INFO  your_agent.tools.registry | SDK model=deepseek-v4-flash (thinking_mode=auto) effort=None setting_sources=user,project,local
+12:09:57 INFO  claude_agent_sdk._internal.transport.subprocess_cli | Using bundled Claude Code CLI: D:\Users\Documents\00_Workspace\31_Agents\03_Agents\python-agent-project\.venv\Lib\site-packages\claude_agent_sdk\_bundled\claude.exe
+12:09:59 INFO  your_agent.service.models_router | set_active_agent=set
+12:09:59 INFO  your_agent.service.ws | agent create session=sess_msml0m2o model=deepseek-v4-flash
+12:09:59 INFO  your_agent.service.ws | stream start session=sess_msml0m2o
+12:10:06 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=toolu_585f5db1cb3d4230b4eb16ec
+12:10:06 INFO  your_agent.core.hooks | PreToolUse: tool=Read tool_use_id=toolu_e1f025fd3c9446568d41c78f
+12:10:08 INFO  your_agent.core.hooks | PreToolUse: tool=Glob tool_use_id=toolu_32f4b82bede248ceb6f4eb9f
+12:10:09 INFO  your_agent.core.hooks | PreToolUse: tool=Glob tool_use_id=toolu_ca7b8dd89268419cb6aa441f
+12:10:13 INFO  your_agent.core.hooks | PreToolUse: tool=Glob tool_use_id=toolu_9b113362f6954fd38fd4965b
+12:10:15 INFO  your_agent.service.ws | No [QUESTIONS] block in response for session sess_msml0m2o — model worked directly
+12:10:15 INFO  your_agent.service.ws | stream done session=sess_msml0m2o success=True
+14:54:55 INFO  your_agent.service.models_router | set_active_agent=clear
+15:02:03 INFO  your_agent.service.ws | agent destroy session=sess_msml0m2o reason=ws_disconnect
+15:02:03 INFO  your_agent.service.models_router | set_active_agent=clear
+15:02:05 INFO  your_agent.service.models_router | set_active_agent=clear
+15:04:39 INFO  your_agent.service.models_router | set_active_agent=clear
+15:39:29 INFO  your_agent.service.models_router | set_active_agent=clear
+15:43:20 INFO  your_agent.service.models_router | set_active_agent=clear

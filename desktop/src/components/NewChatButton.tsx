@@ -25,9 +25,9 @@ export default function NewChatButton({ compact = false }: { compact?: boolean }
     const num = getNextNum(list)
     const id = `sess_${Date.now().toString(36)}`
     const title = `New Chat [${num}]`
-    const wss = useConfigStore.getState().settings.workspaces
     const vsPath = (window as any).__vscodeWsPath?.()
-    const defaultWs = vsPath || wss[0] || ''
+    const projectRoot = useConfigStore.getState().projectRoot
+    const defaultWs = vsPath || projectRoot || ''
     addSession({
       id,
       title,

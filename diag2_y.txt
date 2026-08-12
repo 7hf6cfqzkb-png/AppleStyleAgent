@@ -1,0 +1,6 @@
+﻿OLD exe exists: C:\Users\user001\AgentGrap\AgentGrap.exe size=12650529
+OLD PID=12048
+OLD HEALTH=200 body={"status":"ok"}
+=== Defender detections ===
+
+

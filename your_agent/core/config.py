@@ -87,6 +87,10 @@ class AgentConfig(BaseSettings):
     # ── Workspace (session-scoped file root) ───────────────────────
     workspace: str = ""
 
+    # ── Session context (resume / continue) ──────────────────────────
+    continue_conversation: bool = False
+    resume: str | None = None
+
     # ── Permission ────────────────────────────────────────────────────
     permission_mode: Literal[
         "default", "acceptEdits", "plan", "bypassPermissions", "dontAsk", "auto"

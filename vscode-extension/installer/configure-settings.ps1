@@ -12,6 +12,12 @@ $raw = Get-Content $settings -Raw -Encoding utf8
 if ([string]::IsNullOrWhiteSpace($raw)) { $raw = '{}' }
 try { $j = $raw | ConvertFrom-Json } catch { $j = [PSCustomObject]@{} }
 
+# Remove old flat key "yourAgent.backendPath" if it exists (legacy)
+if ($j.PSObject.Properties.Name -contains 'yourAgent.backendPath') {
+    $j.PSObject.Properties.Remove('yourAgent.backendPath')
+    Write-Output "Cleaned legacy flat key: yourAgent.backendPath"
+}
+
 if (-not ($j.PSObject.Properties.Name -contains 'yourAgent')) {
     $j | Add-Member -NotePropertyName 'yourAgent' -NotePropertyValue ([PSCustomObject]@{})
 }

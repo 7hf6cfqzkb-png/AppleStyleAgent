@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Your Agent</title>
+    <link rel="icon" href="/favicon.ico" />
+    <script>
+      (function(){
+        var t=localStorage.getItem('theme');if(t==='dark')document.documentElement.classList.add('dark');
+        var tid=localStorage.getItem('themeId');
+        var img=localStorage.getItem('customBgImage');
+        if(tid==='custom'&&img){
+          document.documentElement.style.setProperty('--bg-image','url('+img+')');
+        }else if(tid){
+          // built-in themes are resolved by React after mount (needs import)
+        }
+      })()
+    </script>
+    <script type="module" crossorigin src="/assets/index-BAiUznXc.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-Dir8Q2-U.css">
+  </head>
+  <body class="text-black dark:text-white font-sans antialiased">
+    <div id="root"></div>
+  </body>
+</html>

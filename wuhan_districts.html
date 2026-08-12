@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>武汉有几个区 —— 武汉市行政区划</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+            background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+            min-height: 100vh;
+            color: #e0e0e0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 40px 20px;
+        }
+
+        .hero {
+            text-align: center;
+            margin-bottom: 50px;
+        }
+
+        .hero .badge {
+            display: inline-block;
+            background: rgba(255,255,255,0.08);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255,255,255,0.15);
+            border-radius: 50px;
+            padding: 8px 24px;
+            font-size: 14px;
+            letter-spacing: 2px;
+            color: #a78bfa;
+            margin-bottom: 20px;
+        }
+
+        .hero h1 {
+            font-size: 56px;
+            font-weight: 900;
+            background: linear-gradient(135deg, #c084fc, #818cf8, #38bdf8);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 12px;
+        }
+
+        .hero .subtitle {
+            font-size: 18px;
+            color: #94a3b8;
+        }
+
+        .big-number {
+            text-align: center;
+            margin-bottom: 50px;
+        }
+
+        .big-number .num {
+            font-size: 120px;
+            font-weight: 900;
+            background: linear-gradient(180deg, #e2e8f0 0%, #818cf8 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            line-height: 1;
+        }
+
+        .big-number .label {
+            font-size: 22px;
+            color: #64748b;
+            margin-top: 8px;
+            letter-spacing: 4px;
+        }
+
+        .container {
+            max-width: 900px;
+            width: 100%;
+        }
+
+        .section {
+            margin-bottom: 40px;
+        }
+
+        .section-title {
+            font-size: 24px;
+            font-weight: 700;
+            color: #c084fc;
+            margin-bottom: 20px;
+            padding-left: 16px;
+            border-left: 4px solid #818cf8;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+            gap: 16px;
+        }
+
+        .card {
+            background: rgba(255,255,255,0.05);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 16px;
+            padding: 20px 16px;
+            text-align: center;
+            transition: all 0.3s ease;
+            cursor: default;
+        }
+
+        .card:hover {
+            background: rgba(255,255,255,0.1);
+            border-color: rgba(255,255,255,0.25);
+            transform: translateY(-4px);
+            box-shadow: 0 12px 40px rgba(0,0,0,0.3);
+        }
+
+        .card .index {
+            font-size: 12px;
+            color: #64748b;
+            margin-bottom: 6px;
+        }
+
+        .card .name {
+            font-size: 20px;
+            font-weight: 700;
+            color: #e2e8f0;
+        }
+
+        .card .tag {
+            display: inline-block;
+            margin-top: 8px;
+            padding: 2px 10px;
+            border-radius: 10px;
+            font-size: 11px;
+            background: rgba(129,140,248,0.2);
+            color: #a5b4fc;
+        }
+
+        .card.suburb .tag {
+            background: rgba(56,189,248,0.2);
+            color: #7dd3fc;
+        }
+
+        .note {
+            background: rgba(255,255,255,0.04);
+            border: 1px solid rgba(255,255,255,0.08);
+            border-radius: 16px;
+            padding: 24px;
+            color: #94a3b8;
+            font-size: 15px;
+            line-height: 1.8;
+        }
+
+        .note strong {
+            color: #c084fc;
+        }
+
+        footer {
+            margin-top: 60px;
+            text-align: center;
+            color: #475569;
+            font-size: 13px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="hero">
+            <div class="badge">湖北省 · 副省级城市</div>
+            <h1>武汉市行政区划</h1>
+            <p class="subtitle">武汉到底有几个区？</p>
+        </div>
+
+        <div class="big-number">
+            <div class="num">13</div>
+            <div class="label">个 市 辖 区</div>
+        </div>
+
+        <div class="section">
+            <h2 class="section-title">🏙️ 中心城区（7个）</h2>
+            <div class="grid">
+                <div class="card">
+                    <div class="index">01</div>
+                    <div class="name">江岸区</div>
+                    <div class="tag">中心城区</div>
+                </div>
+                <div class="card">
+                    <div class="index">02</div>
+                    <div class="name">江汉区</div>
+                    <div class="tag">中心城区</div>
+                </div>
+                <div class="card">
+                    <div class="index">03</div>
+                    <div class="name">硚口区</div>
+                    <div class="tag">中心城区</div>
+                </div>
+                <div class="card">
+                    <div class="index">04</div>
+                    <div class="name">汉阳区</div>
+                    <div class="tag">中心城区</div>
+                </div>
+                <div class="card">
+                    <div class="index">05</div>
+                    <div class="name">武昌区</div>
+                    <div class="tag">中心城区</div>
+                </div>
+                <div class="card">
+                    <div class="index">06</div>
+                    <div class="name">青山区</div>
+                    <div class="tag">中心城区</div>
+                </div>
+                <div class="card">
+                    <div class="index">07</div>
+                    <div class="name">洪山区</div>
+                    <div class="tag">中心城区</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h2 class="section-title">🌿 远城区 / 新城区（6个）</h2>
+            <div class="grid">
+                <div class="card suburb">
+                    <div class="index">08</div>
+                    <div class="name">东西湖区</div>
+                    <div class="tag">远城区</div>
+                </div>
+                <div class="card suburb">
+                    <div class="index">09</div>
+                    <div class="name">汉南区</div>
+                    <div class="tag">远城区</div>
+                </div>
+                <div class="card suburb">
+                    <div class="index">10</div>
+                    <div class="name">蔡甸区</div>
+                    <div class="tag">远城区</div>
+                </div>
+                <div class="card suburb">
+                    <div class="index">11</div>
+                    <div class="name">江夏区</div>
+                    <div class="tag">远城区</div>
+                </div>
+                <div class="card suburb">
+                    <div class="index">12</div>
+                    <div class="name">黄陂区</div>
+                    <div class="tag">远城区</div>
+                </div>
+                <div class="card suburb">
+                    <div class="index">13</div>
+                    <div class="name">新洲区</div>
+                    <div class="tag">远城区</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="note">
+            <strong>📌 说明</strong><br>
+            武汉市是湖北省省会，副省级城市，国家中心城市。全市下辖 <strong>13 个区</strong>，没有下辖县或县级市。此外，武汉还有武汉经济技术开发区（沌口）、东湖新技术开发区（光谷）、武汉临空港经济技术开发区等功能区，但这些属于经济功能区，不是正式的行政区划。
+        </div>
+    </div>
+
+    <footer>
+        Made with ❤️ · Agent Graps · 2026
+    </footer>
+</body>
+</html>

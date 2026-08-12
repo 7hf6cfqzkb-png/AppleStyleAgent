@@ -1,0 +1,9 @@
+﻿NEW exists: True
+NEW size: 12650551
+OLD exists: True
+OLD size: 12650529
+NEW streams: :$DATA
+NEW pid= port8015_open=False
+=== new_out.txt ===
+=== new_err.txt ===
+

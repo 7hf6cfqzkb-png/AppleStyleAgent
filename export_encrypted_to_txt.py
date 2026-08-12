@@ -26,7 +26,7 @@ from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parent
 TARGET_EXTS = {".py", ".c", ".h", ".mdl"}
-EXCLUDE_DIRS = {".venv", "node_modules", "dist", "build", "target", "__pycache__", ".git"}
+EXCLUDE_DIRS = {".venv", "node_modules", "dist", "build", "target", "__pycache__", ".git", ".code-review"}
 MANIFEST_NAME = "_migration_manifest.txt"
 
 

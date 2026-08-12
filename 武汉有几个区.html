@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>武汉有几个区？</title>
+<style>
+  :root {
+    --bg1: #0a101f;
+    --bg2: #0d1424;
+    --bg3: #0a1120;
+    --card-hi: rgba(255, 255, 255, .09);
+    --card-lo: rgba(255, 255, 255, .03);
+    --border: rgba(255, 255, 255, .10);
+    --text: #e9eff8;
+    --muted: #8fa1bb;
+    --accent: #5b8cff;
+    --accent-2: #8ab4ff;
+    --glow: rgba(91, 140, 255, .38);
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    min-height: 100vh;
+    font-family: "PingFang SC", "Microsoft YaHei", "Source Han Sans SC", "Noto Sans SC", system-ui, sans-serif;
+    color: var(--text);
+    background:
+      radial-gradient(1000px 520px at 50% -8%, var(--glow), transparent 70%),
+      linear-gradient(180deg, var(--bg1) 0%, var(--bg2) 45%, var(--bg3) 100%);
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+  main { max-width: 960px; margin: 0 auto; padding: 72px 24px 56px; }
+
+  .hero { text-align: center; padding: 24px 0 40px; }
+  .eyebrow {
+    display: inline-flex; align-items: center; gap: 8px;
+    font-size: 13px; letter-spacing: 3px; color: var(--accent-2);
+    padding: 6px 14px; border-radius: 999px;
+    border: 1px solid rgba(139, 180, 255, .28);
+    background: rgba(91, 140, 255, .08);
+    margin-bottom: 22px;
+  }
+  .eyebrow::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+  h1 { font-size: clamp(30px, 5vw, 46px); font-weight: 800; letter-spacing: 1px; }
+  .number {
+    font-size: clamp(110px, 20vw, 190px);
+    font-weight: 900;
+    line-height: 1;
+    margin: 26px 0 6px;
+    background: linear-gradient(180deg, #dbe7ff 0%, var(--accent) 55%, #2f5fd6 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    filter: drop-shadow(0 10px 30px rgba(91, 140, 255, .35));
+  }
+  .number-unit { font-size: 34px; font-weight: 700; margin-left: 10px; -webkit-text-fill-color: var(--text); }
+  .subtitle { color: var(--muted); font-size: 16px; line-height: 1.8; max-width: 640px; margin: 0 auto; }
+  .subtitle b { color: var(--text); font-weight: 700; }
+
+  .divider { display: flex; align-items: center; gap: 16px; margin: 10px 0 28px; color: var(--muted); font-size: 13px; letter-spacing: 2px; }
+  .divider::before, .divider::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, transparent, var(--border)); }
+
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 18px; }
+  .panel {
+    border-radius: 18px;
+    padding: 24px 22px;
+    background: linear-gradient(180deg, var(--card-hi), var(--card-lo));
+    border: 1px solid var(--border);
+    box-shadow: 0 24px 48px rgba(0, 0, 0, .38), inset 0 1px 0 rgba(255, 255, 255, .12);
+    transition: transform .3s cubic-bezier(.2,.8,.2,1), box-shadow .3s;
+    opacity: 0; transform: translateY(24px);
+  }
+  .panel.show { opacity: 1; transform: translateY(0); }
+  .panel:hover { transform: translateY(-4px); box-shadow: 0 32px 60px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.16); }
+  .panel-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 14px; }
+  .panel h2 { font-size: 17px; font-weight: 700; }
+  .badge {
+    font-size: 13px; font-weight: 700; color: var(--accent-2);
+    padding: 3px 10px; border-radius: 999px;
+    background: rgba(91, 140, 255, .12); border: 1px solid rgba(139, 180, 255, .25);
+  }
+  .note { font-size: 12.5px; color: var(--muted); line-height: 1.7; margin-bottom: 14px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip {
+    font-size: 14px; font-weight: 600;
+    padding: 7px 12px; border-radius: 10px;
+    background: rgba(255, 255, 255, .06);
+    border: 1px solid rgba(255, 255, 255, .09);
+  }
+  .chip b { color: var(--accent-2); font-weight: 700; margin-right: 6px; font-size: 12px; }
+
+  .footer {
+    text-align: center; color: var(--muted); font-size: 13.5px; line-height: 2.1;
+    margin-top: 44px; padding-top: 24px;
+    border-top: 1px solid var(--border);
+  }
+  .footer b { color: var(--text); font-weight: 600; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .panel { transition: none; opacity: 1; transform: none; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header class="hero">
+    <div class="eyebrow">武汉市行政区划</div>
+    <h1>武汉有几个区？</h1>
+    <div class="number">13<span class="number-unit">个</span></div>
+    <p class="subtitle">武汉市现辖 <b>13</b> 个行政区——两江交汇、三镇鼎立，从中心城区到新城区，共同构成这座城市的骨架。</p>
+  </header>
+
+  <div class="divider">13 个区 · 三大板块</div>
+
+  <section class="grid">
+    <div class="panel">
+      <div class="panel-head">
+        <h2>中心城区</h2>
+        <span class="badge">7 个</span>
+      </div>
+      <p class="note">传统主城区，武昌、汉口、汉阳三镇的繁华核心。</p>
+      <div class="chips">
+        <div class="chip"><b>01</b>江岸区</div>
+        <div class="chip"><b>02</b>江汉区</div>
+        <div class="chip"><b>03</b>硚口区</div>
+        <div class="chip"><b>04</b>汉阳区</div>
+        <div class="chip"><b>05</b>武昌区</div>
+        <div class="chip"><b>06</b>青山区</div>
+        <div class="chip"><b>07</b>洪山区</div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <h2>功能市辖区</h2>
+        <span class="badge">2 个</span>
+      </div>
+      <p class="note">在原国营农场范围内设立的市辖区。</p>
+      <div class="chips">
+        <div class="chip"><b>08</b>东西湖区</div>
+        <div class="chip"><b>09</b>汉南区</div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <h2>新城区</h2>
+        <span class="badge">4 个</span>
+      </div>
+      <p class="note">1992 年以后经国务院批准撤县设区而建立。</p>
+      <div class="chips">
+        <div class="chip"><b>10</b>蔡甸区</div>
+        <div class="chip"><b>11</b>江夏区</div>
+        <div class="chip"><b>12</b>黄陂区</div>
+        <div class="chip"><b>13</b>新洲区</div>
+      </div>
+    </div>
+  </section>
+
+  <div class="footer">
+    7 个中心城区 + 2 个功能市辖区 + 4 个新城区 = <b>13 个区</b><br>
+    全市 13 个区共辖 <b>156 个街道（办事处）</b>、1 个镇、3 个乡、2 个农场办事处
+  </div>
+</main>
+
+<script>
+  const io = new IntersectionObserver((entries) => {
+    entries.forEach(e => { if (e.isIntersecting) { e.target.classList.add('show'); io.unobserve(e.target); } });
+  }, { threshold: 0.15 });
+  document.querySelectorAll('.panel').forEach((p, i) => setTimeout(() => io.observe(p), i * 80));
+</script>
+</body>
+</html>

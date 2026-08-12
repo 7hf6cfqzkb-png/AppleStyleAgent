@@ -166,7 +166,22 @@ export function useStt(): SttState {
 
       setRecording(true)
     } catch (e) {
-      setError(e instanceof Error ? `无法访问麦克风：${e.message}` : '无法访问麦克风')
+      const name = (e as DOMException).name || ''
+      const msg = (e as DOMException).message || String(e)
+      if (name === 'NotAllowedError') {
+        // VSCode webview doesn't support getUserMedia — guide user to standalone window
+        if (!(window as any).__TAURI__) {
+          setError('VSCode 插件窗口不支持语音输入，请使用独立客户端（Ctrl+Shift+P → Agent Grap: Open Standalone Window）')
+        } else {
+          setError('麦克风权限被拒绝，请在系统设置中允许麦克风访问')
+        }
+      } else if (name === 'NotFoundError') {
+        setError('未检测到麦克风设备')
+      } else if (name === 'NotReadableError') {
+        setError('麦克风被其他应用占用')
+      } else {
+        setError(`无法访问麦克风：${msg}`)
+      }
       stop()
     }
   }, [stop])

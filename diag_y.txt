@@ -1,0 +1,10 @@
+﻿=== log dir: C:\Users\user001\AppData\Roaming\AgentGrap\logs ===NO LOG DIR
+files/dirs in _internal: 64
+
+Name         
+----         
+python3.dll  
+python311.dll
+
+
+

@@ -1,0 +1,789 @@
+from __future__ import annotations
+
+import json
+import logging
+import re
+import time
+import asyncio
+
+from claude_agent_sdk.types import (
+    AssistantMessage,
+    ResultMessage,
+    ServerToolResultBlock,
+    ServerToolUseBlock,
+    StreamEvent,
+    SystemMessage,
+    TextBlock,
+    ThinkingBlock,
+    ToolResultBlock,
+    ToolUseBlock,
+    UserMessage,
+)
+from pydantic import SecretStr
+from fastapi import APIRouter, WebSocket, WebSocketDisconnect
+
+from your_agent.core.agent import Agent, AgentError, BudgetExhaustedError
+from your_agent.core.config import AgentConfig
+from your_agent.tools.registry import auto_select_model
+from your_agent.service.models_router import (
+    clear_stop_flag,
+    is_stop_requested,
+    request_stop,
+    set_active_agent,
+)
+from your_agent.service.schemas import StreamMessage
+from your_agent.service.session_manager import SessionManager
+
+logger = logging.getLogger(__name__)
+
+# Type alias for any SDK message the stream can produce
+SdkMessage = (
+    AssistantMessage | ResultMessage | StreamEvent | SystemMessage | UserMessage
+)
+
+# Pattern to detect [QUESTIONS] ... [/QUESTIONS] JSON blocks in assistant text
+QUESTIONS_RE = re.compile(
+    r'\[QUESTIONS\]\s*(.*?)\s*\[/QUESTIONS\]', re.DOTALL
+)
+
+
+def _block_content_to_text(block) -> str:
+    """Extract text content from an SDK content block."""
+    if hasattr(block, "text"):
+        return block.text or ""
+    if hasattr(block, "thinking"):
+        return block.thinking or ""
+    if hasattr(block, "content"):
+        c = block.content
+        if isinstance(c, str):
+            return c
+        if isinstance(c, list):
+            return "\n".join(str(item) for item in c)
+        return str(c) if c else ""
+    return ""
+
+
+def _parse_questions_json(text: str) -> list[dict] | None:
+    """Extract a [QUESTIONS] JSON array from text.
+
+    Returns a list of question dicts (each with ``question``, ``options``,
+    ``multi_select`` keys), or ``None`` if parsing fails.
+    """
+    m = QUESTIONS_RE.search(text)
+    if not m:
+        return None
+    body = m.group(1).strip()
+    # Strip markdown code fences if present
+    body = re.sub(r'^```(?:json)?\s*\n?', '', body)
+    body = re.sub(r'\n?\s*```$', '', body)
+    body = body.strip()
+
+    # Try multiple parsing strategies (models sometimes produce imperfect JSON)
+    data = None
+    strategies = [
+        ("direct", lambda s: json.loads(s)),
+        ("fix_trailing", lambda s: json.loads(re.sub(r',\s*([}\]])', r'\1', s))),
+    ]
+    for name, strategy in strategies:
+        try:
+            data = strategy(body)
+            if name != "direct":
+                logger.info("Parsed [QUESTIONS] JSON via %s strategy", name)
+            break
+        except (json.JSONDecodeError, ValueError):
+            continue
+
+    if data is None:
+        logger.warning(
+            "Failed to parse [QUESTIONS] JSON (len=%d): %.300s", len(body), body
+        )
+        return None
+    if not isinstance(data, list):
+        logger.warning("[QUESTIONS] JSON is not a list: %s", type(data).__name__)
+        return None
+
+    questions = []
+    for item in data:
+        if not isinstance(item, dict):
+            continue
+        q = item.get("question", "")
+        opts = item.get("options", [])
+        if not q or not opts:
+            continue
+        questions.append({
+            "question": str(q),
+            "options": list(opts),
+            "multi_select": bool(item.get("multi_select", False)),
+        })
+    return questions
+
+
+def _strip_questions_markers(text: str) -> str:
+    """Remove [QUESTIONS] blocks from text, returning clean text for display."""
+    return QUESTIONS_RE.sub("", text).strip()
+
+
+def format_sdk_message(msg: SdkMessage) -> StreamMessage | None:
+    """Convert an SDK stream message to our UI protocol StreamMessage.
+
+    Pure function — no side effects, no async, no I/O.
+
+    For AssistantMessage with multiple content blocks, this processes
+    the *first* unconsumed block each call (tracked via _consumed_index
+    attached to the message object). Call repeatedly until it returns None.
+    """
+    # Track consumption state on the AssistantMessage instance
+    if isinstance(msg, AssistantMessage):
+        idx = getattr(msg, "_consumed_index", 0)
+        if idx >= len(msg.content):
+            return None
+        block = msg.content[idx]
+        msg._consumed_index = idx + 1
+
+        if isinstance(block, ThinkingBlock):
+            return StreamMessage(type="thinking", text=_block_content_to_text(block))
+
+        if isinstance(block, (ToolUseBlock, ServerToolUseBlock)):
+            return StreamMessage(
+                type="tool_call",
+                tool=getattr(block, "name", "unknown"),
+                input=getattr(block, "input", None),
+                tool_use_id=getattr(block, "id", None),
+            )
+
+        if isinstance(block, (ToolResultBlock, ServerToolResultBlock)):
+            return StreamMessage(
+                type="tool_result",
+                tool=None,
+                output=_block_content_to_text(block),
+                tool_use_id=getattr(block, "tool_use_id", None),
+            )
+
+        if isinstance(block, TextBlock):
+            return StreamMessage(type="assistant", text=_block_content_to_text(block))
+
+        # Unknown block type — skip
+        return format_sdk_message(msg)
+
+    if isinstance(msg, ResultMessage):
+        if msg.is_error:
+            return StreamMessage(
+                type="error",
+                message=msg.result or msg.subtype,
+                cost_usd=msg.total_cost_usd,
+            )
+        # Non-error results don't need forwarding
+        return None
+
+    # SystemMessage, UserMessage, StreamEvent — not surfaced to UI
+    return None
+
+
+def _generate_session_id() -> str:
+    import uuid
+
+    return f"sess_{uuid.uuid4().hex[:12]}"
+
+
+def _summarize_title_sync(cfg: AgentConfig, prompt: str) -> str:
+    """Ask the (fast) model for a short chat title for the first message.
+
+    Blocking HTTP call — run via asyncio.to_thread. Returns '' when no
+    API creds are configured or the call fails (caller falls back to a
+    truncated prefix). Uses the same config (base_url/token/model) the
+    turn itself uses, so the per-profile credentials apply."""
+    import urllib.request
+
+    try:
+        base = (cfg.anthropic_base_url or "").rstrip("/")
+        token = None
+        if cfg.anthropic_auth_token:
+            token = cfg.anthropic_auth_token.get_secret_value()
+        elif cfg.anthropic_api_key:
+            token = cfg.anthropic_api_key.get_secret_value()
+        model = cfg.anthropic_fast_model or cfg.anthropic_model
+        if not base or not token or not model:
+            return ""
+        body = json.dumps({
+            "model": model,
+            "max_tokens": 60,
+            "messages": [{
+                "role": "user",
+                "content": (
+                    "用不超过12个字把下面这条用户消息总结成一个聊天标题，"
+                    "只输出标题文本本身，不要引号、不要解释：\n"
+                    + prompt[:300]
+                ),
+            }],
+        }).encode("utf-8")
+        req = urllib.request.Request(
+            f"{base}/v1/messages",
+            data=body,
+            method="POST",
+            headers={
+                "Content-Type": "application/json; charset=utf-8",
+                "Authorization": f"Bearer {token}",
+                "anthropic-version": "2023-06-01",
+            },
+        )
+        with urllib.request.urlopen(req, timeout=20) as r:
+            data = json.loads(r.read())
+        text = (data.get("content") or [{}])[0].get("text", "").strip()
+        # Strip wrapping quotes / whitespace the model may add.
+        return text.strip("\"'“”‘’ \n")[:40]
+    except Exception as e:
+        logger.warning("Title summarization failed, will use prefix: %s", e)
+        return ""
+
+
+async def _auto_title(session_manager, websocket, session_id: str, prompt: str, cfg: AgentConfig) -> None:
+    """Summarize the first user message into a chat title, persist it, and tell
+    the frontend so the sidebar updates live. Falls back to a truncated
+    prefix when the LLM call fails. Best-effort — never breaks the turn."""
+    try:
+        title = await asyncio.to_thread(_summarize_title_sync, cfg, prompt)
+        if not title:
+            # Fallback: first ~20 chars of the prompt as the title.
+            title = prompt.strip().replace("\n", " ")[:20] or "New Chat"
+        await session_manager.rename(session_id, title)
+        logger.info("Auto-titled session %s -> %s", session_id, title)
+        try:
+            await websocket.send_json(
+                {"type": "session_title", "session_id": session_id, "title": title}
+            )
+        except Exception:
+            pass  # client may have disconnected; title is already persisted
+    except Exception:
+        logger.exception("Auto-title task failed for session %s", session_id)
+
+
+def create_ws_router(session_manager: SessionManager) -> APIRouter:
+    """Create the WebSocket router with SessionManager injected."""
+
+    router = APIRouter()
+
+    @router.websocket("/ws/chat")
+    async def ws_chat(websocket: WebSocket):
+        await websocket.accept()
+        session_id = None
+        agent: Agent | None = None
+        agent_model: str | None = None  # model the live agent was built with
+        # auto mode: model chosen once per session (first message) so the
+        # multi-turn context stays on one model / one agent.
+        session_auto_model: dict[str, str] = {}
+        # Context-pressure warnings to inject into next prompt
+        _session_warnings: dict[str, str] = {}
+
+        async def _send_ask_user_and_wait(parsed: dict, session_id: str) -> dict | None:
+            """Send ask_user to client and wait for response. Returns selected answers or None.
+
+            Polls with 1 s timeouts so ``is_stop_requested`` is checked regularly;
+            a stop flag or a WS ``stop`` message both return ``None`` to cancel the turn."""
+            logger.info("ASK_USER sent: question=%r options=%d multi=%s",
+                        parsed.get("question"), len(parsed.get("options", [])),
+                        parsed.get("multi_select"))
+            await websocket.send_json({
+                "type": "ask_user",
+                "question": parsed["question"],
+                "options": parsed["options"],
+                "multi_select": parsed.get("multi_select", False),
+            })
+            deadline = time.monotonic() + 300.0
+            while time.monotonic() < deadline:
+                try:
+                    resp = await asyncio.wait_for(websocket.receive_json(), timeout=1.0)
+                    if resp.get("type") == "ask_user_response":
+                        selected = resp.get("selected", [])
+                        logger.info("ASK_USER response: selected=%s", selected)
+                        return resp
+                    if resp.get("type") == "stop":
+                        logger.info("ASK_USER: stop received while waiting for response")
+                        return None
+                    logger.warning("ASK_USER: unexpected message type=%s", resp.get("type"))
+                    return None
+                except asyncio.TimeoutError:
+                    if is_stop_requested(session_id):
+                        logger.info("ASK_USER: stop requested while waiting for response")
+                        return None
+            logger.warning("ASK_USER: timed out waiting for response")
+            return None
+
+        async def _drain_stream(agent: Agent, prompt: str, session_id: str) -> tuple[str, bool]:
+            """Stream *prompt* through *agent* to completion.
+
+            Forwards every message to the WebSocket client and persists to the
+            session store.  [QUESTIONS] blocks are stripped from what the user
+            sees but the raw text is accumulated in the return value.
+
+            Returns ``(accumulated_text, was_stopped)``.
+            """
+            full_text = ""
+            async for sdk_msg in agent.stream(prompt):
+                if is_stop_requested(session_id):
+                    return full_text, True
+                while True:
+                    ui_msg = format_sdk_message(sdk_msg)
+                    if ui_msg is None:
+                        break
+                    if ui_msg.type == "assistant" and ui_msg.text:
+                        full_text += ui_msg.text
+                        clean = _strip_questions_markers(ui_msg.text)
+                        if clean:
+                            clean_msg = StreamMessage(type="assistant", text=clean)
+                            await websocket.send_json(
+                                clean_msg.model_dump(exclude_none=True)
+                            )
+                    else:
+                        await websocket.send_json(
+                            ui_msg.model_dump(exclude_none=True)
+                        )
+                    if ui_msg.type not in ("done",):
+                        db_type = "text" if ui_msg.type == "assistant" else ui_msg.type
+                        await session_manager.save_message(
+                            session_id,
+                            "assistant",
+                            db_type,
+                            json.dumps(ui_msg.model_dump(exclude_none=True)),
+                        )
+            # A stop may have arrived after the SDK stream exhausted normally
+            # but before the next prompt. The disconnect task scheduled by
+            # request_stop fires asynchronously and leaves the agent in a
+            # half-dead state — the next prompt would hit "ProcessTransport
+            # is not ready for writing" or silently hang. Treat any stop
+            # flag set during this turn as invalidating.
+            if is_stop_requested(session_id):
+                return full_text, True
+            return full_text, False
+
+        async def _stream_and_forward(agent: Agent, prompt_text: str, session_id: str):
+            """Stream agent response, collecting any [QUESTIONS] upfront.
+
+            1. Append a short instruction to the user prompt asking the model
+               to list ALL questions in a [QUESTIONS] JSON block before working.
+            2. Drain the stream, parsing any [QUESTIONS] block found.
+            3. If questions were listed, ask them one at a time via the
+               frontend, then feed all answers back in a single continuation.
+            4. If no questions, the model's direct output is the final result.
+
+            The backend controls the question cadence — the model only lists
+            what it needs; it never drives the dialog loop."""
+            # ── Build augmented prompt ──────────────────────────────
+            # [QUESTIONS] instruction is in the system prompt (registry.py);
+            # only inject context-pressure warning if one was stored.
+            augmented_prompt = prompt_text
+            stored_warning = _session_warnings.pop(new_session_id, None)
+            if stored_warning:
+                augmented_prompt = (
+                    f"[System] {stored_warning} "
+                    f"请在当前回复中有意识地精简上下文使用。\n\n"
+                    f"{prompt_text}"
+                )
+
+            # ── Phase 1: stream, looking for [QUESTIONS] ─────────────
+            full_text, stopped = await _drain_stream(agent, augmented_prompt, session_id)
+            if stopped:
+                return False
+
+            questions = _parse_questions_json(full_text)
+            if questions is None:
+                logger.info(
+                    "No [QUESTIONS] block in response for session %s — "
+                    "model worked directly", session_id,
+                )
+                return True
+
+            if len(questions) == 0:
+                logger.info("Model explicitly returned 0 questions for session %s", session_id)
+                return True
+
+            logger.info(
+                "Parsed %d questions for session %s: %s",
+                len(questions), session_id,
+                [q["question"][:60] for q in questions],
+            )
+
+            # ── Phase 2: ask questions one at a time ─────────────────
+            # Cancel semantics: clicking Cancel sends selected=[] and
+            # SKIPS this question (continue to the next). A real
+            # interruption — stop button, timeout, or unexpected message
+            # — returns None from _send_ask_user_and_wait and ends the
+            # turn (return True). The distinction: Cancel is a user
+            # choice to defer one question; stop is "abort the whole
+            # turn".
+            answers: list[dict] = []
+            for i, q in enumerate(questions):
+                logger.info(
+                    "Asking question %d/%d for session %s",
+                    i + 1, len(questions), session_id,
+                )
+                answer = await _send_ask_user_and_wait(q, session_id)
+                if not answer:
+                    # None — stop / timeout / protocol error: abort turn.
+                    return True
+                selected = answer.get("selected", [])
+                if not selected:
+                    # Cancel — skip this question, continue to the next.
+                    logger.info(
+                        "Question %d/%d cancelled by user, skipping (session %s)",
+                        i + 1, len(questions), session_id,
+                    )
+                    answers.append({"question": q["question"], "answer": None})
+                    continue
+                answers.append({"question": q["question"], "answer": selected})
+
+            # ── Phase 3: feed answers back, let model continue ───────
+            # Skipped questions are surfaced as "(用户跳过)" so the model
+            # knows the user deferred them, not that they didn't apply.
+            answers_text = "\n".join(
+                f"Q: {a['question']}\nA: {', '.join(a['answer']) if a['answer'] is not None else '(用户跳过)'}"
+                for a in answers
+            )
+            continuation_prompt = (
+                f"Here are the user's answers to your questions:\n\n"
+                f"{answers_text}\n\n"
+                f"Now proceed with the original task using these answers."
+            )
+            logger.info(
+                "Feeding %d answers (%d skipped) back for session %s",
+                len(answers),
+                sum(1 for a in answers if a["answer"] is None),
+                session_id,
+            )
+            _, stopped = await _drain_stream(agent, continuation_prompt, session_id)
+            return not stopped
+
+        try:
+            async for raw in websocket.iter_json():
+                msg_type = raw.get("type")
+
+                if msg_type == "prompt":
+                    prompt_text = raw.get("text", "")
+                    # Defend against oversized prompts (DoS / memory exhaustion)
+                    if len(prompt_text) > 200_000:
+                        await websocket.send_json(
+                            StreamMessage(
+                                type="error",
+                                message="Prompt too large (max 200 KB). Please split your request.",
+                            ).model_dump(exclude_none=True)
+                        )
+                        continue
+                    new_session_id = raw.get("session_id") or _generate_session_id()
+
+                    # Clear any stale stop flag left over from the previous
+                    # turn. If the previous turn's stream raised an
+                    # exception during disconnect (the common stop path),
+                    # the lazy-pop is_stop_requested checks in _drain_stream
+                    # never ran, leaving the flag sitting in the dict. The
+                    # next prompt would hit that stale flag on its first
+                    # stream iteration, return empty+stopped=True, silently
+                    # invalidate the agent, and produce no response —
+                    # exactly the "request 2 has no response" symptom.
+                    clear_stop_flag(new_session_id)
+
+                    # Dump full WS message for debugging config flow
+                    _api_key_raw = raw.get("api_key")
+                    _ak_display: str | None = None
+                    if _api_key_raw and isinstance(_api_key_raw, str) and len(_api_key_raw) > 8:
+                        _ak_display = "*" * (len(_api_key_raw) - 4) + _api_key_raw[-4:]
+                    logger.info(
+                        "WS prompt received: model=%s base_url=%s api_key=%s session_id=%s",
+                        raw.get("model"),
+                        raw.get("base_url"),
+                        _ak_display,
+                        new_session_id,
+                    )
+
+                    # Get model/base_url/api_key from WebSocket message > env config default
+                    model = raw.get("model") or AgentConfig().anthropic_model or "deepseek-v4-pro"
+                    base_url = raw.get("base_url") or AgentConfig().anthropic_base_url
+                    api_key_raw = raw.get("api_key")
+
+                    config_kwargs: dict = {"anthropic_model": model}
+                    if base_url:
+                        config_kwargs["anthropic_base_url"] = base_url
+                    if api_key_raw:
+                        config_kwargs["anthropic_api_key"] = SecretStr(api_key_raw)
+
+                    # Bearer auth token (endpoints like Aliyun Bailian)
+                    auth_token_raw = raw.get("auth_token")
+                    if auth_token_raw:
+                        config_kwargs["anthropic_auth_token"] = SecretStr(auth_token_raw)
+
+                    # Model-tier mappings → forwarded to subprocess env
+                    for ws_key, cfg_key in (
+                        ("haiku_model", "anthropic_default_haiku_model"),
+                        ("sonnet_model", "anthropic_default_sonnet_model"),
+                        ("opus_model", "anthropic_default_opus_model"),
+                        ("subagent_model", "claude_code_subagent_model"),
+                    ):
+                        tier_val = raw.get(ws_key)
+                        if tier_val:
+                            config_kwargs[cfg_key] = str(tier_val)
+                    max_ctx = raw.get("max_context_tokens")
+                    if max_ctx:
+                        config_kwargs["claude_code_max_context_tokens"] = str(max_ctx)
+
+                    # Apply permission mode from frontend
+                    perm_mode = raw.get("permission_mode")
+                    if perm_mode:
+                        config_kwargs["permission_mode"] = perm_mode
+
+                    # Apply thinking mode from frontend
+                    thinking_mode = raw.get("thinking_mode")
+                    if thinking_mode:
+                        config_kwargs["thinking_mode"] = thinking_mode
+
+                    # Apply MCP enable flags from frontend Settings toggle.
+                    # They override the .env / env-var defaults so the
+                    # Settings panel controls which MCPs are active per-request.
+                    for ws_key, cfg_key in (
+                        ("browser_enabled", "browser_enabled"),
+                        ("gitlab_enabled", "gitlab_enabled"),
+                        ("trace32_enabled", "trace32_enabled"),
+                    ):
+                        v = raw.get(ws_key)
+                        if isinstance(v, bool):
+                            config_kwargs[cfg_key] = v
+
+                    # Apply workspace path from frontend (session-scoped).
+                    # When set, the agent writes files under
+                    #   {workspace}/.AgentGrap/{date}-{chat_title}/
+                    ws = raw.get("workspace")
+                    if ws:
+                        config_kwargs["workspace"] = str(ws)
+
+                    config = AgentConfig(**config_kwargs)
+                    # 'auto' thinking: pick the model tier from the FIRST
+                    # message's complexity, then keep it for the whole
+                    # session. Re-picking per message would rebuild the
+                    # agent mid-conversation and drop the multi-turn
+                    # context (a later "translate the above" would no
+                    # longer see the earlier turn).
+                    if config.thinking_mode == "auto":
+                        cached = session_auto_model.get(new_session_id)
+                        if cached:
+                            picked = cached
+                        else:
+                            picked = auto_select_model(config, prompt_text)
+                            session_auto_model[new_session_id] = picked
+                        config_kwargs["anthropic_model"] = picked
+                        config = AgentConfig(**config_kwargs)
+                        logger.info(
+                            "auto mode picked model=%s for session %s (session-cached=%s)",
+                            picked, new_session_id, bool(cached),
+                        )
+                    logger.info(
+                        "WS config: model=%s base_url=%s api_key=%s",
+                        config.anthropic_model,
+                        config.anthropic_base_url,
+                        (
+                            "*" * (len(config.anthropic_api_key.get_secret_value()) - 4)
+                            + config.anthropic_api_key.get_secret_value()[-4:]
+                        )
+                        if config.anthropic_api_key
+                        and len(config.anthropic_api_key.get_secret_value()) > 8
+                        else None,
+                    )
+
+                    # Ensure the session row exists before saving messages,
+                    # in case the frontend created the session_id locally
+                    # without calling POST /sessions (e.g. via NewChatButton).
+                    await session_manager.ensure_session(
+                        new_session_id, "New Chat", raw.get("model") or "unknown"
+                    )
+
+                    # If this is the session's first user message, kick off a
+                    # background task to summarize it into a chat title.
+                    prior_user_count = await session_manager.count_messages(
+                        new_session_id, "user"
+                    )
+
+                    # Save user message
+                    await session_manager.save_message(
+                        new_session_id, "user", "text", prompt_text
+                    )
+
+                    if prior_user_count == 0:
+                        asyncio.create_task(
+                            _auto_title(
+                                session_manager, websocket, new_session_id,
+                                prompt_text, config,
+                            )
+                        )
+
+                    # Create new agent when the session changes OR the
+                    # resolved model changes (thinking-mode tier switch /
+                    # auto pick) — a reused agent keeps the model it was
+                    # built with, so a model change must rebuild it.
+                    if (
+                        agent is None
+                        or new_session_id != session_id
+                        or config.anthropic_model != agent_model
+                    ):
+                        if agent is not None:
+                            try:
+                                await agent.__aexit__(None, None, None)
+                            except Exception:
+                                pass
+                            set_active_agent(None)
+                        agent = Agent(config)
+                        await agent.__aenter__()
+                        set_active_agent(agent)
+                        agent_model = config.anthropic_model
+                        logger.info(
+                            "agent create session=%s model=%s",
+                            new_session_id, config.anthropic_model,
+                        )
+                    session_id = new_session_id
+
+                    # Stream agent response (agent stays alive for multi-turn
+                    # ONLY when the previous turn completed normally). Any stop
+                    # or error invalidates the agent — the SDK's subprocess
+                    # transport is torn down by `request_stop` (force-disconnect)
+                    # and reusing a half-dead agent produces "ProcessTransport
+                    # is not ready for writing" on the next prompt, followed by
+                    # silently-queued prompts whose responses arrive shifted
+                    # by one (request N+1 returns request N's response).
+                    invalidate_agent = False
+                    invalidation_reason: str | None = None
+                    success = False
+                    logger.info("stream start session=%s", session_id)
+                    try:
+                        success = await _stream_and_forward(agent, prompt_text, session_id)
+                        if not success:
+                            # Stopped mid-stream — subprocess was force-disconnected.
+                            invalidate_agent = True
+                            invalidation_reason = "stop"
+                    except BudgetExhaustedError as e:
+                        invalidate_agent = True
+                        invalidation_reason = "budget"
+                        await websocket.send_json(
+                            StreamMessage(
+                                type="error",
+                                message=(
+                                    f"Budget exhausted: ${e.cost_usd:.2f}"
+                                    if e.cost_usd
+                                    else str(e)
+                                ),
+                                cost_usd=e.cost_usd,
+                            ).model_dump(exclude_none=True)
+                        )
+                    except AgentError as e:
+                        invalidate_agent = True
+                        invalidation_reason = "agent_error"
+                        error_msg = StreamMessage(
+                            type="error", message=str(e)
+                        ).model_dump(exclude_none=True)
+                        await websocket.send_json(error_msg)
+                    except Exception as e:
+                        invalidate_agent = True
+                        # A user-initiated stop kills the subprocess via
+                        # request_stop → process.kill(), which makes the
+                        # SDK raise "Command failed with exit code 1". That
+                        # isn't a real failure — surface nothing to the
+                        # client (the `done` signal below ends the turn).
+                        # The stop flag survives here because _drain_stream
+                        # raised before reaching its post-loop
+                        # is_stop_requested check, so popping it now also
+                        # serves as cleanup.
+                        if is_stop_requested(session_id):
+                            invalidation_reason = "stop"
+                            logger.info(
+                                "Stream aborted by stop for session %s: %s",
+                                session_id, e,
+                            )
+                        else:
+                            invalidation_reason = "exception"
+                            logger.exception(
+                                "Unexpected stream error for session %s: %s",
+                                session_id, e,
+                            )
+                            try:
+                                await websocket.send_json(
+                                    StreamMessage(
+                                        type="error", message=str(e)
+                                    ).model_dump(exclude_none=True)
+                                )
+                            except Exception:
+                                pass
+
+                    logger.info(
+                        "stream done session=%s success=%s",
+                        session_id, success,
+                    )
+                    # Push current token usage to the frontend progress bar.
+                    if agent is not None:
+                        try:
+                            usage = await agent.context_usage()
+                            total = usage.get("totalTokens", 0)
+                            limit = usage.get("maxTokens", 0)
+                            await websocket.send_json({
+                                "type": "token_usage",
+                                "session_id": session_id,
+                                "used": total,
+                                "max": limit,
+                            })
+                            # Context watermark warning: alert when > 70% full
+                            if limit > 0 and total > 0:
+                                pct = total / limit
+                                if pct > 0.85:
+                                    msg = f"上下文使用率 {pct:.0%}（{total}/{limit} tokens），建议切换新会话或等待自动压缩。"
+                                    await websocket.send_json({
+                                        "type": "warning",
+                                        "session_id": session_id,
+                                        "message": msg,
+                                    })
+                                    # Store for injection into next prompt
+                                    _session_warnings[session_id] = msg
+                                elif pct > 0.70:
+                                    logger.warning(
+                                        "context_watermark session=%s pct=%.0f%% used=%s max=%s",
+                                        session_id, pct * 100, total, limit,
+                                    )
+                        except Exception:
+                            pass
+                    if invalidate_agent:
+                        try:
+                            await agent.__aexit__(None, None, None)
+                        except Exception:
+                            pass
+                        agent = None
+                        set_active_agent(None)
+                        logger.info(
+                            "agent destroy session=%s reason=%s",
+                            session_id, invalidation_reason,
+                        )
+
+                    # Send done
+                    done_msg = StreamMessage(
+                        type="done", session_id=session_id
+                    ).model_dump(exclude_none=True)
+                    await websocket.send_json(done_msg)
+                    await session_manager.set_active(session_id)
+
+                elif msg_type == "stop":
+                    if session_id:
+                        request_stop(session_id)
+
+        except WebSocketDisconnect:
+            logger.info("ws disconnect session=%s", session_id)
+        except Exception as e:
+            logger.exception("WebSocket error: %s", e)
+            try:
+                await websocket.send_json(
+                    StreamMessage(type="error", message=str(e)).model_dump(
+                        exclude_none=True
+                    )
+                )
+            except Exception:
+                pass
+        finally:
+            if agent is not None:
+                try:
+                    await agent.__aexit__(None, None, None)
+                except Exception:
+                    pass
+                logger.info("agent destroy session=%s reason=ws_disconnect", session_id)
+            set_active_agent(None)
+
+    return router

@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>武汉有几个湖？</title>
+<style>
+  :root {
+    --bg1: #08151f;
+    --bg2: #0a1f2e;
+    --bg3: #071622;
+    --card-hi: rgba(255, 255, 255, .07);
+    --card-lo: rgba(255, 255, 255, .02);
+    --border: rgba(160, 220, 255, .12);
+    --text: #e8f4fb;
+    --muted: #86a3b8;
+    --accent: #38d9c9;
+    --accent-2: #6ee7f0;
+    --glow: rgba(56, 217, 201, .30);
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    min-height: 100vh;
+    font-family: "PingFang SC", "Microsoft YaHei", "Source Han Sans SC", "Noto Sans SC", system-ui, sans-serif;
+    color: var(--text);
+    background:
+      radial-gradient(1100px 560px at 50% -8%, var(--glow), transparent 70%),
+      radial-gradient(700px 400px at 85% 110%, rgba(56, 189, 248, .12), transparent 60%),
+      linear-gradient(180deg, var(--bg1) 0%, var(--bg2) 45%, var(--bg3) 100%);
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+  main { max-width: 960px; margin: 0 auto; padding: 72px 24px 56px; }
+
+  .hero { text-align: center; padding: 24px 0 40px; }
+  .eyebrow {
+    display: inline-flex; align-items: center; gap: 8px;
+    font-size: 13px; letter-spacing: 3px; color: var(--accent-2);
+    padding: 6px 14px; border-radius: 999px;
+    border: 1px solid rgba(110, 231, 240, .25);
+    background: rgba(56, 217, 201, .07);
+    margin-bottom: 22px;
+  }
+  .eyebrow::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+  h1 { font-size: clamp(30px, 5vw, 46px); font-weight: 800; letter-spacing: 1px; }
+  .number {
+    font-size: clamp(110px, 20vw, 190px);
+    font-weight: 900;
+    line-height: 1;
+    margin: 26px 0 6px;
+    background: linear-gradient(180deg, #d8fff7 0%, var(--accent) 55%, #0f9b8f 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    filter: drop-shadow(0 10px 30px rgba(56, 217, 201, .32));
+  }
+  .number-unit { font-size: 34px; font-weight: 700; margin-left: 10px; -webkit-text-fill-color: var(--text); }
+  .subtitle { color: var(--muted); font-size: 16px; line-height: 1.8; max-width: 640px; margin: 0 auto; }
+  .subtitle b { color: var(--text); font-weight: 700; }
+
+  .stat-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 40px; }
+  .stat-card {
+    text-align: center;
+    border-radius: 16px;
+    padding: 22px 14px;
+    background: linear-gradient(180deg, var(--card-hi), var(--card-lo));
+    border: 1px solid var(--border);
+    box-shadow: 0 20px 40px rgba(0,0,0,.3), inset 0 1px 0 rgba(255,255,255,.1);
+    transition: transform .3s, box-shadow .3s;
+  }
+  .stat-card:hover { transform: translateY(-4px); box-shadow: 0 28px 52px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.14); }
+  .stat-value {
+    font-size: 34px; font-weight: 800;
+    background: linear-gradient(135deg, var(--accent-2), var(--accent));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .stat-label { font-size: 13px; color: var(--muted); margin-top: 6px; letter-spacing: 1px; }
+
+  .divider { display: flex; align-items: center; gap: 16px; margin: 10px 0 26px; color: var(--muted); font-size: 13px; letter-spacing: 2px; }
+  .divider::before, .divider::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, transparent, var(--border)); }
+
+  .lake-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+  .lake-card {
+    border-radius: 14px;
+    padding: 16px 14px;
+    text-align: center;
+    background: linear-gradient(180deg, var(--card-hi), var(--card-lo));
+    border: 1px solid var(--border);
+    box-shadow: 0 16px 32px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.08);
+    transition: transform .3s, box-shadow .3s, border-color .3s;
+    opacity: 0; transform: translateY(20px);
+  }
+  .lake-card.show { opacity: 1; transform: translateY(0); }
+  .lake-card:hover { transform: translateY(-4px); border-color: rgba(110, 231, 240, .35); box-shadow: 0 24px 44px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.12); }
+  .lake-card .name { font-size: 16px; font-weight: 700; }
+  .lake-card .desc { font-size: 11.5px; color: var(--muted); margin-top: 5px; line-height: 1.6; }
+  .lake-card.star { border-color: rgba(110, 231, 240, .3); background: linear-gradient(180deg, rgba(56, 217, 201, .14), rgba(56, 217, 201, .04)); }
+  .lake-card.star .name { color: var(--accent-2); }
+
+  .quote {
+    text-align: center; margin-top: 40px;
+    font-size: 15px; color: var(--accent-2);
+    letter-spacing: 3px; font-weight: 600;
+  }
+  .footer {
+    text-align: center; color: var(--muted); font-size: 13px; line-height: 2.1;
+    margin-top: 36px; padding-top: 24px;
+    border-top: 1px solid var(--border);
+  }
+  .footer b { color: var(--text); font-weight: 600; }
+
+  @media (max-width: 640px) {
+    .stat-row { grid-template-columns: 1fr; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .lake-card, .stat-card { transition: none; opacity: 1; transform: none; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header class="hero">
+    <div class="eyebrow">百湖之市 · 湿地之城</div>
+    <h1>武汉有几个湖？</h1>
+    <div class="number">166<span class="number-unit">个</span></div>
+    <p class="subtitle">武汉因水而生、因湖而兴，全市列入保护名录的湖泊共 <b>166</b> 个，素有「百湖之市」的美誉。</p>
+  </header>
+
+  <div class="stat-row">
+    <div class="stat-card">
+      <div class="stat-value">166</div>
+      <div class="stat-label">列入保护名录的湖泊</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-value">867 km²</div>
+      <div class="stat-label">湖泊水面面积</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-value">全国前列</div>
+      <div class="stat-label">水域面积居大城市前列</div>
+    </div>
+  </div>
+
+  <div class="divider">著名湖泊</div>
+
+  <section class="lake-grid">
+    <div class="lake-card star">
+      <div class="name">东湖</div>
+      <div class="desc">约 33 km² · 中国最大城中湖之一</div>
+    </div>
+    <div class="lake-card star">
+      <div class="name">汤逊湖</div>
+      <div class="desc">约 47.6 km² · 亚洲最大城中湖之一</div>
+    </div>
+    <div class="lake-card star">
+      <div class="name">梁子湖</div>
+      <div class="desc">跨武汉、鄂州、黄石 · 湖北第二大湖</div>
+    </div>
+    <div class="lake-card">
+      <div class="name">南湖</div>
+      <div class="desc">洪山区 · 城中大湖</div>
+    </div>
+    <div class="lake-card">
+      <div class="name">沙湖</div>
+      <div class="desc">武昌 · 楚河汉街之滨</div>
+    </div>
+    <div class="lake-card">
+      <div class="name">涨渡湖</div>
+      <div class="desc">新洲 · 万亩水杉奇观</div>
+    </div>
+    <div class="lake-card">
+      <div class="name">金银湖</div>
+      <div class="desc">东西湖 · 国家级城市湿地</div>
+    </div>
+    <div class="lake-card">
+      <div class="name">沉湖</div>
+      <div class="desc">蔡甸 · 国际重要湿地</div>
+    </div>
+    <div class="lake-card">
+      <div class="name">严西湖</div>
+      <div class="desc">东湖高新区</div>
+    </div>
+    <div class="lake-card">
+      <div class="name">后官湖</div>
+      <div class="desc">蔡甸 · 环湖绿道</div>
+    </div>
+    <div class="lake-card">
+      <div class="name">月湖</div>
+      <div class="desc">汉阳 · 琴台之畔</div>
+    </div>
+    <div class="lake-card">
+      <div class="name">墨水湖</div>
+      <div class="desc">汉阳 · 墨水湖公园</div>
+    </div>
+  </section>
+
+  <div class="quote">「一城江水半城山，百湖之市美名传」</div>
+
+  <div class="footer">
+    数据来源：武汉市水务局《武汉市湖泊保护名录》<br>
+    166 个湖泊湖面面积约 <b>867 平方公里</b>，全部划定保护蓝线
+  </div>
+</main>
+
+<script>
+  const io = new IntersectionObserver((entries) => {
+    entries.forEach(e => { if (e.isIntersecting) { e.target.classList.add('show'); io.unobserve(e.target); } });
+  }, { threshold: 0.15 });
+  document.querySelectorAll('.lake-card').forEach((p, i) => setTimeout(() => io.observe(p), i * 50));
+</script>
+</body>
+</html>

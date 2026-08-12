@@ -1,0 +1,35 @@
+{
+  "firstStartTime": "2026-08-03T03:09:29.658Z",
+  "machineID": "c21b03d77aa8dcdbe8b3b437df706eabcaae1def6ccac1fd0fe481d692f54fd9",
+  "opusProMigrationComplete": true,
+  "sonnet1m45MigrationComplete": true,
+  "seenNotifications": {},
+  "hasResetAutoModeOptInForDefaultOffer": true,
+  "migrationVersion": 13,
+  "userID": "33187cde5ad1f38108b9aca79f35848c590b44d2112fd21cbe55c91b3a409d01",
+  "metricsStatusCache": {
+    "timestamp": 1786327373773
+  },
+  "skillUsage": {
+    "gitlab-mr-ai-review": {
+      "usageCount": 3,
+      "lastUsedAt": 1786067381504
+    },
+    "gitlab-review-orchestrator": {
+      "usageCount": 7,
+      "lastUsedAt": 1786327080823
+    },
+    "gitlab-review-learning-loop": {
+      "usageCount": 1,
+      "lastUsedAt": 1785981167956
+    },
+    "build-assets:gitlab-review-learning-loop": {
+      "usageCount": 1,
+      "lastUsedAt": 1786094721200
+    },
+    "build-assets:gitlab-mr-ai-review": {
+      "usageCount": 2,
+      "lastUsedAt": 1786102623512
+    }
+  }
+}
