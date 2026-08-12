@@ -391,8 +391,6 @@ export default function InputArea() {
     // preference), but the already-sent text shouldn't be prepended to
     // the next recognized sentence.
     sttResetBuffer()
-    if (!streaming) setStreaming(true)
-    setStreamingSession(sid)
 
     // Pass permission mode via REST config
     fetch(`${API_BASE}/config`, {
@@ -436,6 +434,11 @@ export default function InputArea() {
       trace32_enabled: trace32Enabled,
       workspace: useSessionStore.getState().list.find((s) => s.id === sid)?.workspace || '',
     })
+    // Set streaming state AFTER send — if send dropped the message
+    // (WebSocket not OPEN), the state won't be locked and the user
+    // can retry.  The useWebSocket hook logs readyState for diagnosis.
+    if (!streaming) setStreaming(true)
+    setStreamingSession(sid)
   }, [value, attachments, activeFile, activeFileIncluded, activeLine, activeLineIncluded, streaming, addMessage, send, setStreaming, setStreamingSession, currentModel, currentBaseUrl, currentAuthToken, currentHaikuModel, currentSonnetModel, currentOpusModel, currentSubagentModel, currentMaxContextTokens, permissionMode, thinkingMode, browserEnabled, gitlabEnabled, trace32Enabled, addSession, setActive, switchSession, persistSession, sttResetBuffer])
 
   const handleStop = useCallback(() => {

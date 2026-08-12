@@ -81,8 +81,10 @@ export function useWebSocket(
   }, [])
 
   const send = useCallback((data: Record<string, unknown>) => {
-    if (wsRef.current?.readyState === WebSocket.OPEN) {
-      wsRef.current.send(JSON.stringify(data))
+    const rs = wsRef.current?.readyState
+    console.log('[WS send] readyState=%s type=%s', rs === WebSocket.OPEN ? 'OPEN' : rs === WebSocket.CONNECTING ? 'CONNECTING' : rs === WebSocket.CLOSING ? 'CLOSING' : rs === WebSocket.CLOSED ? 'CLOSED' : String(rs ?? 'null'), data.type)
+    if (rs === WebSocket.OPEN) {
+      wsRef.current!.send(JSON.stringify(data))
     }
   }, [])
 
