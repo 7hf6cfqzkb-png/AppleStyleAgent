@@ -21,9 +21,6 @@ export function useWebSocket(
   const backoffRef = useRef(INITIAL_BACKOFF)
   const onMessageRef = useRef(onMessage)
   onMessageRef.current = onMessage
-  // Buffer messages sent before the WebSocket is OPEN so they aren't
-  // silently dropped. Flushed in onopen.
-  const pendingRef = useRef<Record<string, unknown>[]>([])
   const [status, setStatus] = useState<ConnectionStatus>('disconnected')
   const [error, setError] = useState<string | null>(null)
   const mountedRef = useRef(true)
@@ -44,11 +41,6 @@ export function useWebSocket(
       if (!mountedRef.current) return
       setStatus('connected')
       backoffRef.current = INITIAL_BACKOFF
-      // Flush any messages queued while the socket was connecting
-      for (const msg of pendingRef.current) {
-        ws.send(JSON.stringify(msg))
-      }
-      pendingRef.current = []
     }
 
     ws.onmessage = (event) => {
@@ -91,9 +83,6 @@ export function useWebSocket(
   const send = useCallback((data: Record<string, unknown>) => {
     if (wsRef.current?.readyState === WebSocket.OPEN) {
       wsRef.current.send(JSON.stringify(data))
-    } else {
-      // Queue messages sent before the socket is open; flushed in onopen
-      pendingRef.current.push(data)
     }
   }, [])
 

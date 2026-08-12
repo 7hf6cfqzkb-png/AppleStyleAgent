@@ -322,6 +322,14 @@ export default function InputArea() {
     // without text; otherwise require text.
     if ((!text && attachments.length === 0 && !hasActiveAttach && !hasActiveLine) || streamingSessionId) return
 
+    // Don't silently drop messages when the WebSocket isn't ready —
+    // tell the user so they can retry instead of wondering why nothing
+    // happened.
+    if (useConnectionStore.getState().status !== 'connected') {
+      showToast('连接未就绪，请稍后再试', 'error')
+      return
+    }
+
     // Append uploaded file paths so the agent can open them (its Read
     // tool handles text-based formats; binaries get the path for reference).
     // The VSCode active-editor file is included by default unless hidden.
