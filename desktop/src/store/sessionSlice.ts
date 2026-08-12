@@ -46,9 +46,19 @@ export const useSessionStore = create<SessionState>((set) => ({
     fetch(`${API_BASE}/sessions/${id}`, { method: 'DELETE' }).catch(() => {})
   },
   renameSession: (id, title) =>
-    set((state) => ({
-      list: state.list.map((s) => (s.id === id ? { ...s, title } : s)),
-    })),
+    set((state) => {
+      const s = state.list.find((s) => s.id === id)
+      if (s) {
+        // Persist title to backend so it survives reloads
+        const API_BASE = (import.meta as any).env?.VITE_API_URL || 'http://localhost:8000'
+        fetch(`${API_BASE}/sessions`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id, title, model: s.model, workspace: s.workspace || '' }),
+        }).catch(() => {})
+      }
+      return { list: state.list.map((s) => (s.id === id ? { ...s, title } : s)) }
+    }),
 
   fetchSessions: async () => {
     try {
