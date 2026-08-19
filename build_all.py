@@ -1,22 +1,27 @@
 """
-Agent Grap — 一键构建 + 部署脚本
+Agent Grap — 一键构建 + 部署 + 发布脚本
 
 用法:
-    python build_all.py              # 构建全部 + 部署
-    python build_all.py --no-deploy  # 仅构建，不部署
-    python build_all.py --no-tauri   # 跳过 Tauri（没改 Rust 时可用）
+    python build_all.py              # 全链路构建 + 部署 + 发布包
+    python build_all.py --no-deploy  # 全部构建 + 发布包，不部署到本地
+    python build_all.py --no-tauri   # 跳过 Sidecar + Tauri（没改 Rust 时可用）
+    python build_all.py --no-release # 仅构建 + 部署，不出发布包（开发用）
 
 构建链路:
-    1. React 前端      → desktop/dist/
-    2. Tauri 桌面窗口   → desktop/src-tauri/target/release/agent-grap.exe
-    3. Python 后端      → dist/AgentGrap/AgentGrap.exe (PyInstaller)
-    4. 部署到安装目录   → INSTALL_DIR/
-
-安装目录默认: %USERPROFILE%/AgentGrap
+    1. Sidecar 辅助进程  → desktop/src-tauri/resources/sidecar/
+    2. Tauri 桌面窗口    → desktop/src-tauri/target/release/agent-grap.exe
+    3. React 前端        → desktop/dist/
+    4. Python 后端       → dist/AgentGrap/AgentGrap.exe (PyInstaller)
+    5. VSCode 扩展编译   → vscode-extension/out/
+    6. VSCode 扩展打包   → vscode-extension/your-agent-X.X.X.vsix
+    7. 绿色便携包       → dist/AgentGrap-portable.zip
+    8. NSIS 安装包      → vscode-extension/installer/AgentGrap-Setup.exe
+    9. 部署到安装目录    → %USERPROFILE%/AgentGrap/
 """
 
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import subprocess
@@ -79,6 +84,41 @@ def step_python() -> int:
 def step_vscode_extension() -> int:
     """Step 4: Compile VSCode extension TypeScript."""
     return run(["npm", "run", "compile"], cwd=VSCODE_DIR, desc="Compile VSCode extension")
+
+
+def step_sidecar() -> int:
+    """Step 0: Build sidecar exe + copy into Tauri resources dir."""
+    sidecar_build = DESKTOP_DIR / "pyinstaller" / "build_sidecar.py"
+    return run(
+        [sys.executable, str(sidecar_build), "--install"],
+        cwd=PROJECT_ROOT, desc="Build sidecar (PyInstaller)")
+
+
+def step_green_package() -> int:
+    """Step 5: Assemble the green portable zip."""
+    package_script = PROJECT_ROOT / "package_green.py"
+    return run(
+        [sys.executable, str(package_script)],
+        cwd=PROJECT_ROOT, desc="Package green portable zip")
+
+
+def step_vsix_package() -> int:
+    """Step 6: Package VSCode extension into .vsix."""
+    return run(["npm", "run", "package"], cwd=VSCODE_DIR, desc="Package VSCode extension (.vsix)")
+
+
+def step_nsis_installer() -> int:
+    """Step 7: Build NSIS installer (makensis)."""
+    nsi = VSCODE_DIR / "installer" / "installer.nsi"
+    # Copy latest .vsix to a fixed name so NSIS doesn't need a version bump
+    pkg_json = VSCODE_DIR / "package.json"
+    version = json.loads(pkg_json.read_text(encoding="utf-8")).get("version", "0.0.0")
+    vsix_src = VSCODE_DIR / f"your-agent-{version}.vsix"
+    vsix_fixed = VSCODE_DIR / "your-agent-latest.vsix"
+    if vsix_src.exists():
+        shutil.copy2(vsix_src, vsix_fixed)
+        print(f"  Copied {vsix_src.name} -> {vsix_fixed.name}")
+    return run(["makensis", str(nsi)], cwd=VSCODE_DIR, desc="Build NSIS installer")
 
 
 def step_deploy() -> int:
@@ -159,7 +199,6 @@ def step_deploy() -> int:
     vscode_settings = Path.home() / "AppData" / "Roaming" / "Code" / "User" / "settings.json"
     if vscode_settings.exists():
         try:
-            import json
             raw = vscode_settings.read_text(encoding="utf-8-sig")
             s = json.loads(raw)
             s.setdefault("yourAgent", {})["backendPath"] = str(INSTALL_DIR / "AgentGrap.exe")
@@ -196,6 +235,7 @@ def main() -> int:
     args = set(sys.argv[1:])
     skip_tauri = "--no-tauri" in args
     skip_deploy = "--no-deploy" in args
+    skip_release = "--no-release" in args
 
     # Pre-flight checks
     ok = True
@@ -214,10 +254,14 @@ def main() -> int:
 
     # Build pipeline
     steps = [
-        ("Frontend", step_frontend),
+        ("Sidecar", step_sidecar) if not skip_tauri else None,
         ("Tauri", step_tauri) if not skip_tauri else None,
+        ("Frontend", step_frontend),
         ("Python exe", step_python),
         ("VSCode extension", step_vscode_extension),
+        ("VSIX package", step_vsix_package) if not skip_release else None,
+        ("Green package", step_green_package) if not skip_release else None,
+        ("NSIS installer", step_nsis_installer) if not skip_release else None,
         ("Deploy", step_deploy) if not skip_deploy else None,
     ]
 
