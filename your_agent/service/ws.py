@@ -630,12 +630,6 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                             except Exception:
                                 pass
                             set_active_agent(None)
-                        # Resume existing session from disk only when there
-                        # were prior user messages BEFORE this one was saved.
-                        # prior_user_count was queried above (before save_message)
-                        # so it is not contaminated by the current message.
-                        if prior_user_count > 0:
-                            config.continue_conversation = True
                         agent = Agent(config)
                         await agent.__aenter__()
                         set_active_agent(agent)

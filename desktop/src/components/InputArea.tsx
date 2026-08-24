@@ -282,9 +282,10 @@ export default function InputArea() {
     minWidth: 320,
     maxWidth: 800,
     minHeight: 80,
-    maxHeight: 400,
+    maxHeight: 600,
     storageKey: `input-${breakpoint}`,
     defaultW: isNarrow ? 360 : 576,
+    defaultH: 120,
   })
 
   // Auto-save messages periodically
