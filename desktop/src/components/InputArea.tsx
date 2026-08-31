@@ -278,14 +278,11 @@ export default function InputArea() {
     : `clamp(340px, 55vw, 640px)`
 
   const controlsRef = useCardControls({
-    resizeEdges: ['left', 'right', 'top', 'bottom'],
+    resizeEdges: ['left', 'right'],
     minWidth: 320,
     maxWidth: 800,
-    minHeight: 80,
-    maxHeight: 600,
     storageKey: `input-${breakpoint}`,
     defaultW: isNarrow ? 360 : 576,
-    defaultH: 120,
   })
 
   // Auto-save messages periodically

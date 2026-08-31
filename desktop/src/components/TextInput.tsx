@@ -41,18 +41,26 @@ const TextInput = forwardRef<HTMLTextAreaElement, Props>(function TextInput(
     [value, disabled, onSubmit, onUp, onDown],
   )
 
-  // Auto-resize the textarea based on content, clamped between MIN_ROWS and MAX_ROWS.
-  useEffect(() => {
+  // Auto-resize: shrink to 0 so scrollHeight measures full content,
+  // then clamp between MIN_ROWS and MAX_ROWS.
+  const adjustHeight = useCallback(() => {
     const el = textareaRef.current
     if (!el) return
-    el.style.height = 'auto'
+    el.style.height = '0px'
     const lineHeight = parseFloat(getComputedStyle(el).lineHeight) || 20
     const minH = lineHeight * MIN_ROWS
     const maxH = lineHeight * MAX_ROWS
-    const h = Math.min(Math.max(el.scrollHeight, minH), maxH)
-    el.style.height = `${h}px`
-    el.style.overflowY = el.scrollHeight > maxH ? 'auto' : 'hidden'
-  }, [value, textareaRef])
+    const scrollH = el.scrollHeight
+    el.style.height = `${Math.min(Math.max(scrollH, minH), maxH)}px`
+    el.style.overflowY = scrollH > maxH ? 'auto' : 'hidden'
+  }, [textareaRef])
+
+  // Adjust on value change and on window resize (line-wrapping changes)
+  useEffect(() => { adjustHeight() }, [value, adjustHeight])
+  useEffect(() => {
+    window.addEventListener('resize', adjustHeight)
+    return () => window.removeEventListener('resize', adjustHeight)
+  }, [adjustHeight])
 
   return (
     <textarea
