@@ -82,10 +82,10 @@ export default function Sidebar({ onOpenSettings, overlayOpen, onOverlayLeave }:
     minWidth: breakpoint === 'narrow' ? 220 : sidebarCompact ? 56 : 180,
     maxWidth: 360,
     minHeight: 200,
-    maxHeight: 700,
+    maxHeight: 1200,
     storageKey: `sidebar-${breakpoint}`,
     defaultW: sidebarCompact ? 56 : 220,
-    defaultH: 480,
+    defaultH: 700,
   })
 
   const workspaceGroups = workspaces.map((ws) => ({
@@ -220,7 +220,7 @@ export default function Sidebar({ onOpenSettings, overlayOpen, onOverlayLeave }:
   return (
     <>
       <div ref={controlsRef} className="self-center ml-[clamp(12px,2vw,20px)] flex-shrink-0 z-30 layout-spring"
-        style={{ width: 'clamp(200px, 22vw, 280px)', height: 'clamp(240px, 35vh, 380px)' }}>
+        style={{ width: 'clamp(200px, 22vw, 280px)', height: 'clamp(360px, 55vh, 700px)' }}>
         <aside ref={shineRef} className="glass-card w-full h-full flex flex-col select-none">
           {content}
         </aside>
