@@ -115,9 +115,14 @@ class AgentConfig(BaseSettings):
         project ``.claude/settings.json`` (or inherited env) provides.
         """
         env: dict[str, str] = {}
+        # Inject at most ONE credential. ANTHROPIC_AUTH_TOKEN (Authorization:
+        # Bearer, used by Aliyun Bailian / Volcano Ark / etc.) takes precedence;
+        # ANTHROPIC_API_KEY (x-api-key) is only used when no auth token is set.
+        # If both leaked into the subprocess, the CLI could pick the wrong key
+        # (e.g. a stale .env ANTHROPIC_API_KEY overriding the profile's token).
         if self.anthropic_auth_token:
             env["ANTHROPIC_AUTH_TOKEN"] = self.anthropic_auth_token.get_secret_value()
-        if self.anthropic_api_key:
+        elif self.anthropic_api_key:
             env["ANTHROPIC_API_KEY"] = self.anthropic_api_key.get_secret_value()
         if self.anthropic_base_url:
             env["ANTHROPIC_BASE_URL"] = self.anthropic_base_url

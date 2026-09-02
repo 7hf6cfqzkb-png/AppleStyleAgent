@@ -273,6 +273,9 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
         session_auto_model: dict[str, str] = {}
         # Context-pressure warnings to inject into next prompt
         _session_warnings: dict[str, str] = {}
+        # Track active streams for same-session serialization
+        _streaming_sessions: set[str] = set()
+        _prompt_queues: dict[str, list[dict]] = {}
 
         async def _send_ask_user_and_wait(parsed: dict, session_id: str) -> dict | None:
             """Send ask_user to client and wait for response. Returns selected answers or None.
@@ -501,13 +504,22 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                     config_kwargs: dict = {"anthropic_model": model}
                     if base_url:
                         config_kwargs["anthropic_base_url"] = base_url
-                    if api_key_raw:
-                        config_kwargs["anthropic_api_key"] = SecretStr(api_key_raw)
 
-                    # Bearer auth token (endpoints like Aliyun Bailian)
+                    # Bearer auth token (endpoints like Aliyun Bailian / Volcano Ark)
                     auth_token_raw = raw.get("auth_token")
+
+                    # Credential precedence: the WebSocket message is the source
+                    # of truth. Explicitly clear the credential the frontend did
+                    # NOT choose so a stale ANTHROPIC_API_KEY / AUTH_TOKEN from
+                    # .env or the process env can never leak into the subprocess
+                    # alongside the profile's token (the cause of the wrong-key
+                    # auth failure when both were injected).
                     if auth_token_raw:
                         config_kwargs["anthropic_auth_token"] = SecretStr(auth_token_raw)
+                        config_kwargs["anthropic_api_key"] = None
+                    elif api_key_raw:
+                        config_kwargs["anthropic_api_key"] = SecretStr(api_key_raw)
+                        config_kwargs["anthropic_auth_token"] = None
 
                     # Model-tier mappings → forwarded to subprocess env
                     for ws_key, cfg_key in (
@@ -589,7 +601,8 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                     # in case the frontend created the session_id locally
                     # without calling POST /sessions (e.g. via NewChatButton).
                     await session_manager.ensure_session(
-                        new_session_id, "New Chat", raw.get("model") or "unknown"
+                        new_session_id, "New Chat", raw.get("model") or "unknown",
+                        str(ws) if ws else "",
                     )
 
                     # If this is the session's first user message, kick off a
@@ -634,16 +647,37 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                             "agent create session=%s model=%s",
                             new_session_id, config.anthropic_model,
                         )
+                    elif agent is not None:
+                        # Model switch without session change — use set_model()
+                        if agent_model and model != agent_model:
+                            try:
+                                await agent.set_model(model)
+                                agent_model = model
+                                logger.info("agent set_model=%s session=%s", model, session_id)
+                            except Exception as e:
+                                logger.warning("set_model failed: %s", e)
+                        # API key / base URL switch — rebuild agent on next
+                        # turn (detected via config comparison at agent creation)
                     session_id = new_session_id
 
-                    # Stream agent response (agent stays alive for multi-turn
-                    # ONLY when the previous turn completed normally). Any stop
-                    # or error invalidates the agent — the SDK's subprocess
-                    # transport is torn down by `request_stop` (force-disconnect)
-                    # and reusing a half-dead agent produces "ProcessTransport
-                    # is not ready for writing" on the next prompt, followed by
-                    # silently-queued prompts whose responses arrive shifted
-                    # by one (request N+1 returns request N's response).
+                    # Same-session serialization: if this session is already
+                    # streaming (from another window), queue the prompt.
+                    if session_id in _streaming_sessions:
+                        _prompt_queues.setdefault(session_id, []).append(raw)
+                        await websocket.send_json(
+                            StreamMessage(
+                                type="warning",
+                                message="另一个窗口正在此会话中处理任务，请等待…",
+                                session_id=session_id,
+                            ).model_dump(exclude_none=True)
+                        )
+                        continue
+                    _streaming_sessions.add(session_id)
+
+                    # Stream agent response — agent stays alive across errors.
+                    # Only user-initiated stop or session switch destroys the
+                    # subprocess. Errors (402/400/500) are surfaced to the
+                    # frontend but the agent keeps running.
                     invalidate_agent = False
                     invalidation_reason: str | None = None
                     success = False
@@ -651,11 +685,9 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                     try:
                         success = await _stream_and_forward(agent, prompt_text, session_id)
                         if not success:
-                            # Stopped mid-stream — subprocess was force-disconnected.
                             invalidate_agent = True
                             invalidation_reason = "stop"
                     except BudgetExhaustedError as e:
-                        invalidate_agent = True
                         invalidation_reason = "budget"
                         await websocket.send_json(
                             StreamMessage(
@@ -669,23 +701,12 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                             ).model_dump(exclude_none=True)
                         )
                     except AgentError as e:
-                        invalidate_agent = True
                         invalidation_reason = "agent_error"
                         error_msg = StreamMessage(
                             type="error", message=str(e)
                         ).model_dump(exclude_none=True)
                         await websocket.send_json(error_msg)
                     except Exception as e:
-                        invalidate_agent = True
-                        # A user-initiated stop kills the subprocess via
-                        # request_stop → process.kill(), which makes the
-                        # SDK raise "Command failed with exit code 1". That
-                        # isn't a real failure — surface nothing to the
-                        # client (the `done` signal below ends the turn).
-                        # The stop flag survives here because _drain_stream
-                        # raised before reaching its post-loop
-                        # is_stop_requested check, so popping it now also
-                        # serves as cleanup.
                         if is_stop_requested(session_id):
                             invalidation_reason = "stop"
                             logger.info(
@@ -760,6 +781,29 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                     ).model_dump(exclude_none=True)
                     await websocket.send_json(done_msg)
                     await session_manager.set_active(session_id)
+
+                    # Process queued prompts for this session
+                    _streaming_sessions.discard(session_id)
+                    queued = _prompt_queues.pop(session_id, None)
+                    if queued:
+                        q = queued[0]
+                        q_text = q.get("text", "")
+                        # Re-queue remaining
+                        if len(queued) > 1:
+                            _prompt_queues[session_id] = queued[1:]
+                        # Process the queued prompt as a new prompt for this session
+                        _streaming_sessions.add(session_id)
+                        logger.info("dequeue prompt session=%s", session_id)
+                        try:
+                            await _stream_and_forward(agent, q_text, session_id)
+                        except Exception as e:
+                            logger.warning("dequeued stream error session=%s: %s", session_id, e)
+                        await websocket.send_json(
+                            StreamMessage(
+                                type="done", session_id=session_id
+                            ).model_dump(exclude_none=True)
+                        )
+                        _streaming_sessions.discard(session_id)
 
                 elif msg_type == "stop":
                     if session_id:

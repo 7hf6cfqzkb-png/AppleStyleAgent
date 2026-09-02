@@ -324,6 +324,29 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
             async for sdk_msg in agent.stream(prompt):
                 if is_stop_requested(session_id):
                     return full_text, True
+                # Capture token usage from ResultMessage for stats
+                if isinstance(sdk_msg, ResultMessage) and sdk_msg.usage:
+                    try:
+                        u = sdk_msg.usage
+                        await session_manager.save_token_usage(
+                            session_id,
+                            input_tokens=u.get("input_tokens", 0),
+                            output_tokens=u.get("output_tokens", 0),
+                            cache_read_tokens=u.get("cache_read_input_tokens", 0),
+                            cache_write_tokens=u.get("cache_creation_input_tokens", 0),
+                            model=getattr(sdk_msg, "model", "") or "",
+                        )
+                        # Send live token usage to frontend
+                        stats = await session_manager.get_token_stats(session_id)
+                        await websocket.send_json(
+                            StreamMessage(
+                                type="token_usage",
+                                session_id=session_id,
+                                text=json.dumps(stats),
+                            ).model_dump(exclude_none=True)
+                        )
+                    except Exception:
+                        logger.exception("Failed to save token usage")
                 while True:
                     ui_msg = format_sdk_message(sdk_msg)
                     if ui_msg is None:
@@ -504,13 +527,22 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                     config_kwargs: dict = {"anthropic_model": model}
                     if base_url:
                         config_kwargs["anthropic_base_url"] = base_url
-                    if api_key_raw:
-                        config_kwargs["anthropic_api_key"] = SecretStr(api_key_raw)
 
-                    # Bearer auth token (endpoints like Aliyun Bailian)
+                    # Bearer auth token (endpoints like Aliyun Bailian / Volcano Ark)
                     auth_token_raw = raw.get("auth_token")
+
+                    # Credential precedence: the WebSocket message is the source
+                    # of truth. Explicitly clear the credential the frontend did
+                    # NOT choose so a stale ANTHROPIC_API_KEY / AUTH_TOKEN from
+                    # .env or the process env can never leak into the subprocess
+                    # alongside the profile's token (the cause of the wrong-key
+                    # auth failure when both were injected).
                     if auth_token_raw:
                         config_kwargs["anthropic_auth_token"] = SecretStr(auth_token_raw)
+                        config_kwargs["anthropic_api_key"] = None
+                    elif api_key_raw:
+                        config_kwargs["anthropic_api_key"] = SecretStr(api_key_raw)
+                        config_kwargs["anthropic_auth_token"] = None
 
                     # Model-tier mappings → forwarded to subprocess env
                     for ws_key, cfg_key in (

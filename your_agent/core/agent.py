@@ -101,14 +101,42 @@ class Agent:
         return ""
 
     async def stream(self, prompt: str) -> AsyncIterator[dict]:
-        """Execute a prompt, yielding each message as it arrives."""
+        """Execute a prompt, yielding each message as it arrives.
+
+        Uses receive_messages() instead of receive_response() so the
+        stream does NOT terminate at the first ResultMessage.  Sub-agents
+        (Task tool) produce additional messages after the initial
+        ResultMessage — receive_response() would drop them.
+
+        An idle timeout after each ResultMessage(subtype=success) detects
+        when the conversation is truly done:  30 s initial, 5 s grace
+        period after success.
+        """
         if not self._client:
             raise AgentError("Agent not connected. Use 'async with Agent(cfg) as ...'")
         await self._client.query(prompt)
-        async for msg in self._client.receive_response():
+
+        import asyncio as _asyncio
+
+        msg_iter = self._client.receive_messages()
+        idle_secs: float = 30.0  # initial idle timeout
+        while True:
+            try:
+                msg = await _asyncio.wait_for(
+                    msg_iter.__anext__(), timeout=idle_secs,
+                )
+            except StopAsyncIteration:
+                return
+            except _asyncio.TimeoutError:
+                # No messages for idle_secs — conversation is done
+                return
             if isinstance(msg, ResultMessage) and msg.is_error:
                 raise AgentError(f"Agent error: {msg.result or msg.subtype}")
             yield msg
+            # After a success ResultMessage, shorten the grace period —
+            # sub-agent results arrive quickly after the main response.
+            if isinstance(msg, ResultMessage) and msg.subtype == "success":
+                idle_secs = 5.0
 
     async def context_usage(self) -> ContextUsageResponse:
         """Return current context usage statistics."""

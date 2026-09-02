@@ -190,6 +190,12 @@ def create_rest_router(
             await session_manager.set_workspaces(workspaces)
         return {"status": "ok"}
 
+    @router.get("/token-stats")
+    async def get_token_stats(session_id: str = ""):
+        """Return token usage stats: last request, session total, daily/weekly/monthly."""
+        stats = await session_manager.get_token_stats(session_id)
+        return stats
+
     @router.post("/stop")
     async def stop_session_root(body: dict):
         """Stop the current streaming session. Called by the desktop UI."""

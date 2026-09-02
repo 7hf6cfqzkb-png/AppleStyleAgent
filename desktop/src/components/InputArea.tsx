@@ -44,11 +44,15 @@ function handleIncomingMessage(data: Record<string, unknown>) {
     return
   }
 
-  // Token usage progress bar — updated after each stream turn.
+  // Token usage — updated after each stream turn.
   if (msg.type === 'token_usage') {
-    const used = msg.used as number
-    const max = msg.max as number
-    if (typeof used === 'number') useChatStore.getState().setTokenUsage(used, max as number || 200000)
+    const text = msg.text as string
+    if (text) {
+      try {
+        const stats = JSON.parse(text)
+        useChatStore.getState().setTokenStats(stats)
+      } catch { /* ignore parse errors */ }
+    }
     return
   }
 
@@ -219,8 +223,7 @@ export default function InputArea() {
     }
   }, [])
   const streaming = useChatStore((s) => s.streaming)
-  const tokenUsed = useChatStore((s) => s.tokenUsed)
-  const tokenMax = useChatStore((s) => s.tokenMax)
+  const tokenStats = useChatStore((s) => s.tokenStats)
   const activeSessionId = useChatStore((s) => s.activeSessionId)
   const streamingSessionId = useChatStore((s) => s.streamingSessionId)
   const addMessage = useChatStore((s) => s.addMessageToSession)
@@ -527,7 +530,7 @@ export default function InputArea() {
           )
         })()}
         <div className="flex-1" />
-        <ContextIndicator usedTokens={tokenUsed} maxTokens={tokenMax} />
+        <ContextIndicator tokenStats={tokenStats} />
       </div>
       {/* Attached files chips */}
       {(attachments.length > 0 || uploading || activeFile || activeLine) && (

@@ -11,6 +11,14 @@ interface AskUserPayload {
   multi_select: boolean
 }
 
+interface TokenStats {
+  last_request: { input: number; output: number }
+  session_total: { input: number; output: number }
+  daily: { input: number; output: number }
+  weekly: { input: number; output: number }
+  monthly: { input: number; output: number }
+}
+
 interface ChatState {
   messages: Message[]
   messagesBySession: Record<string, Message[]>
@@ -19,9 +27,8 @@ interface ChatState {
   streamingSessionId: string | null
   pendingToolCalls: Map<string, ToolCall>
   askUserData: AskUserPayload | null
-  tokenUsed: number
-  tokenMax: number
-  setTokenUsage: (used: number, max: number) => void
+  tokenStats: TokenStats | null
+  setTokenStats: (stats: TokenStats) => void
   htmlFiles: { path: string; name: string }[]
   addHtmlFile: (f: { path: string; name: string }) => void
   clearHtmlFiles: () => void
@@ -51,9 +58,8 @@ export const useChatStore = create<ChatState>((set, get) => ({
   streamingSessionId: null,
   pendingToolCalls: new Map(),
   askUserData: null,
-  tokenUsed: 0,
-  tokenMax: 200000,
-  setTokenUsage: (used, max) => set({ tokenUsed: used, tokenMax: max }),
+  tokenStats: null as TokenStats | null,
+  setTokenStats: (tokenStats) => set({ tokenStats }),
   htmlFiles: [],
   addHtmlFile: (f) =>
     set((state) => ({

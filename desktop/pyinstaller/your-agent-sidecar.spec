@@ -13,7 +13,7 @@ _block_cipher = None
 
 # Paths relative to this spec file
 _spec_dir = Path(SPECPATH)
-_project_root = _spec_dir.parent.parent.parent  # python-agent-project/
+_project_root = _spec_dir.parent.parent  # python-agent-project/
 
 # Hidden imports for commonly-missed modules
 _hidden_imports = [

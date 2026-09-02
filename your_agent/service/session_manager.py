@@ -43,6 +43,20 @@ CREATE TABLE IF NOT EXISTS app_state (
     key   TEXT PRIMARY KEY,
     value TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS token_usage (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    session_id  TEXT NOT NULL REFERENCES sessions(id),
+    input_tokens   INTEGER NOT NULL DEFAULT 0,
+    output_tokens  INTEGER NOT NULL DEFAULT 0,
+    cache_read_tokens   INTEGER NOT NULL DEFAULT 0,
+    cache_write_tokens  INTEGER NOT NULL DEFAULT 0,
+    model       TEXT NOT NULL DEFAULT '',
+    created_at  TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_token_usage_session ON token_usage(session_id);
+CREATE INDEX IF NOT EXISTS idx_token_usage_created ON token_usage(created_at);
 """
 
 MAX_TITLE_LENGTH = 200
@@ -313,6 +327,73 @@ class SessionManager:
             (json.dumps(workspaces, ensure_ascii=False),),
         )
         await db.commit()
+
+    async def save_token_usage(
+        self, session_id: str, input_tokens: int, output_tokens: int,
+        cache_read_tokens: int = 0, cache_write_tokens: int = 0,
+        model: str = "",
+    ) -> None:
+        """Record token usage for a single request."""
+        db = await self._ensure_db()
+        await db.execute(
+            "INSERT INTO token_usage (session_id, input_tokens, output_tokens, "
+            "cache_read_tokens, cache_write_tokens, model) "
+            "VALUES (?, ?, ?, ?, ?, ?)",
+            (session_id, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, model),
+        )
+        await db.commit()
+
+    async def get_token_stats(self, session_id: str = "") -> dict:
+        """Return token usage statistics.
+
+        When *session_id* is provided, returns stats for that session plus
+        daily/weekly/monthly totals across all sessions.
+        """
+        db = await self._ensure_db()
+        result: dict = {
+            "session_total": {"input": 0, "output": 0},
+            "last_request": {"input": 0, "output": 0},
+            "daily": {"input": 0, "output": 0},
+            "weekly": {"input": 0, "output": 0},
+            "monthly": {"input": 0, "output": 0},
+        }
+
+        if session_id:
+            row = await db.execute(
+                "SELECT COALESCE(SUM(input_tokens),0) AS inp, "
+                "COALESCE(SUM(output_tokens),0) AS outp "
+                "FROM token_usage WHERE session_id = ?",
+                (session_id,),
+            )
+            r = await row.fetchone()
+            if r:
+                result["session_total"] = {"input": r["inp"], "output": r["outp"]}
+
+            row = await db.execute(
+                "SELECT input_tokens, output_tokens FROM token_usage "
+                "WHERE session_id = ? ORDER BY id DESC LIMIT 1",
+                (session_id,),
+            )
+            r = await row.fetchone()
+            if r:
+                result["last_request"] = {"input": r["input_tokens"], "output": r["output_tokens"]}
+
+        # Daily / weekly / monthly across all sessions
+        for label, since in (
+            ("daily", "datetime('now', '-1 day')"),
+            ("weekly", "datetime('now', '-7 days')"),
+            ("monthly", "datetime('now', '-30 days')"),
+        ):
+            row = await db.execute(
+                f"SELECT COALESCE(SUM(input_tokens),0) AS inp, "
+                f"COALESCE(SUM(output_tokens),0) AS outp "
+                f"FROM token_usage WHERE created_at >= {since}"
+            )
+            r = await row.fetchone()
+            if r:
+                result[label] = {"input": r["inp"], "output": r["outp"]}
+
+        return result
 
     async def close(self) -> None:
         if self._db is not None:

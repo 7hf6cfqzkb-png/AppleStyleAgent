@@ -1,8 +1,8 @@
-"""Assemble the green (portable) distribution zip from dist/your-agent/.
+"""Assemble the green (portable) distribution zip from dist/AgentGrap/.
 
-Run after `python build.py` (which produces dist/your-agent/your-agent.exe).
+Run after `python build.py` (which produces dist/AgentGrap/AgentGrap.exe).
 
-Produces: dist/your-agent-portable.zip  — unzip + double-click your-agent.exe.
+Produces: dist/AgentGrap-portable.zip  — unzip + double-click AgentGrap.exe.
 """
 from __future__ import annotations
 
@@ -12,10 +12,10 @@ import zipfile
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parent
-APP_DIR = PROJECT_ROOT / "dist" / "your-agent"
+APP_DIR = PROJECT_ROOT / "dist" / "AgentGrap"
 README = PROJECT_ROOT / "build-assets" / "启动说明.txt"
 ENV_FILE = PROJECT_ROOT / ".env"
-OUT_ZIP = PROJECT_ROOT / "dist" / "your-agent-portable.zip"
+OUT_ZIP = PROJECT_ROOT / "dist" / "AgentGrap-portable.zip"
 
 
 def main() -> int:
@@ -23,7 +23,7 @@ def main() -> int:
         print(f"MISSING: {APP_DIR} — run `python build.py` first.", file=sys.stderr)
         return 1
 
-    exe = APP_DIR / "your-agent.exe"
+    exe = APP_DIR / "AgentGrap.exe"
     if not exe.exists():
         print(f"MISSING: {exe}", file=sys.stderr)
         return 1
@@ -44,7 +44,7 @@ def main() -> int:
         "@echo off\r\n"
         "title Your Agent\r\n"
         "cd /d \"%~dp0\"\r\n"
-        "start \"\" your-agent.exe\r\n",
+        "start \"\" AgentGrap.exe\r\n",
         encoding="ascii",
     )
     print("  + 启动.bat")
@@ -60,7 +60,7 @@ def main() -> int:
 
     size_mb = OUT_ZIP.stat().st_size / 1024 / 1024
     print(f"\n  GREEN PACKAGE READY\n  {OUT_ZIP}\n  {size_mb:.1f} MB")
-    print(f"  Unzip anywhere → double-click 启动.bat or your-agent.exe")
+    print(f"  Unzip anywhere → double-click 启动.bat or AgentGrap.exe")
     return 0
 
 

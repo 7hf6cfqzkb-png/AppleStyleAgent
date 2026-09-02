@@ -140,7 +140,10 @@ def step_deploy() -> int:
     # Kill running instances
     for name in ("AgentGrap.exe", "agent-grap.exe"):
         try:
-            subprocess.run(["taskkill", "//F", "//IM", name],
+            # NOTE: Python subprocess (shell=False) passes args literally to
+            # taskkill.exe — use single-slash switches. Git Bash's "//F" idiom
+            # would arrive as "//F" and fail to match, leaving the exe locked.
+            subprocess.run(["taskkill", "/F", "/IM", name],
                          capture_output=True, timeout=10)
         except Exception:
             pass
@@ -182,7 +185,7 @@ def step_deploy() -> int:
                 import stat
                 os.chmod(path, stat.S_IWRITE)
                 func(path)
-            shutil.rmtree(skills_dst, onexc=_on_rm_error)
+            shutil.rmtree(skills_dst, onerror=_on_rm_error)
         shutil.copytree(skills_src, skills_dst)
         print(f"  OK: .claude/skills/")
 
