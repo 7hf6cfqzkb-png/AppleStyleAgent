@@ -16,10 +16,10 @@ export default function ChatView() {
   const isNarrow = breakpoint === 'narrow'
   const chatWidth = isNarrow
     ? 'calc(100vw - 32px)'
-    : `clamp(480px, 75vw, 960px)`
+    : `clamp(480px, 70vw, 90vw)`
   const chatHeight = isNarrow
-    ? 'clamp(360px, 60vh, 600px)'
-    : 'clamp(400px, 65vh, 800px)'
+    ? 'clamp(360px, 60vh, 85vh)'
+    : 'clamp(400px, 65vh, 85vh)'
 
   // Workspace from the active session (set when creating a chat from a workspace item)
   const activeSession = sessionList.find((s) => s.id === activeSessionId)
@@ -32,9 +32,9 @@ export default function ChatView() {
   const controlsRef = useCardControls({
     resizeEdges: ['left', 'right', 'top', 'bottom'],
     minWidth: 320,
-    maxWidth: 1100,
+    maxWidth: 2000,
     minHeight: 200,
-    maxHeight: 1200,
+    maxHeight: 2000,
     storageKey: `messages-${breakpoint}`,
     defaultW: isNarrow ? 360 : 800,
     defaultH: isNarrow ? 420 : 600,
