@@ -83,7 +83,7 @@ export default function Sidebar({ onOpenSettings, overlayOpen, onOverlayLeave }:
     maxWidth: 400,
     minHeight: 200,
     maxHeight: 2000,
-    storageKey: `sidebar-${breakpoint}`,
+    storageKey: `sidebar-v2-${breakpoint}`,
     defaultW: sidebarCompact ? 56 : 220,
     defaultH: 700,
   })
@@ -220,7 +220,7 @@ export default function Sidebar({ onOpenSettings, overlayOpen, onOverlayLeave }:
   return (
     <>
       <div ref={controlsRef} className="self-center ml-[clamp(12px,2vw,20px)] flex-shrink-0 z-30 layout-spring"
-        style={{ width: 'clamp(200px, 22vw, 320px)', height: 'clamp(360px, 55vh, 90vh)' }}>
+        style={{ width: 'clamp(220px, 24vw, 360px)', height: 'clamp(480px, 70vh, 92vh)' }}>
         <aside ref={shineRef} className="glass-card w-full h-full flex flex-col select-none">
           {content}
         </aside>
