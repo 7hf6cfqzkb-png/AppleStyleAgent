@@ -28,7 +28,7 @@ a = Analysis(
     binaries=_vosk_dlls,
     datas=[
         ('desktop/dist', 'frontend'),
-        ('desktop/src-tauri/target/release/agent-grap.exe', 'tauri'),
+        ('desktop/src-tauri/target/release/AgentGrap.exe', 'tauri'),
         # Clean settings.json (no secrets) — copied to <exe_dir>/.claude/ on first run
         ('build-assets/.claude', '.claude'),
         ('build-assets/presets', 'presets'),

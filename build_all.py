@@ -9,7 +9,7 @@ Agent Grap — 一键构建 + 部署 + 发布脚本
 
 构建链路:
     1. Sidecar 辅助进程  → desktop/src-tauri/resources/sidecar/
-    2. Tauri 桌面窗口    → desktop/src-tauri/target/release/agent-grap.exe
+    2. Tauri 桌面窗口    → desktop/src-tauri/target/release/AgentGrap.exe
     3. React 前端        → desktop/dist/
     4. Python 后端       → dist/AgentGrap/AgentGrap.exe (PyInstaller)
     5. VSCode 扩展编译   → vscode-extension/out/
@@ -126,7 +126,7 @@ def step_deploy() -> int:
     src = DIST_DIR / "AgentGrap"
     exe_src = src / "AgentGrap.exe"
     internal_src = src / "_internal"
-    tauri_src = DESKTOP_DIR / "src-tauri" / "target" / "release" / "agent-grap.exe"
+    tauri_src = DESKTOP_DIR / "src-tauri" / "target" / "release" / "AgentGrap.exe"
     env_src = PROJECT_ROOT / ".env"
 
     if not exe_src.exists():
@@ -138,7 +138,7 @@ def step_deploy() -> int:
     print(f"{'='*60}")
 
     # Kill running instances
-    for name in ("AgentGrap.exe", "agent-grap.exe"):
+    for name in ("AgentGrap.exe", "AgentGrap.exe"):
         try:
             # NOTE: Python subprocess (shell=False) passes args literally to
             # taskkill.exe — use single-slash switches. Git Bash's "//F" idiom
@@ -163,10 +163,10 @@ def step_deploy() -> int:
 
     # Copy Tauri exe into _internal/tauri/
     if tauri_src.exists():
-        tauri_dst = dst_internal / "tauri" / "agent-grap.exe"
+        tauri_dst = dst_internal / "tauri" / "AgentGrap.exe"
         tauri_dst.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(tauri_src, tauri_dst)
-        print(f"  OK: _internal/tauri/agent-grap.exe")
+        print(f"  OK: _internal/tauri/AgentGrap.exe")
     else:
         print(f"  WARNING: Tauri exe not found at {tauri_src} — skipping")
 

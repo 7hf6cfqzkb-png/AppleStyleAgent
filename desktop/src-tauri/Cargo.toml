@@ -3,6 +3,10 @@ name = "agent-grap"
 version = "0.1.0"
 edition = "2021"
 
+[[bin]]
+name = "AgentGrap"
+path = "src/main.rs"
+
 [dependencies]
 tauri = { version = "2", features = ["tray-icon"] }
 tauri-plugin-shell = "2"
