@@ -671,14 +671,19 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                             new_session_id, config.anthropic_model,
                         )
                     elif agent is not None:
-                        # Model switch without session change — use set_model()
-                        if agent_model and model != agent_model:
-                            try:
-                                await agent.set_model(model)
-                                agent_model = model
-                                logger.info("agent set_model=%s session=%s", model, session_id)
-                            except Exception as e:
-                                logger.warning("set_model failed: %s", e)
+                        # Model switch without session change — use set_model().
+                        # Skip in auto mode: the model was already resolved at agent
+                        # creation time.  Switching back to the raw message's model
+                        # would undo the auto pick, and the next turn would rebuild
+                        # the agent (model mismatch), dropping the session context.
+                        if config.thinking_mode != "auto":
+                            if agent_model and model != agent_model:
+                                try:
+                                    await agent.set_model(model)
+                                    agent_model = model
+                                    logger.info("agent set_model=%s session=%s", model, session_id)
+                                except Exception as e:
+                                    logger.warning("set_model failed: %s", e)
                         # API key / base URL switch — rebuild agent on next
                         # turn (detected via config comparison at agent creation)
                     session_id = new_session_id

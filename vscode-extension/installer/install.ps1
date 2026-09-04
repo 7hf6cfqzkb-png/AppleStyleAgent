@@ -118,8 +118,8 @@ function Test-Environment {
     if ($ver.Major -lt 10) {
         Show-Warn "系统版本" "当前系统低于 Windows 10。AgentGrap 绿色包仅支持 Windows 10/11 x64，可能无法运行。"
     }
-    if ($env:PROCESSOR_ARCHITECTURE -ne "AMD64") {
-        Show-Warn "架构" "绿色包是 x64，当前架构为 $env:PROCESSOR_ARCHITECTURE，可能无法运行。"
+    if (-not [Environment]::Is64BitOperatingSystem) {
+        Show-Warn "架构" "绿色包是 x64，当前系统为 32 位，可能无法运行。"
     }
     return $true
 }

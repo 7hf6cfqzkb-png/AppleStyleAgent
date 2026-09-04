@@ -51,6 +51,7 @@ export default function Sidebar({ onOpenSettings, overlayOpen, onOverlayLeave }:
   const setActive = useSessionStore((s) => s.setActive)
   const addSession = useSessionStore((s) => s.addSession)
   const persistSession = useSessionStore((s) => s.persistSession)
+  const removeSession = useSessionStore((s) => s.removeSession)
   const switchSession = useChatStore((s) => s.switchSession)
   const workspaces = useConfigStore((s) => s.settings.workspaces)
   const addWorkspace = useConfigStore((s) => s.addWorkspace)
@@ -126,7 +127,7 @@ export default function Sidebar({ onOpenSettings, overlayOpen, onOverlayLeave }:
                     className="text-ios-text-secondary hover:text-ios-text-primary transition-colors flex-shrink-0" title="在此工作空间内创建新聊天">
                     <MessageSquarePlus size={11} strokeWidth={1.5} />
                   </button>
-                  <button onClick={() => removeWorkspace(wsg.path)}
+                  <button onClick={() => { removeWorkspace(wsg.path); wsg.sessions.forEach((s) => removeSession(s.id)) }}
                     className="text-ios-text-secondary hover:text-red-500 transition-colors flex-shrink-0" title="移除工作空间">
                     <X size={10} strokeWidth={2} />
                   </button>

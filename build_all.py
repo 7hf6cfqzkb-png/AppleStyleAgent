@@ -118,7 +118,16 @@ def step_nsis_installer() -> int:
     if vsix_src.exists():
         shutil.copy2(vsix_src, vsix_fixed)
         print(f"  Copied {vsix_src.name} -> {vsix_fixed.name}")
-    return run(["makensis", str(nsi)], cwd=VSCODE_DIR, desc="Build NSIS installer")
+    # makensis is often not in PATH — try standard NSIS install location
+    makensis = shutil.which("makensis")
+    if makensis is None:
+        nsis_dir = Path("C:/Program Files (x86)/NSIS")
+        if nsis_dir.is_dir():
+            makensis = str(nsis_dir / "makensis.exe")
+    if makensis is None or not Path(makensis).exists():
+        print("  MISSING: makensis — install NSIS from https://nsis.sourceforge.io", file=sys.stderr)
+        return 1
+    return run([makensis, str(nsi)], cwd=VSCODE_DIR, desc="Build NSIS installer")
 
 
 def step_deploy() -> int:
