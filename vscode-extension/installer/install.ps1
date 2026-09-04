@@ -292,8 +292,27 @@ try {
         exit 1
     }
 
-    # Surface .claude (settings.json + skills) and .memory right after install.
+    # Surface .claude (settings.json + skills), .memory, and skills/ right after install.
     Invoke-Step "复制 .claude / .memory 到安装目录" { Copy-StateDirs -Dest $dest } | Out-Null
+
+    # Create the user skills/ directory so users can drop their own skills
+    # without touching .claude.  Mirrors what the backend does on first launch.
+    $userSkillsDir = Join-Path $dest "skills"
+    if (-not (Test-Path -LiteralPath $userSkillsDir)) {
+        New-Item -ItemType Directory -Path $userSkillsDir -Force | Out-Null
+        Write-Log "已创建 skills/ 目录"
+    }
+
+    # Clean up _internal source files that have been surfaced to the install
+    # root, saving ~50 MB.  These are only needed during the copy step above.
+    $internalClaude = Join-Path $dest "_internal\.claude"
+    $internalMemory = Join-Path $dest "_internal\.memory"
+    foreach ($d in @($internalClaude, $internalMemory)) {
+        if (Test-Path -LiteralPath $d) {
+            Remove-Item $d -Recurse -Force -ErrorAction SilentlyContinue
+            Write-Log ("已清理 " + (Split-Path $d -Leaf) + " (内部副本)")
+        }
+    }
 
     # Record the install dir in the registry so the NSIS uninstaller can find it.
     try {

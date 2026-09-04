@@ -126,7 +126,7 @@ def create_rest_router(
         """Scan skill directories and return [{name, description}]."""
         skills: list[dict[str, str]] = []
         seen: set[str] = set()
-        for base in (Path(".claude") / "skills",):
+        for base in (Path(".claude") / "skills", Path("skills")):
             if not base.is_dir():
                 continue
             for entry in sorted(base.iterdir()):
