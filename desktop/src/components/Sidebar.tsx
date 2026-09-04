@@ -220,7 +220,7 @@ export default function Sidebar({ onOpenSettings, overlayOpen, onOverlayLeave }:
   return (
     <>
       <div ref={controlsRef} className="self-center ml-[clamp(12px,2vw,20px)] flex-shrink-0 z-30 layout-spring"
-        style={{ width: 'clamp(220px, 24vw, 360px)', height: 'clamp(480px, 70vh, 92vh)' }}>
+        style={{ width: 'clamp(200px, 22vw, 280px)', height: 'clamp(480px, 70vh, 92vh)' }}>
         <aside ref={shineRef} className="glass-card w-full h-full flex flex-col select-none">
           {content}
         </aside>

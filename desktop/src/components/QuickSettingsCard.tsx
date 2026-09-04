@@ -73,7 +73,7 @@ export default function QuickSettingsCard({ onOpenSettings }: Props) {
   const glassAlpha = useConfigStore((s) => s.settings.glassAlpha)
   const setGlassAlpha = useConfigStore((s) => s.setGlassAlpha)
   const shineRef = useGlassShine()
-  const { sidebarOverlay, sidebarCompact } = useLayout()
+  const { sidebarOverlay } = useLayout()
   const [compactHover, setCompactHover] = useState(false)
 
   const controlsRef = useCardControls({
@@ -94,8 +94,10 @@ export default function QuickSettingsCard({ onOpenSettings }: Props) {
   return (
     <div
       ref={controlsRef}
+      onMouseEnter={() => setCompactHover(true)}
+      onMouseLeave={() => setCompactHover(false)}
       className="absolute bottom-[clamp(12px,2.5vh,32px)] left-[clamp(12px,2vw,20px)] z-30 layout-spring"
-      style={sidebarCompact && !compactHover
+      style={!compactHover
         ? { width: 40, height: 40 }
         : { width: 'clamp(200px, 22vw, 280px)', height: 'auto' }
       }
@@ -103,13 +105,13 @@ export default function QuickSettingsCard({ onOpenSettings }: Props) {
       <motion.aside
         ref={shineRef}
         initial={false}
-        animate={sidebarCompact ? { width: compactHover ? 200 : 40 } : { width: '100%', opacity: 1, x: 0 }}
+        animate={{ width: compactHover ? 200 : 40 }}
         transition={{ type: 'spring', stiffness: 420, damping: 34 }}
-        onMouseEnter={() => sidebarCompact && setCompactHover(true)}
-        onMouseLeave={() => sidebarCompact && setCompactHover(false)}
+        onMouseEnter={() => setCompactHover(true)}
+        onMouseLeave={() => setCompactHover(false)}
         className="glass-card w-full flex flex-col select-none overflow-hidden"
       >
-        {sidebarCompact && !compactHover ? (
+        {!compactHover ? (
           <div className="relative z-10 w-10 h-10 flex items-center justify-center">
             <GearIcon />
           </div>

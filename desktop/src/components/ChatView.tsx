@@ -16,7 +16,7 @@ export default function ChatView() {
   const isNarrow = breakpoint === 'narrow'
   const chatWidth = isNarrow
     ? 'calc(100vw - 32px)'
-    : `clamp(600px, 80vw, 95vw)`
+    : `clamp(600px, 60vw, 80vw)`
   const chatHeight = isNarrow
     ? 'clamp(400px, 70vh, 90vh)'
     : 'clamp(500px, 78vh, 92vh)'
