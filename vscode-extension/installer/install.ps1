@@ -188,31 +188,30 @@ function Copy-StateDirs {
     param([string]$Dest)
     # On first install, surface the entire .claude (settings.json, etc.) and
     # .memory. On REINSTALL, .claude base is preserved (user state), but
-    # .claude/skills is ALWAYS overwritten so the bundled skills match the
+    # skills/ is ALWAYS overwritten so the bundled skills match the
     # current package version.
     foreach ($name in @('.claude', '.memory')) {
         $src = Join-Path $Dest "_internal\$name"
         $dst = Join-Path $Dest $name
         if (Test-Path -LiteralPath $dst) {
-            # Already exists — only refresh skills, not the whole .claude.
+            # Already exists — preserve user state, skip.
             if ($name -eq '.claude') {
-                $skillSrc = Join-Path $src 'skills'
-                $skillDst = Join-Path $dst 'skills'
-                if (Test-Path -LiteralPath $skillSrc) {
-                    # Remove old skills and replace with bundled ones.
-                    # /MIR mirrors the source: copies new files, DELETES files
-                    # at the destination that don't exist in the source. This
-                    # ensures the skills directory exactly matches the bundled
-                    # set (no leftovers from a previous install).
-                    Remove-Item $skillDst -Recurse -Force -ErrorAction SilentlyContinue
-                    & robocopy $skillSrc $skillDst /MIR /NFL /NDL /NJH /NJS /NC /NS /NP | Out-Null
-                    Write-Log ("    已更新 " + $name + "/skills (覆盖旧版本)")
-                }
+                Write-Log ("    .claude 已存在，保留用户状态")
             }
         } elseif (Test-Path -LiteralPath $src) {
             & robocopy $src $dst /E /NFL /NDL /NJH /NJS /NC /NS /NP | Out-Null
             Write-Log ("    已复制 " + $name + " 到安装目录顶层")
         }
+    }
+    # Copy skills/ from bundled .claude/skills to the user-editable skills/ dir
+    $skillSrc = Join-Path $Dest "_internal\.claude\skills"
+    $skillDst = Join-Path $Dest "skills"
+    if (Test-Path -LiteralPath $skillSrc) {
+        if (-not (Test-Path -LiteralPath $skillDst)) {
+            New-Item -ItemType Directory -Path $skillDst -Force | Out-Null
+        }
+        & robocopy $skillSrc $skillDst /MIR /NFL /NDL /NJH /NJS /NC /NS /NP | Out-Null
+        Write-Log ("    已更新 skills/ (覆盖旧版本)")
     }
 }
 

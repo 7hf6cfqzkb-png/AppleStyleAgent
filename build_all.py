@@ -184,19 +184,25 @@ def step_deploy() -> int:
         shutil.copy2(env_src, INSTALL_DIR / ".env")
         print(f"  OK: .env")
 
-    # Copy .claude/skills (sync latest skill files)
+    # Copy skills/ (sync latest skill files to user-editable directory)
     skills_src = PROJECT_ROOT / ".claude" / "skills"
-    skills_dst = INSTALL_DIR / ".claude" / "skills"
+    skills_dst = INSTALL_DIR / "skills"
     if skills_src.exists():
-        if skills_dst.exists():
-            # Remove read-only files (e.g. .git/ objects) before rmtree
-            def _on_rm_error(func, path, exc_info):
-                import stat
-                os.chmod(path, stat.S_IWRITE)
-                func(path)
-            shutil.rmtree(skills_dst, onerror=_on_rm_error)
-        shutil.copytree(skills_src, skills_dst)
-        print(f"  OK: .claude/skills/")
+        if not skills_dst.exists():
+            skills_dst.mkdir(parents=True, exist_ok=True)
+        # Copy individual skill dirs from source, preserving existing user skills
+        for entry in skills_src.iterdir():
+            if entry.is_dir():
+                dst_entry = skills_dst / entry.name
+                if dst_entry.exists():
+                    # Remove old version and replace with bundled one
+                    def _on_rm_error(func, path, exc_info):
+                        import stat
+                        os.chmod(path, stat.S_IWRITE)
+                        func(path)
+                    shutil.rmtree(dst_entry, onerror=_on_rm_error)
+                shutil.copytree(entry, dst_entry)
+        print(f"  OK: skills/")
 
     # Copy .memory (only if not already present — preserve user's memories)
     memory_src = PROJECT_ROOT / ".memory"
