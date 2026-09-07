@@ -12,11 +12,12 @@ interface AskUserPayload {
 }
 
 interface TokenStats {
-  last_request: { input: number; output: number }
-  session_total: { input: number; output: number }
+  last_request: { input: number; output: number; cache_read: number; cache_write: number }
+  session_total: { input: number; output: number; cache_read: number; cache_write: number }
   daily: { input: number; output: number }
   weekly: { input: number; output: number }
   monthly: { input: number; output: number }
+  cache_hit_rate: number  // 0.0–1.0
 }
 
 interface ChatState {
@@ -28,6 +29,7 @@ interface ChatState {
   pendingToolCalls: Map<string, ToolCall>
   askUserData: AskUserPayload | null
   tokenStats: TokenStats | null
+  tokenStatsBySession: Record<string, TokenStats>
   setTokenStats: (stats: TokenStats) => void
   htmlFiles: { path: string; name: string }[]
   addHtmlFile: (f: { path: string; name: string }) => void
@@ -59,7 +61,13 @@ export const useChatStore = create<ChatState>((set, get) => ({
   pendingToolCalls: new Map(),
   askUserData: null,
   tokenStats: null as TokenStats | null,
-  setTokenStats: (tokenStats) => set({ tokenStats }),
+  tokenStatsBySession: {} as Record<string, TokenStats>,
+  setTokenStats: (tokenStats) => set((state) => ({
+    tokenStats,
+    tokenStatsBySession: state.activeSessionId
+      ? { ...state.tokenStatsBySession, [state.activeSessionId]: tokenStats }
+      : state.tokenStatsBySession,
+  })),
   htmlFiles: [],
   addHtmlFile: (f) =>
     set((state) => ({
@@ -158,6 +166,8 @@ export const useChatStore = create<ChatState>((set, get) => ({
       messages: sessionMsgs,
       streaming: isStreaming,
       pendingToolCalls: new Map(),
+      // Restore token stats for this session (or null if never recorded)
+      tokenStats: state.tokenStatsBySession[sessionId] || null,
     })
   },
 

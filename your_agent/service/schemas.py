@@ -16,7 +16,7 @@ class PromptRequest(BaseModel):
 
 class StreamMessage(BaseModel):
     """Outbound: server streams this to client over WebSocket."""
-    type: Literal["thinking", "tool_call", "tool_result", "assistant", "done", "error", "ask_user"]
+    type: Literal["thinking", "tool_call", "tool_result", "assistant", "done", "error", "ask_user", "token_usage", "session_title", "warning"]
     text: str | None = None
     tool: str | None = None
     input: dict[str, Any] | None = None

@@ -27,6 +27,7 @@ function groupMessages(messages: Message[]): (Message | Message[])[] {
 
 export default function MessageList() {
   const messages = useChatStore((s) => s.messages)
+  const streaming = useChatStore((s) => s.streaming)
   const bottomRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -73,6 +74,14 @@ export default function MessageList() {
         })}
       </AnimatePresence>
       <div ref={bottomRef} className="h-4" />
+      {/* Show a thinking indicator immediately when streaming starts,
+          before the first thinking block arrives from the backend.
+          Bridges the 2s agent-creation gap so the UI never looks frozen. */}
+      {streaming && messages.length > 0 && messages[messages.length - 1].role === 'user' && (
+        <div className="px-4 py-0.5">
+          <span className="text-[10px] italic text-ios-text-secondary opacity-40">thinking…</span>
+        </div>
+      )}
     </div>
   )
 }

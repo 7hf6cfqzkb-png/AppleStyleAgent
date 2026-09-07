@@ -351,32 +351,41 @@ class SessionManager:
         """
         db = await self._ensure_db()
         result: dict = {
-            "session_total": {"input": 0, "output": 0},
-            "last_request": {"input": 0, "output": 0},
+            "session_total": {"input": 0, "output": 0, "cache_read": 0, "cache_write": 0},
+            "last_request": {"input": 0, "output": 0, "cache_read": 0, "cache_write": 0},
             "daily": {"input": 0, "output": 0},
             "weekly": {"input": 0, "output": 0},
             "monthly": {"input": 0, "output": 0},
+            "cache_hit_rate": 0.0,
         }
 
         if session_id:
             row = await db.execute(
                 "SELECT COALESCE(SUM(input_tokens),0) AS inp, "
-                "COALESCE(SUM(output_tokens),0) AS outp "
+                "COALESCE(SUM(output_tokens),0) AS outp, "
+                "COALESCE(SUM(cache_read_tokens),0) AS cr, "
+                "COALESCE(SUM(cache_write_tokens),0) AS cw "
                 "FROM token_usage WHERE session_id = ?",
                 (session_id,),
             )
             r = await row.fetchone()
             if r:
-                result["session_total"] = {"input": r["inp"], "output": r["outp"]}
+                result["session_total"] = {"input": r["inp"], "output": r["outp"], "cache_read": r["cr"], "cache_write": r["cw"]}
+                total_input = r["inp"] + r["cr"]
+                if total_input > 0:
+                    result["cache_hit_rate"] = round(r["cr"] / total_input, 4)
 
             row = await db.execute(
-                "SELECT input_tokens, output_tokens FROM token_usage "
-                "WHERE session_id = ? ORDER BY id DESC LIMIT 1",
+                "SELECT input_tokens, output_tokens, cache_read_tokens, cache_write_tokens "
+                "FROM token_usage WHERE session_id = ? ORDER BY id DESC LIMIT 1",
                 (session_id,),
             )
             r = await row.fetchone()
             if r:
-                result["last_request"] = {"input": r["input_tokens"], "output": r["output_tokens"]}
+                result["last_request"] = {
+                    "input": r["input_tokens"], "output": r["output_tokens"],
+                    "cache_read": r["cache_read_tokens"], "cache_write": r["cache_write_tokens"],
+                }
 
         # Daily / weekly / monthly across all sessions
         for label, since in (
