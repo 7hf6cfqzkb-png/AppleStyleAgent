@@ -689,6 +689,8 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                         # the Claude Code conversation UUID.  This avoids
                         # re-sending the full system prompt + skills on
                         # every session switch — ~30K tokens saved.
+                        # If resume fails (e.g. conversation state was
+                        # cleaned up), fall back to a fresh agent.
                         resume_uuid = await session_manager.get_resume_uuid(new_session_id)
                         if resume_uuid:
                             config.resume = resume_uuid
@@ -697,7 +699,21 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                                 new_session_id, resume_uuid,
                             )
                         agent = Agent(config)
-                        await agent.__aenter__()
+                        try:
+                            await agent.__aenter__()
+                        except Exception:
+                            if resume_uuid:
+                                logger.warning(
+                                    "agent resume failed for session=%s uuid=%s — retrying without resume",
+                                    new_session_id, resume_uuid,
+                                )
+                                config.resume = None
+                                # Clear stale resume_uuid so we don't retry it
+                                await session_manager.set_resume_uuid(new_session_id, "")
+                                agent = Agent(config)
+                                await agent.__aenter__()
+                            else:
+                                raise
                         set_active_agent(agent)
                         agent_model = config.anthropic_model
                         logger.info(
