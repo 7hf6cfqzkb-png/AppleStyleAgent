@@ -490,6 +490,23 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
 
                 if msg_type == "prompt":
                     prompt_text = raw.get("text", "")
+                    # Embed image attachments as base64 data URLs for vision models
+                    image_paths = raw.get("image_paths") or []
+                    if image_paths:
+                        import base64 as _b64
+                        image_blocks: list[str] = []
+                        for ip in image_paths:
+                            try:
+                                p = Path(str(ip))
+                                if p.exists() and p.suffix.lower() in ('.png','.jpg','.jpeg','.gif','.webp','.bmp'):
+                                    data = _b64.b64encode(p.read_bytes()).decode()
+                                    mime = {'png':'image/png','jpg':'image/jpeg','jpeg':'image/jpeg',
+                                            'gif':'image/gif','webp':'image/webp','bmp':'image/bmp'}.get(p.suffix.lower(),'image/png')
+                                    image_blocks.append(f"[Image: {p.name}]\ndata:{mime};base64,{data}")
+                            except Exception:
+                                logger.exception("Failed to embed image: %s", ip)
+                        if image_blocks:
+                            prompt_text = "\n\n".join(image_blocks) + "\n\n" + prompt_text
                     # Defend against oversized prompts (DoS / memory exhaustion)
                     if len(prompt_text) > 200_000:
                         await websocket.send_json(

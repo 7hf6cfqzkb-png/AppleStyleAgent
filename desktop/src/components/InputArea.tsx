@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect, useRef } from 'react'
-import { ArrowUp, Brain, Zap, Mic, CircleStop, Paperclip, X, FileText, Sparkles, EyeOff, Wand2 } from 'lucide-react'
+import { ArrowUp, Brain, Zap, Mic, CircleStop, Paperclip, X, FileText, Sparkles, EyeOff, Wand2, Image } from 'lucide-react'
 import { useChatStore, useConnectionStore, useConfigStore, useSessionStore } from '../store'
 import { showToast } from './Toast'
 import { useWebSocket } from '../hooks/useWebSocket'
@@ -130,6 +130,7 @@ export default function InputArea() {
   const [attachments, setAttachments] = useState<{ path: string; name: string }[]>([])
   const [uploading, setUploading] = useState(false)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
+  const imageInputRef = useRef<HTMLInputElement | null>(null)
   // History navigation: up/down arrow fills previous user messages.
   const messages = useChatStore((s) => s.messages)
   const [historyIdx, setHistoryIdx] = useState(-1)
@@ -155,6 +156,32 @@ export default function InputArea() {
   }, [userMessages, historyIdx])
 
   const pickFiles = () => fileInputRef.current?.click()
+
+  // Accept pasted/dropped images and upload them as attachments.
+  // The backend will detect image types and embed them as base64 in
+  // the prompt so vision-capable models can see them.
+  const uploadImageFiles = async (files: FileList | File[]) => {
+    const imageFiles = Array.from(files).filter(
+      (f) => f.type.startsWith('image/') || /\.(png|jpg|jpeg|gif|webp|bmp)$/i.test(f.name)
+    )
+    if (imageFiles.length === 0) return
+    setUploading(true)
+    try {
+      for (const f of imageFiles) {
+        const fd = new FormData()
+        fd.append('file', f)
+        const r = await fetch(`${API_BASE}/upload`, { method: 'POST', body: fd })
+        if (!r.ok) throw new Error(`upload failed ${r.status}`)
+        const d = (await r.json()) as { path: string; name: string }
+        setAttachments((prev) => [...prev, { path: d.path, name: d.name }])
+      }
+    } catch (e) {
+      console.error('[image upload] failed:', e)
+      showToast('图片上传失败', 'error')
+    } finally {
+      setUploading(false)
+    }
+  }
 
   const onFilesPicked = async (files: FileList | null) => {
     if (!files || files.length === 0) return
@@ -434,6 +461,7 @@ export default function InputArea() {
       gitlab_enabled: gitlabEnabled,
       trace32_enabled: trace32Enabled,
       workspace: useSessionStore.getState().list.find((s) => s.id === sid)?.workspace || '',
+      image_paths: attachments.filter((a) => /\.(png|jpg|jpeg|gif|webp|bmp)$/i.test(a.name)).map((a) => a.path),
     })
     // Set streaming state AFTER send — if send dropped the message
     // (WebSocket not OPEN), the state won't be locked and the user
@@ -488,8 +516,27 @@ export default function InputArea() {
         onPaste={(e) => {
           const files = e.clipboardData?.files
           if (files && files.length > 0) {
-            e.preventDefault()
-            void onFilesPicked(files)
+            const hasImages = Array.from(files).some(f => f.type.startsWith('image/'))
+            if (hasImages) {
+              e.preventDefault()
+              void uploadImageFiles(files)
+            } else {
+              e.preventDefault()
+              void onFilesPicked(files)
+            }
+          }
+        }}
+        onDragOver={(e) => { e.preventDefault() }}
+        onDrop={(e) => {
+          e.preventDefault()
+          const files = e.dataTransfer?.files
+          if (files && files.length > 0) {
+            const hasImages = Array.from(files).some(f => f.type.startsWith('image/'))
+            if (hasImages) {
+              void uploadImageFiles(files)
+            } else {
+              void onFilesPicked(files)
+            }
           }
         }}
       >
@@ -574,22 +621,29 @@ export default function InputArea() {
               </button>
             </span>
           )}
-          {attachments.map((a) => (
-            <span
-              key={a.path}
-              className="flex items-center gap-1 px-2 py-1 rounded-lg glass-item text-[11px] text-ios-text-primary"
-            >
-              <FileText size={11} strokeWidth={1.5} className="text-ios-text-secondary" />
-              <span className="max-w-[140px] truncate">{a.name}</span>
-              <button
-                onClick={() => removeAttachment(a.path)}
-                className="text-ios-text-secondary hover:text-red-500 transition-colors"
-                title="移除"
+          {attachments.map((a) => {
+            const isImage = /\.(png|jpg|jpeg|gif|webp|bmp)$/i.test(a.name)
+            return (
+              <span
+                key={a.path}
+                className="flex items-center gap-1 px-2 py-1 rounded-lg glass-item text-[11px] text-ios-text-primary"
               >
-                <X size={11} strokeWidth={2} />
-              </button>
-            </span>
-          ))}
+                {isImage ? (
+                  <Image size={11} strokeWidth={1.5} className="text-ios-text-secondary" />
+                ) : (
+                  <FileText size={11} strokeWidth={1.5} className="text-ios-text-secondary" />
+                )}
+                <span className="max-w-[140px] truncate">{a.name}</span>
+                <button
+                  onClick={() => removeAttachment(a.path)}
+                  className="text-ios-text-secondary hover:text-red-500 transition-colors"
+                  title="移除"
+                >
+                  <X size={11} strokeWidth={2} />
+                </button>
+              </span>
+            )
+          })}
           {uploading && <span className="text-[11px] text-ios-text-secondary">上传中…</span>}
         </div>
       )}
@@ -605,6 +659,15 @@ export default function InputArea() {
           className="hidden"
           onChange={(e) => onFilesPicked(e.target.files)}
         />
+        {/* Image upload — accept images from clipboard paste, drag-drop, or click */}
+        <input
+          ref={imageInputRef}
+          type="file"
+          multiple
+          accept="image/*"
+          className="hidden"
+          onChange={(e) => uploadImageFiles(e.target.files!)}
+        />
         <button
           onClick={pickFiles}
           disabled={streaming || uploading}
@@ -612,6 +675,14 @@ export default function InputArea() {
           className="flex items-center justify-center w-8 h-8 rounded-full glass-item text-ios-text-primary transition-all disabled:opacity-30"
         >
           <Paperclip size={14} strokeWidth={2} />
+        </button>
+        <button
+          onClick={() => imageInputRef.current?.click()}
+          disabled={streaming || uploading}
+          title="上传图片"
+          className="flex items-center justify-center w-8 h-8 rounded-full glass-item text-ios-text-primary transition-all disabled:opacity-30"
+        >
+          <Image size={14} strokeWidth={2} />
         </button>
         <button
           onClick={() => (sttRecording ? sttStop() : sttStart())}
