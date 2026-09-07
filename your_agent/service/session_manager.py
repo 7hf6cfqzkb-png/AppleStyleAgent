@@ -21,6 +21,7 @@ CREATE TABLE IF NOT EXISTS sessions (
     title       TEXT NOT NULL,
     model       TEXT NOT NULL,
     workspace   TEXT NOT NULL DEFAULT '',
+    resume_uuid TEXT NOT NULL DEFAULT '',
     created_at  TEXT NOT NULL DEFAULT (datetime('now')),
     updated_at  TEXT NOT NULL DEFAULT (datetime('now')),
     is_deleted  INTEGER NOT NULL DEFAULT 0
@@ -86,8 +87,33 @@ class SessionManager:
                 )
             except Exception:
                 pass  # column already exists
+            # Migration: add resume_uuid column for session context recovery
+            try:
+                await self._db.execute(
+                    "ALTER TABLE sessions ADD COLUMN resume_uuid TEXT NOT NULL DEFAULT ''"
+                )
+            except Exception:
+                pass  # column already exists
             await self._db.commit()
         return self._db
+
+    async def set_resume_uuid(self, session_id: str, resume_uuid: str) -> None:
+        """Store the Claude Code conversation UUID for session context recovery."""
+        db = await self._ensure_db()
+        await db.execute(
+            "UPDATE sessions SET resume_uuid = ? WHERE id = ?",
+            (resume_uuid, session_id),
+        )
+        await db.commit()
+
+    async def get_resume_uuid(self, session_id: str) -> str | None:
+        """Return the stored Claude Code conversation UUID, or None."""
+        db = await self._ensure_db()
+        row = await db.execute(
+            "SELECT resume_uuid FROM sessions WHERE id = ?", (session_id,)
+        )
+        r = await row.fetchone()
+        return r["resume_uuid"] or None if r else None
 
     async def _generate_id(self) -> str:
         return f"sess_{uuid.uuid4().hex[:12]}"

@@ -347,6 +347,12 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                         )
                     except Exception:
                         logger.exception("Failed to save token usage")
+                    # Capture conversation UUID for session resume
+                    if sdk_msg.uuid:
+                        try:
+                            await session_manager.set_resume_uuid(session_id, sdk_msg.uuid)
+                        except Exception:
+                            logger.exception("Failed to save resume uuid")
                 while True:
                     ui_msg = format_sdk_message(sdk_msg)
                     if ui_msg is None:
@@ -662,6 +668,17 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                             except Exception:
                                 pass
                             set_active_agent(None)
+                        # Restore session context from a previous run via
+                        # the Claude Code conversation UUID.  This avoids
+                        # re-sending the full system prompt + skills on
+                        # every session switch — ~30K tokens saved.
+                        resume_uuid = await session_manager.get_resume_uuid(new_session_id)
+                        if resume_uuid:
+                            config.resume = resume_uuid
+                            logger.info(
+                                "agent resume session=%s uuid=%s",
+                                new_session_id, resume_uuid,
+                            )
                         agent = Agent(config)
                         await agent.__aenter__()
                         set_active_agent(agent)
