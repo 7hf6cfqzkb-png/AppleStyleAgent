@@ -347,10 +347,13 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                         )
                     except Exception:
                         logger.exception("Failed to save token usage")
-                    # Capture conversation UUID for session resume
-                    if sdk_msg.uuid:
+                    # Capture Claude Code session ID for session resume.
+                    # ResultMessage.uuid is the API response UUID — NOT the
+                    # conversation UUID.  ResultMessage.session_id is the
+                    # Claude Code session UUID, which is what --resume needs.
+                    if sdk_msg.session_id:
                         try:
-                            await session_manager.set_resume_uuid(session_id, sdk_msg.uuid)
+                            await session_manager.set_resume_uuid(session_id, sdk_msg.session_id)
                         except Exception:
                             logger.exception("Failed to save resume uuid")
                 while True:
