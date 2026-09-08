@@ -627,6 +627,16 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                         else:
                             picked = auto_select_model(config, prompt_text)
                             session_auto_model[new_session_id] = picked
+                        # If the prompt contains images, route to the Opus tier
+                        # (user's configured multimodal model).  Don't cache
+                        # this override — it's per-message, not per-session.
+                        if image_paths:
+                            opus = config.anthropic_default_opus_model or config.anthropic_model
+                            logger.info(
+                                "auto mode image detected — routing to opus model=%s (was=%s)",
+                                opus, picked,
+                            )
+                            picked = opus
                         config_kwargs["anthropic_model"] = picked
                         config = AgentConfig(**config_kwargs)
                         logger.info(
