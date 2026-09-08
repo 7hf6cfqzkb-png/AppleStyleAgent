@@ -755,136 +755,63 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                         continue
                     _streaming_sessions.add(session_id)
 
-                    # Stream agent response — agent stays alive across errors.
-                    # Only user-initiated stop or session switch destroys the
-                    # subprocess. Errors (402/400/500) are surfaced to the
-                    # frontend but the agent keeps running.
+                    # Stream agent response in a background task so the
+                    # WebSocket handler can receive new messages while
+                    # long-running tools (e.g. Bash scripts) execute.
                     invalidate_agent = False
                     invalidation_reason: str | None = None
-                    success = False
-                    logger.info("stream start session=%s", session_id)
-                    try:
-                        success = await _stream_and_forward(agent, prompt_text, session_id)
-                        if not success:
-                            invalidate_agent = True
-                            invalidation_reason = "stop"
-                    except BudgetExhaustedError as e:
-                        invalidation_reason = "budget"
-                        await websocket.send_json(
-                            StreamMessage(
-                                type="error",
-                                message=(
-                                    f"Budget exhausted: ${e.cost_usd:.2f}"
-                                    if e.cost_usd
-                                    else str(e)
-                                ),
-                                cost_usd=e.cost_usd,
-                            ).model_dump(exclude_none=True)
-                        )
-                    except AgentError as e:
-                        invalidation_reason = "agent_error"
-                        error_msg = StreamMessage(
-                            type="error", message=str(e)
-                        ).model_dump(exclude_none=True)
-                        await websocket.send_json(error_msg)
-                    except Exception as e:
-                        if is_stop_requested(session_id):
-                            invalidation_reason = "stop"
-                            logger.info(
-                                "Stream aborted by stop for session %s: %s",
-                                session_id, e,
+                    async def _run_stream():
+                        nonlocal invalidate_agent, invalidation_reason, agent, agent_model
+                        try:
+                            ok = await _stream_and_forward(agent, prompt_text, session_id)
+                            if not ok:
+                                invalidate_agent = True
+                                invalidation_reason = "stop"
+                        except BudgetExhaustedError as e:
+                            invalidation_reason = "budget"
+                            await websocket.send_json(
+                                StreamMessage(
+                                    type="error",
+                                    message=(f"Budget exhausted: ${e.cost_usd:.2f}" if e.cost_usd else str(e)),
+                                    cost_usd=e.cost_usd,
+                                ).model_dump(exclude_none=True)
                             )
-                        else:
-                            invalidation_reason = "exception"
-                            logger.exception(
-                                "Unexpected stream error for session %s: %s",
-                                session_id, e,
-                            )
+                        except AgentError as e:
+                            invalidation_reason = "agent_error"
+                            await websocket.send_json(StreamMessage(type="error", message=str(e)).model_dump(exclude_none=True))
+                        except Exception as e:
+                            if is_stop_requested(session_id):
+                                invalidation_reason = "stop"
+                                logger.info("Stream aborted by stop for session %s: %s", session_id, e)
+                            else:
+                                invalidation_reason = "exception"
+                                logger.exception("Unexpected stream error for session %s: %s", session_id, e)
+                                try:
+                                    await websocket.send_json(StreamMessage(type="error", message=str(e)).model_dump(exclude_none=True))
+                                except Exception:
+                                    pass
+                        finally:
+                            _streaming_sessions.discard(session_id)
+                            # Send done message so frontend clears streaming state
                             try:
                                 await websocket.send_json(
-                                    StreamMessage(
-                                        type="error", message=str(e)
-                                    ).model_dump(exclude_none=True)
+                                    StreamMessage(type="done", session_id=session_id).model_dump(exclude_none=True)
                                 )
                             except Exception:
                                 pass
+                            if invalidate_agent:
+                                try:
+                                    await agent.__aexit__(None, None, None)
+                                except Exception:
+                                    pass
+                                agent = None
+                                agent_model = None
+                                set_active_agent(None)
+                                logger.info("agent destroy session=%s reason=%s", session_id, invalidation_reason)
+                            logger.info("stream done session=%s success=%s", session_id, not invalidate_agent)
 
-                    logger.info(
-                        "stream done session=%s success=%s",
-                        session_id, success,
-                    )
-                    # Push current token usage to the frontend progress bar.
-                    if agent is not None:
-                        try:
-                            usage = await agent.context_usage()
-                            total = usage.get("totalTokens", 0)
-                            limit = usage.get("maxTokens", 0)
-                            await websocket.send_json({
-                                "type": "token_usage",
-                                "session_id": session_id,
-                                "used": total,
-                                "max": limit,
-                            })
-                            # Context watermark warning: alert when > 70% full
-                            if limit > 0 and total > 0:
-                                pct = total / limit
-                                if pct > 0.85:
-                                    msg = f"上下文使用率 {pct:.0%}（{total}/{limit} tokens），建议切换新会话或等待自动压缩。"
-                                    await websocket.send_json({
-                                        "type": "warning",
-                                        "session_id": session_id,
-                                        "message": msg,
-                                    })
-                                    # Store for injection into next prompt
-                                    _session_warnings[session_id] = msg
-                                elif pct > 0.70:
-                                    logger.warning(
-                                        "context_watermark session=%s pct=%.0f%% used=%s max=%s",
-                                        session_id, pct * 100, total, limit,
-                                    )
-                        except Exception:
-                            pass
-                    if invalidate_agent:
-                        try:
-                            await agent.__aexit__(None, None, None)
-                        except Exception:
-                            pass
-                        agent = None
-                        set_active_agent(None)
-                        logger.info(
-                            "agent destroy session=%s reason=%s",
-                            session_id, invalidation_reason,
-                        )
-
-                    # Send done
-                    done_msg = StreamMessage(
-                        type="done", session_id=session_id
-                    ).model_dump(exclude_none=True)
-                    await websocket.send_json(done_msg)
-                    await session_manager.set_active(session_id)
-
-                    # Process queued prompts for this session
-                    _streaming_sessions.discard(session_id)
-                    queued = _prompt_queues.pop(session_id, None)
-                    if queued:
-                        q = queued[0]
-                        q_text = q.get("text", "")
-                        # Re-queue remaining
-                        if len(queued) > 1:
-                            _prompt_queues[session_id] = queued[1:]
-                        # Process the queued prompt as a new prompt for this session
-                        _streaming_sessions.add(session_id)
-                        logger.info("dequeue prompt session=%s", session_id)
-                        try:
-                            await _stream_and_forward(agent, q_text, session_id)
-                        except Exception as e:
-                            logger.warning("dequeued stream error session=%s: %s", session_id, e)
-                        await websocket.send_json(
-                            StreamMessage(
-                                type="done", session_id=session_id
-                            ).model_dump(exclude_none=True)
-                        )
-                        _streaming_sessions.discard(session_id)
+                    asyncio.create_task(_run_stream())
+                    continue
 
                 elif msg_type == "stop":
                     if session_id:
