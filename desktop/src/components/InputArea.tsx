@@ -47,10 +47,11 @@ function handleIncomingMessage(data: Record<string, unknown>) {
   // Token usage — updated after each stream turn.
   if (msg.type === 'token_usage') {
     const text = msg.text as string
+    const msgSid = (msg.session_id as string) || ''
     if (text) {
       try {
         const stats = JSON.parse(text)
-        useChatStore.getState().setTokenStats(stats)
+        useChatStore.getState().setTokenStats(msgSid, stats)
       } catch { /* ignore parse errors */ }
     }
     return

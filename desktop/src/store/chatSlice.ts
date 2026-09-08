@@ -30,7 +30,7 @@ interface ChatState {
   askUserData: AskUserPayload | null
   tokenStats: TokenStats | null
   tokenStatsBySession: Record<string, TokenStats>
-  setTokenStats: (stats: TokenStats) => void
+  setTokenStats: (sessionId: string, stats: TokenStats) => void
   htmlFiles: { path: string; name: string }[]
   addHtmlFile: (f: { path: string; name: string }) => void
   clearHtmlFiles: () => void
@@ -62,10 +62,10 @@ export const useChatStore = create<ChatState>((set, get) => ({
   askUserData: null,
   tokenStats: null as TokenStats | null,
   tokenStatsBySession: {} as Record<string, TokenStats>,
-  setTokenStats: (tokenStats) => set((state) => ({
-    tokenStats,
-    tokenStatsBySession: state.activeSessionId
-      ? { ...state.tokenStatsBySession, [state.activeSessionId]: tokenStats }
+  setTokenStats: (sessionId, tokenStats) => set((state) => ({
+    tokenStats: state.activeSessionId === sessionId ? tokenStats : state.tokenStats,
+    tokenStatsBySession: sessionId
+      ? { ...state.tokenStatsBySession, [sessionId]: tokenStats }
       : state.tokenStatsBySession,
   })),
   htmlFiles: [],
@@ -191,6 +191,15 @@ export const useChatStore = create<ChatState>((set, get) => ({
     if (state.messagesBySession[sessionId]) {
       useSessionStore.getState().setActive(sessionId)
       state.switchSession(sessionId)
+      // Load token stats from backend if not yet cached
+      if (!state.tokenStatsBySession[sessionId]) {
+        fetch(`${API_BASE}/token-stats?session_id=${encodeURIComponent(sessionId)}`)
+          .then((r) => r.json())
+          .then((stats) => {
+            get().setTokenStats(sessionId, stats as TokenStats)
+          })
+          .catch(() => {})
+      }
       return
     }
     // Fetch from backend
@@ -291,7 +300,15 @@ export const useChatStore = create<ChatState>((set, get) => ({
         streaming: false,
         pendingToolCalls: new Map(),
         previewFiles: merged,
+        tokenStats: s.tokenStatsBySession[sessionId] || null,
       })
+      // Load token stats from backend if not yet cached
+      if (!s.tokenStatsBySession[sessionId]) {
+        fetch(`${API_BASE}/token-stats?session_id=${encodeURIComponent(sessionId)}`)
+          .then((r) => r.json())
+          .then((stats) => { get().setTokenStats(sessionId, stats as TokenStats) })
+          .catch(() => {})
+      }
     } catch {
       // Session not found or fetch error — still switch but warn the user
       showToast('会话历史加载失败，请检查网络连接或重启插件', 'error')
