@@ -693,6 +693,7 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                         agent is None
                         or new_session_id != session_id
                         or config.anthropic_model != agent_model
+                        or not _is_agent_alive(agent)
                     ):
                         if agent is not None:
                             try:

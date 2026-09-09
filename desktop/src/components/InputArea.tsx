@@ -359,6 +359,14 @@ export default function InputArea() {
       return
     }
 
+    // If the agent is still streaming from a previous message, allow
+    // sending — the backend queues prompts per session. Cancel the
+    // stale streaming state so the UI never looks stuck.
+    if (streamingSessionId && streamingSessionId !== useChatStore.getState().activeSessionId) {
+      useChatStore.getState().setStreaming(false)
+      useChatStore.getState().setStreamingSession(null)
+    }
+
     // Append uploaded file paths so the agent can open them (its Read
     // tool handles text-based formats; binaries get the path for reference).
     // The VSCode active-editor file is included by default unless hidden.
