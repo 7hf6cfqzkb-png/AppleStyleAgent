@@ -144,7 +144,7 @@ class Agent:
             if stop_reason == "tool_use":
                 idle_secs = 120.0
             elif stop_reason == "end_turn":
-                idle_secs = 5.0
+                idle_secs = 60.0
             elif isinstance(msg, ResultMessage) and msg.subtype == "success":
                 idle_secs = 5.0
 
