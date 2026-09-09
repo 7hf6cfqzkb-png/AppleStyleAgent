@@ -103,50 +103,19 @@ class Agent:
     async def stream(self, prompt: str) -> AsyncIterator[dict]:
         """Execute a prompt, yielding each message as it arrives.
 
-        Uses receive_messages() instead of receive_response() so the
-        stream does NOT terminate at the first ResultMessage.  Sub-agents
-        (Task tool) produce additional messages after the initial
-        ResultMessage — receive_response() would drop them.
-
-        Dynamic idle timeout keyed to stop_reason:
-          - tool_use  → 120 s  (a long-running Bash/Read/Write may gap)
-          - end_turn  →   5 s  (turn finished; only trailing messages left)
-          - (initial) →  30 s  (waiting for the first response)
-        This prevents prematurely ending the stream while the model is
-        still iterating on tools (e.g. generating Excel files).
+        Uses receive_messages() so sub-agent results (Task tool) are
+        received after the initial ResultMessage.  No idle timeout —
+        like Claude Code CLI, we trust the SDK's own max_turns and
+        HTTP-level timeouts to prevent infinite hangs.
         """
         if not self._client:
             raise AgentError("Agent not connected. Use 'async with Agent(cfg) as ...'")
         await self._client.query(prompt)
 
-        import asyncio as _asyncio
-
-        msg_iter = self._client.receive_messages()
-        idle_secs: float = 30.0  # initial idle timeout
-        while True:
-            try:
-                msg = await _asyncio.wait_for(
-                    msg_iter.__anext__(), timeout=idle_secs,
-                )
-            except StopAsyncIteration:
-                return
-            except _asyncio.TimeoutError:
-                # No messages for idle_secs — conversation is done
-                return
+        async for msg in self._client.receive_messages():
             if isinstance(msg, ResultMessage) and msg.is_error:
                 raise AgentError(f"Agent error: {msg.result or msg.subtype}")
             yield msg
-            # Dynamic timeout: while the model is still calling tools,
-            # give it a long grace period.  Once the turn ends (end_turn
-            # or a success ResultMessage), shorten to catch only trailing
-            # messages before returning.
-            stop_reason = getattr(msg, "stop_reason", None)
-            if stop_reason == "tool_use":
-                idle_secs = 120.0
-            elif stop_reason == "end_turn":
-                idle_secs = 60.0
-            elif isinstance(msg, ResultMessage) and msg.subtype == "success":
-                idle_secs = 5.0
 
     async def context_usage(self) -> ContextUsageResponse:
         """Return current context usage statistics."""

@@ -179,10 +179,14 @@ def step_deploy() -> int:
     else:
         print(f"  WARNING: Tauri exe not found at {tauri_src} — skipping")
 
-    # Copy .env if present
+    # Copy .env if present AND not already at destination (preserve user config)
     if env_src.exists():
-        shutil.copy2(env_src, INSTALL_DIR / ".env")
-        print(f"  OK: .env")
+        env_dst = INSTALL_DIR / ".env"
+        if not env_dst.exists():
+            shutil.copy2(env_src, env_dst)
+            print(f"  OK: .env")
+        else:
+            print(f"  SKIP: .env (already exists, preserving user config)")
 
     # Copy skills/ (sync latest skill files to user-editable directory)
     skills_src = PROJECT_ROOT / ".claude" / "skills"
@@ -213,16 +217,19 @@ def step_deploy() -> int:
     elif memory_dst.exists():
         print(f"  SKIP: .memory/ (already exists, preserving user data)")
 
-    # Update VSCode backendPath
+    # Update VSCode backendPath (only if it already exists — never inject)
     vscode_settings = Path.home() / "AppData" / "Roaming" / "Code" / "User" / "settings.json"
     if vscode_settings.exists():
         try:
             raw = vscode_settings.read_text(encoding="utf-8-sig")
             s = json.loads(raw)
-            s.setdefault("yourAgent", {})["backendPath"] = str(INSTALL_DIR / "AgentGrap.exe")
-            vscode_settings.write_text(json.dumps(s, indent=4, ensure_ascii=False),
-                                       encoding="utf-8-sig")
-            print(f"  OK: VSCode backendPath updated")
+            if s.get("yourAgent", {}).get("backendPath"):
+                s["yourAgent"]["backendPath"] = str(INSTALL_DIR / "AgentGrap.exe")
+                vscode_settings.write_text(json.dumps(s, indent=4, ensure_ascii=False),
+                                           encoding="utf-8-sig")
+                print(f"  OK: VSCode backendPath updated")
+            else:
+                print(f"  SKIP: VSCode settings (no existing backendPath)")
         except Exception as e:
             print(f"  WARNING: Could not update VSCode settings: {e}")
 

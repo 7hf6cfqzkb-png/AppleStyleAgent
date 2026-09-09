@@ -161,13 +161,12 @@ tool results, conversation history, and your responses. Manage it deliberately:
 
 
 def _collect_skill_dirs() -> list[str]:
-    """Collect skill directories from the plain ``skills/`` dir next to the exe
-    (so the user can drop their own skills into the install directory)."""
+    """Collect skill directories from the project's .claude/skills."""
     from your_agent.paths import get_project_root
 
     dirs: list[str] = []
     root = get_project_root()
-    d = root / "skills"
+    d = root / ".claude" / "skills"
     if d.is_dir():
         dirs.append(str(d.resolve()))
     return dirs

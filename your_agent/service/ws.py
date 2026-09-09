@@ -361,11 +361,12 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                     ui_msg = format_sdk_message(sdk_msg)
                     if ui_msg is None:
                         break
-                    if ui_msg.type == "assistant" and ui_msg.text:
-                        full_text += ui_msg.text
+                    if ui_msg.type in ("assistant", "thinking") and ui_msg.text:
+                        if ui_msg.type == "assistant":
+                            full_text += ui_msg.text
                         clean = _strip_questions_markers(ui_msg.text)
                         if clean:
-                            clean_msg = StreamMessage(type="assistant", text=clean)
+                            clean_msg = StreamMessage(type=ui_msg.type, text=clean)
                             await websocket.send_json(
                                 clean_msg.model_dump(exclude_none=True)
                             )
