@@ -38,6 +38,28 @@ def set_active_agent(agent: object | None) -> None:
     logger.info("set_active_agent=%s", "set" if agent is not None else "clear")
 
 
+def kill_agent_subprocess(agent: object | None) -> bool:
+    """Force-kill the claude.exe subprocess owned by *agent*.
+
+    Returns True if a process was killed, False otherwise.  Reused by
+    request_stop and by app shutdown so orphaned claude.exe children
+    don't survive an AgentGrap exit.
+    """
+    if agent is None:
+        return False
+    try:
+        client = getattr(agent, "_client", None)
+        transport = getattr(client, "_transport", None) if client else None
+        process = getattr(transport, "_process", None) if transport else None
+        if process is not None and process.returncode is None:
+            process.kill()
+            logger.info("subprocess killed")
+            return True
+    except Exception:
+        pass
+    return False
+
+
 def request_stop(session_id: str) -> None:
     _stop_flags[session_id] = True
     logger.info("stop requested session=%s", session_id)
@@ -59,14 +81,7 @@ def request_stop(session_id: str) -> None:
     # and the next prompt being serviceable. We kill the process directly
     # — synchronous, immediate — and let the agent's __aexit__ handle
     # transport cleanup (which is a no-op once the process is gone).
-    try:
-        client = getattr(agent, "_client", None)
-        transport = getattr(client, "_transport", None) if client else None
-        process = getattr(transport, "_process", None) if transport else None
-        if process is not None and process.returncode is None:
-            process.kill()
-            logger.info("subprocess killed session=%s", session_id)
-    except Exception:
+    if not kill_agent_subprocess(agent):
         # Fall back to scheduling disconnect() — slower but still correct.
         try:
             asyncio.ensure_future(agent._client.disconnect())
@@ -78,6 +93,17 @@ def is_stop_requested(session_id: str) -> bool:
     if _stop_flags.pop("__all__", False):
         return True
     return _stop_flags.pop(session_id, False)
+
+
+def clear_active_agent():
+    """Kill and clear the active agent's subprocess on app shutdown.
+
+    Prevents orphaned claude.exe children surviving an AgentGrap exit.
+    """
+    global _active_agent
+    agent = _active_agent
+    _active_agent = None
+    kill_agent_subprocess(agent)
 
 
 def clear_stop_flag(session_id: str) -> None:
