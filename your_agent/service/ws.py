@@ -843,6 +843,42 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                     asyncio.create_task(_run_stream())
                     continue
 
+                    # After the background stream finishes, drain any
+                    # queued prompts for this session before moving on.
+                    queued = _prompt_queues.pop(session_id, None)
+                    if queued:
+                        q_text = queued[0].get("text", "")
+                        _streaming_sessions.add(session_id)
+                        logger.info("dequeue prompt session=%s", session_id)
+                        try:
+                            full_text, stopped = await _drain_stream(agent, q_text, session_id)
+                            if stopped:
+                                invalidate_agent = True
+                                invalidation_reason = "stop"
+                            else:
+                                questions = _parse_questions_json(full_text)
+                                if questions is not None:
+                                    await _handle_questions(agent, questions, session_id)
+                        except Exception as e:
+                            logger.warning("dequeued stream error session=%s: %s", session_id, e)
+                        finally:
+                            _streaming_sessions.discard(session_id)
+                            try:
+                                await websocket.send_json(
+                                    StreamMessage(type="done", session_id=session_id).model_dump(exclude_none=True)
+                                )
+                            except Exception:
+                                pass
+                            if invalidate_agent:
+                                try:
+                                    await agent.__aexit__(None, None, None)
+                                except Exception:
+                                    pass
+                                agent = None
+                                agent_model = None
+                                set_active_agent(None)
+                                logger.info("agent destroy session=%s reason=%s", session_id, invalidation_reason)
+
                 elif msg_type == "stop":
                     if session_id:
                         request_stop(session_id)
