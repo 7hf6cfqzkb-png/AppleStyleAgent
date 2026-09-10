@@ -64,6 +64,23 @@ def _block_content_to_text(block) -> str:
     return ""
 
 
+def _is_agent_alive(agent) -> bool:
+    """Return True if the agent's claude.exe subprocess is still alive.
+
+    When request_stop kills the subprocess but the background
+    _run_stream hasn't cleaned up the local agent variable yet,
+    this prevents reusing a dead agent (which would crash with
+    'Cannot write to terminated process').
+    """
+    try:
+        client = getattr(agent, "_client", None)
+        transport = getattr(client, "_transport", None) if client else None
+        process = getattr(transport, "_process", None) if transport else None
+        return process is not None and process.returncode is None
+    except Exception:
+        return True  # can't tell — assume alive, let SDK handle errors
+
+
 def _parse_questions_json(text: str) -> list[dict] | None:
     """Extract a [QUESTIONS] JSON array from text.
 

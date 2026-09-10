@@ -178,40 +178,59 @@ function Copy-Backend {
     param([string]$Dest)
     if (-not (Test-Path -LiteralPath $BackendSrc)) { throw "未找到后端源目录: $BackendSrc" }
     New-Item -ItemType Directory -Path $Dest -Force | Out-Null
+
+    # Back up user-edited configs inside _internal before robocopy overwrites them
+    $presetsBak = $null; $mcpBak = $null
+    $presetsFile = Join-Path $Dest "_internal\presets\providerPresets.json"
+    $mcpFile     = Join-Path $Dest "_internal\mcp\mcpServers.json"
+    if (Test-Path -LiteralPath $presetsFile) { $presetsBak = Get-Content $presetsFile -Raw }
+    if (Test-Path -LiteralPath $mcpFile)     { $mcpBak     = Get-Content $mcpFile -Raw }
+
     # Robocopy handles long paths, spaces, and unicode reliably; /E recurse.
     $rc = & robocopy $BackendSrc $Dest /E /NFL /NDL /NJH /NJS /NC /NS /NP
     if ($LASTEXITCODE -ge 8) { throw "复制后端失败 (robocopy exit $LASTEXITCODE)" }
     if (-not (Test-Path -LiteralPath (Join-Path $Dest "AgentGrap.exe"))) { throw "复制完成但未找到 AgentGrap.exe" }
+
+    # Restore user-edited configs that robocopy just overwrote
+    if ($presetsBak) {
+        New-Item -ItemType Directory -Path (Split-Path $presetsFile) -Force | Out-Null
+        Set-Content $presetsFile $presetsBak -NoNewline
+        Write-Log ("    已保留用户配置: providerPresets.json")
+    }
+    if ($mcpBak) {
+        New-Item -ItemType Directory -Path (Split-Path $mcpFile) -Force | Out-Null
+        Set-Content $mcpFile $mcpBak -NoNewline
+        Write-Log ("    已保留用户配置: mcpServers.json")
+    }
 }
 
 function Copy-StateDirs {
     param([string]$Dest)
     # On first install, surface the entire .claude (settings.json, etc.) and
-    # .memory. On REINSTALL, .claude base is preserved (user state), but
-    # skills/ is ALWAYS overwritten so the bundled skills match the
-    # current package version.
+    # .memory. On REINSTALL, ALL user state is preserved — nothing is
+    # overwritten.  Skills are only copied on first install; users manage
+    # their own skills thereafter.
     foreach ($name in @('.claude', '.memory')) {
         $src = Join-Path $Dest "_internal\$name"
         $dst = Join-Path $Dest $name
         if (Test-Path -LiteralPath $dst) {
             # Already exists — preserve user state, skip.
             if ($name -eq '.claude') {
-                Write-Log ("    .claude 已存在，保留用户状态")
+                Write-Log ("    .claude 已存在，保留用户状态（含 skills）")
             }
         } elseif (Test-Path -LiteralPath $src) {
             & robocopy $src $dst /E /NFL /NDL /NJH /NJS /NC /NS /NP | Out-Null
             Write-Log ("    已复制 " + $name + " 到安装目录顶层")
         }
     }
-    # Copy skills/ from bundled .claude/skills to the user-editable skills/ dir
-    $skillSrc = Join-Path $Dest "_internal\.claude\skills"
-    $skillDst = Join-Path $Dest "skills"
-    if (Test-Path -LiteralPath $skillSrc) {
-        if (-not (Test-Path -LiteralPath $skillDst)) {
-            New-Item -ItemType Directory -Path $skillDst -Force | Out-Null
-        }
-        & robocopy $skillSrc $skillDst /MIR /NFL /NDL /NJH /NJS /NC /NS /NP | Out-Null
-        Write-Log ("    已更新 skills/ (覆盖旧版本)")
+    # .env — only on first install, never overwrite user's API keys
+    $envSrc = Join-Path $Dest "_internal\.env"
+    $envDst = Join-Path $Dest ".env"
+    if ((-not (Test-Path -LiteralPath $envDst)) -and (Test-Path -LiteralPath $envSrc)) {
+        Copy-Item $envSrc $envDst
+        Write-Log ("    已复制 .env 到安装目录顶层")
+    } elseif (Test-Path -LiteralPath $envDst) {
+        Write-Log ("    .env 已存在，保留用户配置")
     }
 }
 
