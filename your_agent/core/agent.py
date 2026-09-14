@@ -10,6 +10,11 @@ from claude_agent_sdk import (
     InMemorySessionStore,
     ResultMessage,
 )
+from claude_agent_sdk.types import (
+    AssistantMessage,
+    ToolResultBlock,
+    ToolUseBlock,
+)
 
 from your_agent.core.config import AgentConfig
 from your_agent.tools.registry import build_options
@@ -103,19 +108,49 @@ class Agent:
     async def stream(self, prompt: str) -> AsyncIterator[dict]:
         """Execute a prompt, yielding each message as it arrives.
 
-        Uses receive_messages() so sub-agent results (Task tool) are
-        received after the initial ResultMessage.  No idle timeout —
-        like Claude Code CLI, we trust the SDK's own max_turns and
-        HTTP-level timeouts to prevent infinite hangs.
+        Tracks sub-agent (Task tool) spawns/completions so the stream
+        only ends when ALL sub-agent work is done.  A 300 s idle
+        timeout serves as a last-resort safety net (e.g. sub-agent
+        crash / transport stall).
         """
         if not self._client:
             raise AgentError("Agent not connected. Use 'async with Agent(cfg) as ...'")
         await self._client.query(prompt)
 
-        async for msg in self._client.receive_messages():
+        import asyncio as _asyncio
+
+        msg_iter = self._client.receive_messages()
+        pending_subagents = 0
+        idle_secs: float = 300.0
+        while True:
+            try:
+                msg = await _asyncio.wait_for(
+                    msg_iter.__anext__(), timeout=idle_secs,
+                )
+            except StopAsyncIteration:
+                return
+            except _asyncio.TimeoutError:
+                return
             if isinstance(msg, ResultMessage) and msg.is_error:
                 raise AgentError(f"Agent error: {msg.result or msg.subtype}")
+
+            # Track sub-agent spawns / completions so we know when all
+            # parallel work is finished.
+            if isinstance(msg, AssistantMessage) and isinstance(msg.content, list):
+                for block in msg.content:
+                    if isinstance(block, ToolUseBlock) and block.name == "Task":
+                        pending_subagents += 1
+                        logger.debug("subagent +1 → pending=%d", pending_subagents)
+                    elif isinstance(block, ToolResultBlock):
+                        pending_subagents = max(0, pending_subagents - 1)
+                        logger.debug("subagent -1 → pending=%d", pending_subagents)
+
             yield msg
+
+            # Only return when every sub-agent has completed AND the
+            # model has delivered its final ResultMessage.
+            if isinstance(msg, ResultMessage) and msg.subtype == "success" and pending_subagents == 0:
+                return
 
     async def context_usage(self) -> ContextUsageResponse:
         """Return current context usage statistics."""
