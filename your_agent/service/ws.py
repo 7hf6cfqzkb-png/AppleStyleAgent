@@ -284,8 +284,8 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
     async def ws_chat(websocket: WebSocket):
         await websocket.accept()
         session_id = None
-        agent: Agent | None = None
-        agent_model: str | None = None  # model the live agent was built with
+        agents: dict[str, Agent] = {}          # session_id → agent (parallel sessions)
+        agent_models: dict[str, str] = {}      # session_id → model
         # auto mode: model chosen once per session (first message) so the
         # multi-turn context stays on one model / one agent.
         session_auto_model: dict[str, str] = {}
@@ -383,11 +383,12 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                             full_text += ui_msg.text
                         clean = _strip_questions_markers(ui_msg.text)
                         if clean:
-                            clean_msg = StreamMessage(type=ui_msg.type, text=clean)
+                            clean_msg = StreamMessage(type=ui_msg.type, text=clean, session_id=session_id)
                             await websocket.send_json(
                                 clean_msg.model_dump(exclude_none=True)
                             )
                     else:
+                        ui_msg.session_id = session_id
                         await websocket.send_json(
                             ui_msg.model_dump(exclude_none=True)
                         )
@@ -702,28 +703,26 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                             )
                         )
 
-                    # Create new agent when the session changes OR the
-                    # resolved model changes (thinking-mode tier switch /
-                    # auto pick) — a reused agent keeps the model it was
-                    # built with, so a model change must rebuild it.
+                    # Create / reuse agent keyed by session_id so parallel
+                    # sessions each keep their own agent alive.  Switching
+                    # sessions no longer destroys the previous agent.
+                    current_agent = agents.get(new_session_id)
+                    current_model = agent_models.get(new_session_id, "")
                     if (
-                        agent is None
-                        or new_session_id != session_id
-                        or config.anthropic_model != agent_model
-                        or not _is_agent_alive(agent)
+                        current_agent is None
+                        or config.anthropic_model != current_model
+                        or not _is_agent_alive(current_agent)
                     ):
-                        if agent is not None:
+                        # ── build or rebuild this session's agent ──
+                        if current_agent is not None:
                             try:
-                                await agent.__aexit__(None, None, None)
+                                await current_agent.__aexit__(None, None, None)
                             except Exception:
                                 pass
-                            set_active_agent(None)
+                            agents.pop(new_session_id, None)
+                            agent_models.pop(new_session_id, None)
                         # Restore session context from a previous run via
-                        # the Claude Code conversation UUID.  This avoids
-                        # re-sending the full system prompt + skills on
-                        # every session switch — ~30K tokens saved.
-                        # If resume fails (e.g. conversation state was
-                        # cleaned up), fall back to a fresh agent.
+                        # the Claude Code conversation UUID.
                         resume_uuid = await session_manager.get_resume_uuid(new_session_id)
                         if resume_uuid:
                             config.resume = resume_uuid
@@ -731,9 +730,9 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                                 "agent resume session=%s uuid=%s",
                                 new_session_id, resume_uuid,
                             )
-                        agent = Agent(config)
+                        current_agent = Agent(config)
                         try:
-                            await agent.__aenter__()
+                            await current_agent.__aenter__()
                         except Exception:
                             if resume_uuid:
                                 logger.warning(
@@ -741,59 +740,50 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                                     new_session_id, resume_uuid,
                                 )
                                 config.resume = None
-                                # Clear stale resume_uuid so we don't retry it
                                 await session_manager.set_resume_uuid(new_session_id, "")
-                                agent = Agent(config)
-                                await agent.__aenter__()
+                                current_agent = Agent(config)
+                                await current_agent.__aenter__()
                             else:
                                 raise
-                        set_active_agent(agent)
-                        agent_model = config.anthropic_model
+                        set_active_agent(current_agent)
+                        agents[new_session_id] = current_agent
+                        agent_models[new_session_id] = config.anthropic_model
                         logger.info(
                             "agent create session=%s model=%s",
                             new_session_id, config.anthropic_model,
                         )
-                    elif agent is not None:
+                    elif current_agent is not None:
                         # Model switch without session change — use set_model().
-                        # Skip in auto mode: the model was already resolved at agent
-                        # creation time.  Switching back to the raw message's model
-                        # would undo the auto pick, and the next turn would rebuild
-                        # the agent (model mismatch), dropping the session context.
                         if config.thinking_mode != "auto":
-                            if agent_model and model != agent_model:
+                            if current_model and model != current_model:
                                 try:
-                                    await agent.set_model(model)
-                                    agent_model = model
-                                    logger.info("agent set_model=%s session=%s", model, session_id)
+                                    await current_agent.set_model(model)
+                                    agent_models[new_session_id] = model
+                                    logger.info("agent set_model=%s session=%s", model, new_session_id)
                                 except Exception as e:
                                     logger.warning("set_model failed: %s", e)
-                        # API key / base URL switch — rebuild agent on next
-                        # turn (detected via config comparison at agent creation)
-                    session_id = new_session_id
 
                     # Same-session serialization: if this session is already
-                    # streaming (from another window), queue the prompt.
-                    if session_id in _streaming_sessions:
-                        _prompt_queues.setdefault(session_id, []).append(raw)
-                        await websocket.send_json(
-                            StreamMessage(
-                                type="warning",
-                                message="另一个窗口正在此会话中处理任务，请等待…",
-                                session_id=session_id,
-                            ).model_dump(exclude_none=True)
-                        )
-                        continue
-                    _streaming_sessions.add(session_id)
+                    # streaming, request a stop so the previous stream's
+                    # _drain_stream returns.  Then fall through to process
+                    # this prompt immediately.
+                    if new_session_id in _streaming_sessions:
+                        logger.info("new prompt while streaming session=%s — stopping previous stream", new_session_id)
+                        request_stop(new_session_id)
+                    _streaming_sessions.add(new_session_id)
 
-                    # Stream agent response in a background task so the
-                    # WebSocket handler can receive new messages while
-                    # long-running tools (e.g. Bash scripts) execute.
+                    # Stream agent response in a background task.
                     invalidate_agent = False
                     invalidation_reason: str | None = None
+                    _sid = new_session_id  # capture for nonlocal
+
                     async def _run_stream():
-                        nonlocal invalidate_agent, invalidation_reason, agent, agent_model
+                        nonlocal invalidate_agent, invalidation_reason
+                        _agent = agents.get(_sid)
+                        if _agent is None:
+                            return
                         try:
-                            ok = await _stream_and_forward(agent, prompt_text, session_id)
+                            ok = await _stream_and_forward(_agent, prompt_text, _sid)
                             if not ok:
                                 invalidate_agent = True
                                 invalidation_reason = "stop"
@@ -810,74 +800,37 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                             invalidation_reason = "agent_error"
                             await websocket.send_json(StreamMessage(type="error", message=str(e)).model_dump(exclude_none=True))
                         except Exception as e:
-                            if is_stop_requested(session_id):
+                            if is_stop_requested(_sid):
                                 invalidation_reason = "stop"
-                                logger.info("Stream aborted by stop for session %s: %s", session_id, e)
+                                logger.info("Stream aborted by stop for session %s: %s", _sid, e)
                             else:
                                 invalidation_reason = "exception"
-                                logger.exception("Unexpected stream error for session %s: %s", session_id, e)
+                                logger.exception("Unexpected stream error for session %s: %s", _sid, e)
                                 try:
                                     await websocket.send_json(StreamMessage(type="error", message=str(e)).model_dump(exclude_none=True))
                                 except Exception:
                                     pass
                         finally:
-                            _streaming_sessions.discard(session_id)
-                            # Send done message so frontend clears streaming state
+                            _streaming_sessions.discard(_sid)
                             try:
                                 await websocket.send_json(
-                                    StreamMessage(type="done", session_id=session_id).model_dump(exclude_none=True)
+                                    StreamMessage(type="done", session_id=_sid).model_dump(exclude_none=True)
                                 )
+                                logger.info("WS sent done session=%s", _sid)
                             except Exception:
-                                pass
+                                logger.warning("WS failed to send done session=%s", _sid, exc_info=True)
                             if invalidate_agent:
                                 try:
-                                    await agent.__aexit__(None, None, None)
+                                    await _agent.__aexit__(None, None, None)
                                 except Exception:
                                     pass
-                                agent = None
-                                agent_model = None
-                                set_active_agent(None)
-                                logger.info("agent destroy session=%s reason=%s", session_id, invalidation_reason)
-                            logger.info("stream done session=%s success=%s", session_id, not invalidate_agent)
+                                agents.pop(_sid, None)
+                                agent_models.pop(_sid, None)
+                                logger.info("agent destroy session=%s reason=%s", _sid, invalidation_reason)
+                            logger.info("stream done session=%s success=%s", _sid, not invalidate_agent)
 
                     asyncio.create_task(_run_stream())
                     continue
-
-                    # After the background stream finishes, drain any
-                    # queued prompts for this session before moving on.
-                    queued = _prompt_queues.pop(session_id, None)
-                    if queued:
-                        q_text = queued[0].get("text", "")
-                        _streaming_sessions.add(session_id)
-                        logger.info("dequeue prompt session=%s", session_id)
-                        try:
-                            full_text, stopped = await _drain_stream(agent, q_text, session_id)
-                            if stopped:
-                                invalidate_agent = True
-                                invalidation_reason = "stop"
-                            else:
-                                questions = _parse_questions_json(full_text)
-                                if questions is not None:
-                                    await _handle_questions(agent, questions, session_id)
-                        except Exception as e:
-                            logger.warning("dequeued stream error session=%s: %s", session_id, e)
-                        finally:
-                            _streaming_sessions.discard(session_id)
-                            try:
-                                await websocket.send_json(
-                                    StreamMessage(type="done", session_id=session_id).model_dump(exclude_none=True)
-                                )
-                            except Exception:
-                                pass
-                            if invalidate_agent:
-                                try:
-                                    await agent.__aexit__(None, None, None)
-                                except Exception:
-                                    pass
-                                agent = None
-                                agent_model = None
-                                set_active_agent(None)
-                                logger.info("agent destroy session=%s reason=%s", session_id, invalidation_reason)
 
                 elif msg_type == "stop":
                     if session_id:
@@ -896,12 +849,14 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
             except Exception:
                 pass
         finally:
-            if agent is not None:
+            for _sid, _agent in list(agents.items()):
                 try:
-                    await agent.__aexit__(None, None, None)
+                    await _agent.__aexit__(None, None, None)
                 except Exception:
                     pass
-                logger.info("agent destroy session=%s reason=ws_disconnect", session_id)
+                logger.info("agent destroy session=%s reason=ws_disconnect", _sid)
+            agents.clear()
+            agent_models.clear()
             set_active_agent(None)
 
     return router
