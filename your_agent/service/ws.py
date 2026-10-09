@@ -745,7 +745,7 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                                 await current_agent.__aenter__()
                             else:
                                 raise
-                        set_active_agent(current_agent)
+                        set_active_agent(new_session_id, current_agent)
                         agents[new_session_id] = current_agent
                         agent_models[new_session_id] = config.anthropic_model
                         logger.info(
@@ -771,6 +771,7 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                         logger.info("new prompt while streaming session=%s — stopping previous stream", new_session_id)
                         request_stop(new_session_id)
                     _streaming_sessions.add(new_session_id)
+                    session_id = new_session_id  # track last active session for stop/disconnect
 
                     # Stream agent response in a background task.
                     invalidate_agent = False

@@ -28,14 +28,18 @@ logger = logging.getLogger(__name__)
 # In-memory stop flags: session_id -> stop_requested
 _stop_flags: dict[str, bool] = {}
 
-# Reference to active agent for forceful disconnection on stop
-_active_agent: object | None = None
+# Reference to active agents per session for forceful disconnection on stop
+_active_agents: dict[str, object] = {}
 
 
-def set_active_agent(agent: object | None) -> None:
-    global _active_agent
-    _active_agent = agent
-    logger.info("set_active_agent=%s", "set" if agent is not None else "clear")
+def set_active_agent(session_id: str, agent: object | None) -> None:
+    global _active_agents
+    if agent is not None:
+        _active_agents[session_id] = agent
+        logger.info("set_active_agent=%s session=%s", "set", session_id)
+    else:
+        _active_agents.pop(session_id, None)
+        logger.info("set_active_agent=clear session=%s", session_id)
 
 
 def kill_agent_subprocess(agent: object | None) -> bool:
@@ -64,11 +68,7 @@ def request_stop(session_id: str) -> None:
     _stop_flags[session_id] = True
     logger.info("stop requested session=%s", session_id)
     # Force-disconnect the active agent to interrupt blocking SDK calls.
-    # Clear _active_agent synchronously so a subsequent stop in the same
-    # turn (or one arriving after the agent already self-terminated)
-    # doesn't try to disconnect an already-gone subprocess.
-    agent = _active_agent
-    set_active_agent(None)
+    agent = _active_agents.pop(session_id, None)
     if agent is None:
         return
 
@@ -96,14 +96,14 @@ def is_stop_requested(session_id: str) -> bool:
 
 
 def clear_active_agent():
-    """Kill and clear the active agent's subprocess on app shutdown.
+    """Kill and clear all active agents on app shutdown.
 
     Prevents orphaned claude.exe children surviving an AgentGrap exit.
     """
-    global _active_agent
-    agent = _active_agent
-    _active_agent = None
-    kill_agent_subprocess(agent)
+    global _active_agents
+    for agent in list(_active_agents.values()):
+        kill_agent_subprocess(agent)
+    _active_agents.clear()
 
 
 def clear_stop_flag(session_id: str) -> None:
