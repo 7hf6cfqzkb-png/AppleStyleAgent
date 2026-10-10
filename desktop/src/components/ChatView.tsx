@@ -1,6 +1,7 @@
 import { useChatStore, useSessionStore } from '../store'
 import MessageList from './MessageList'
 import InputArea from './InputArea'
+import TipsCarousel from './TipsCarousel'
 import { useGlassShine } from '../hooks/useGlassShine'
 import { useCardControls } from '../hooks/useCardControls'
 import { useLayout } from '../hooks/useLayout'
@@ -8,6 +9,7 @@ import { FolderOpen } from 'lucide-react'
 
 export default function ChatView() {
   const messages = useChatStore((s) => s.messages)
+  const streaming = useChatStore((s) => s.streaming)
   const activeSessionId = useChatStore((s) => s.activeSessionId)
   const sessionList = useSessionStore((s) => s.list)
   const shineRef = useGlassShine()
@@ -77,6 +79,9 @@ export default function ChatView() {
         </div>
       </div>
       <InputArea />
+      <div className="flex-shrink-0 h-7 flex items-center justify-center">
+        <TipsCarousel streaming={streaming} />
+      </div>
     </main>
   )
 }
