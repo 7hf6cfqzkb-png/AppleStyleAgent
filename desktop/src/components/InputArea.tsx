@@ -24,6 +24,7 @@ function handleIncomingMessage(data: Record<string, unknown>) {
   const msgSessionId = (msg.session_id as string) || state.streamingSessionId
 
   if (msg.type === 'done') {
+    console.debug('[WS] received done session=%s active=%s streaming=%s', msg.session_id, state.activeSessionId, state.streamingSessionId)
     const finishedId = (msg.session_id as string) || state.streamingSessionId
     if (finishedId && state.activeSessionId === finishedId) {
       state.saveCurrentSession()
@@ -120,7 +121,7 @@ function handleIncomingMessage(data: Record<string, unknown>) {
   if (msg.type === 'tool_call' && msg.tool === 'Write' && msg.input) {
     const fp = (msg.input as any).file_path as string | undefined
     if (fp) {
-      const sid = useChatStore.getState().activeSessionId
+      const sid = (msg.session_id as string) || useChatStore.getState().activeSessionId
       useChatStore.getState().addPreviewFile({ path: fp, name: fp.split(/[/\\]/).pop() || fp, sessionId: sid || '' })
     }
   }
@@ -349,7 +350,7 @@ export default function InputArea() {
     const hasActiveLine = Boolean(activeLine && activeLineIncluded)
     // Allow sending attachments (incl. the VSCode active file) even
     // without text; otherwise require text.
-    if ((!text && attachments.length === 0 && !hasActiveAttach && !hasActiveLine) || streamingSessionId) return
+    if (!text && attachments.length === 0 && !hasActiveAttach && !hasActiveLine) return
 
     // Don't silently drop messages when the WebSocket isn't ready —
     // tell the user so they can retry instead of wondering why nothing
