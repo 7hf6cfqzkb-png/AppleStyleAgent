@@ -22,6 +22,10 @@ function handleIncomingMessage(data: Record<string, unknown>) {
   const state = useChatStore.getState()
   const msg = data
   const msgSessionId = (msg.session_id as string) || state.streamingSessionId
+  // Diagnostic: log every incoming frame's session_id to trace routing
+  if (msg.type !== 'thinking' && msg.type !== 'done') {
+    console.debug('[WS route] type=%s msg.sid=%s fallback=%s → routed to=%s', msg.type, msg.session_id, state.streamingSessionId, msgSessionId)
+  }
 
   if (msg.type === 'done') {
     console.debug('[WS] received done session=%s active=%s streaming=%s', msg.session_id, state.activeSessionId, state.streamingSessionId)
