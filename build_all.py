@@ -163,11 +163,26 @@ def step_deploy() -> int:
     shutil.copy2(exe_src, INSTALL_DIR / "AgentGrap.exe")
     print(f"  OK: AgentGrap.exe")
 
-    # Copy _internal
+    # Copy _internal — preserve user config files across reinstalls
     dst_internal = INSTALL_DIR / "_internal"
+    # Back up user-edited configs before blowing away _internal
+    _user_backups: dict[str, bytes | None] = {}
+    for _rel in ("presets/providerPresets.json", "mcp/mcpServers.json"):
+        _p = dst_internal / _rel
+        if _p.exists():
+            _user_backups[_rel] = _p.read_bytes()
+        else:
+            _user_backups[_rel] = None
     if dst_internal.exists():
         shutil.rmtree(dst_internal)
     shutil.copytree(internal_src, dst_internal)
+    # Restore user-edited configs
+    for _rel, _data in _user_backups.items():
+        if _data is not None:
+            _p = dst_internal / _rel
+            _p.parent.mkdir(parents=True, exist_ok=True)
+            _p.write_bytes(_data)
+            print(f"  OK: _internal/{_rel} (restored user config)")
     print(f"  OK: _internal/")
 
     # Copy Tauri exe into _internal/tauri/
@@ -188,25 +203,15 @@ def step_deploy() -> int:
         else:
             print(f"  SKIP: .env (already exists, preserving user config)")
 
-    # Copy skills/ (sync latest skill files to user-editable directory)
+    # Copy .claude/skills — only on first install; preserve user's skills on reinstall
     skills_src = PROJECT_ROOT / ".claude" / "skills"
-    skills_dst = INSTALL_DIR / "skills"
+    skills_dst = INSTALL_DIR / ".claude" / "skills"
     if skills_src.exists():
         if not skills_dst.exists():
-            skills_dst.mkdir(parents=True, exist_ok=True)
-        # Copy individual skill dirs from source, preserving existing user skills
-        for entry in skills_src.iterdir():
-            if entry.is_dir():
-                dst_entry = skills_dst / entry.name
-                if dst_entry.exists():
-                    # Remove old version and replace with bundled one
-                    def _on_rm_error(func, path, exc_info):
-                        import stat
-                        os.chmod(path, stat.S_IWRITE)
-                        func(path)
-                    shutil.rmtree(dst_entry, onerror=_on_rm_error)
-                shutil.copytree(entry, dst_entry)
-        print(f"  OK: skills/")
+            shutil.copytree(skills_src, skills_dst)
+            print(f"  OK: .claude/skills/ (first run)")
+        else:
+            print(f"  SKIP: .claude/skills/ (already exists, preserving user skills)")
 
     # Copy .memory (only if not already present — preserve user's memories)
     memory_src = PROJECT_ROOT / ".memory"

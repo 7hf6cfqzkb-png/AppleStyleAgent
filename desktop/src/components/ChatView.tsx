@@ -78,10 +78,10 @@ export default function ChatView() {
           </div>
         </div>
       </div>
-      <InputArea />
       <div className="flex-shrink-0 h-7 flex items-center justify-center">
         <TipsCarousel streaming={streaming} />
       </div>
+     <InputArea />
     </main>
   )
 }
