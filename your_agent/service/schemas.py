@@ -48,11 +48,18 @@ class SessionListResponse(BaseModel):
 
 
 class SessionUpsertRequest(BaseModel):
-    """Inbound: create or update a session's metadata (title, model, workspace)."""
+    """Inbound: create or update a session's metadata (title, model, workspace).
+
+    ``expected_updated_at`` is the optional optimistic-lock guard: the client
+    sends the ``updated_at`` its edit is based on, and the backend refuses the
+    write (HTTP 409) when the stored value has since moved. Omitting it keeps
+    the previous unguarded behaviour, so older clients are unaffected.
+    """
     id: str
     title: str
     model: str
     workspace: str = ""
+    expected_updated_at: str | None = None
 
 
 class MessageResponse(BaseModel):

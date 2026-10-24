@@ -24,7 +24,15 @@ CREATE TABLE IF NOT EXISTS sessions (
     workspace   TEXT NOT NULL DEFAULT '',
     resume_uuid TEXT NOT NULL DEFAULT '',
     created_at  TEXT NOT NULL DEFAULT (datetime('now')),
-    updated_at  TEXT NOT NULL DEFAULT (datetime('now')),
+    -- `updated_at` doubles as the row's *version stamp* for the optimistic lock
+    -- in upsert_session(). It is written at millisecond resolution
+    -- ('YYYY-MM-DD HH:MM:SS.SSS') so two mutations in the same wall-clock second
+    -- stay distinguishable — at second resolution a concurrent write could reuse
+    -- the version it just replaced and defeat the lock. Legacy rows written at
+    -- second resolution remain readable and order correctly (the fraction only
+    -- extends the lowest-order field, so lexicographic comparison still matches
+    -- chronological order).
+    updated_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M:%f', 'now')),
     is_deleted  INTEGER NOT NULL DEFAULT 0
 );
 
@@ -39,7 +47,16 @@ CREATE TABLE IF NOT EXISTS messages (
     created_at  TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
-CREATE INDEX IF NOT EXISTS idx_messages_session ON messages(session_id, seq);
+-- (session_id, seq) must be UNIQUE: save_message() allocates seq per session and
+-- a duplicate seq silently corrupts message ordering on the frontend. The index
+-- is what turns a same-seq race into a loud IntegrityError instead of silent
+-- corruption. Created AFTER the legacy non-unique idx_messages_session existed
+-- (see the migration below) — CREATE UNIQUE INDEX would silently no-op on legacy
+-- DBs if it reused that name, so a distinct name is used.
+CREATE UNIQUE INDEX IF NOT EXISTS uq_messages_session_seq ON messages(session_id, seq);
+-- Migration: drop the legacy non-unique index it supersedes (idempotent; an
+-- index holds no user data and the UNIQUE one above covers the same columns).
+DROP INDEX IF EXISTS idx_messages_session;
 
 CREATE TABLE IF NOT EXISTS app_state (
     key   TEXT PRIMARY KEY,
@@ -62,6 +79,22 @@ CREATE INDEX IF NOT EXISTS idx_token_usage_created ON token_usage(created_at);
 """
 
 MAX_TITLE_LENGTH = 200
+
+
+class SessionConflictError(RuntimeError):
+    """Raised by :meth:`SessionManager.upsert_session` when an optimistic-lock
+    guarded write finds that the stored ``updated_at`` no longer matches the
+    version the caller based its edit on — i.e. another writer advanced the row
+    after the caller read it. **Nothing is written** when this is raised."""
+
+    def __init__(self, session_id: str, expected: str, actual: str) -> None:
+        super().__init__(
+            f"session {session_id} was modified concurrently "
+            f"(expected updated_at={expected!r}, actual={actual!r})"
+        )
+        self.session_id = session_id
+        self.expected_updated_at = expected
+        self.actual_updated_at = actual
 
 
 def _local_day_start_utc(days_back: int = 0) -> str:
@@ -149,20 +182,99 @@ class SessionManager:
         await db.commit()
         return sid
 
-    async def upsert_session(self, session_id: str, title: str, model: str, workspace: str = "") -> None:
+    async def upsert_session(
+        self,
+        session_id: str,
+        title: str,
+        model: str,
+        workspace: str = "",
+        expected_updated_at: str | None = None,
+    ) -> None:
         """Insert or update a session row. Used by the desktop UI to persist
         session metadata when a new chat is created locally, so the sidebar
-        list survives reloads."""
+        list survives reloads.
+
+        ``expected_updated_at`` is an **optimistic-lock** guard against the
+        "last writer wins with a stale local copy" race. Two windows editing the
+        same session used to silently clobber each other (the rename is swallowed,
+        the model selection reverts) because the whole row was overwritten with
+        no version check.
+
+        * ``None`` (default) — unguarded full upsert, identical to the previous
+          behaviour. Used by the create-new-local-session path, which has no
+          prior version to guard against.
+        * a timestamp string — the caller's known ``updated_at``. The write is
+          applied only while the stored ``updated_at`` still matches it.
+          Otherwise :class:`SessionConflictError` is raised and **nothing is
+          written**; the caller re-reads, retries once, and if the conflict
+          persists rolls back its optimistic UI update and tells the user.
+
+        ``updated_at`` ownership rule (2.4): the column is the row's *version
+        counter*. Every metadata mutation advances it to
+        ``strftime('%Y-%m-%d %H:%M:%f','now')`` — UTC, millisecond resolution —
+        namely this method, plus :meth:`rename`, :meth:`set_model`,
+        :meth:`soft_delete` and :meth:`save_message` (which touches the row so
+        the sidebar re-sorts). The guarded branch above advances it *strictly*,
+        so a version value can never be reused by the write that supersedes it.
+        Readers must treat a changed ``updated_at`` as "someone else wrote to
+        this row since I read it" and re-read before a guarded write.
+        """
         try:
             db = await self._ensure_db()
             trimmed_title = (title or "New Chat")[:MAX_TITLE_LENGTH]
-            await db.execute(
-                "INSERT INTO sessions (id, title, model, workspace) VALUES (?, ?, ?, ?) "
-                "ON CONFLICT(id) DO UPDATE SET "
-                "title=excluded.title, model=excluded.model, workspace=excluded.workspace, updated_at=datetime('now')",
-                (session_id, trimmed_title, model, workspace),
-            )
+            if expected_updated_at is None:
+                await db.execute(
+                    "INSERT INTO sessions (id, title, model, workspace) VALUES (?, ?, ?, ?) "
+                    "ON CONFLICT(id) DO UPDATE SET "
+                    "title=excluded.title, model=excluded.model, workspace=excluded.workspace, "
+                    "updated_at=strftime('%Y-%m-%d %H:%M:%f','now')",
+                    (session_id, trimmed_title, model, workspace),
+                )
+            else:
+                cur = await db.execute(
+                    "UPDATE sessions SET title = ?, model = ?, workspace = ?, "
+                    # Version bump must be *strictly* greater than the version it
+                    # replaces, otherwise two writes landing in the same
+                    # millisecond would leave the row with an identical stamp and
+                    # a second stale writer could still match it. Use now when
+                    # that is already newer, else nudge the old stamp by 1 ms.
+                    "updated_at = CASE "
+                    "  WHEN strftime('%Y-%m-%d %H:%M:%f','now') > updated_at "
+                    "    THEN strftime('%Y-%m-%d %H:%M:%f','now') "
+                    "  ELSE strftime('%Y-%m-%d %H:%M:%f', updated_at, '+0.001 seconds') "
+                    "END "
+                    "WHERE id = ? AND updated_at = ?",
+                    (trimmed_title, model, workspace, session_id, expected_updated_at),
+                )
+                if cur.rowcount == 0:
+                    row = await db.execute(
+                        "SELECT updated_at FROM sessions WHERE id = ?",
+                        (session_id,),
+                    )
+                    existing = await row.fetchone()
+                    if existing is not None:
+                        # Row exists but its version moved on → genuine conflict.
+                        # Roll back the (empty) transaction and write nothing.
+                        await db.rollback()
+                        raise SessionConflictError(
+                            session_id, expected_updated_at, existing["updated_at"]
+                        )
+                    # Row does not exist yet: a fresh local session has no
+                    # version to conflict with, so create it.
+                    await db.execute(
+                        "INSERT INTO sessions (id, title, model, workspace, updated_at) "
+                        "VALUES (?, ?, ?, ?, strftime('%Y-%m-%d %H:%M:%f','now'))",
+                        (session_id, trimmed_title, model, workspace),
+                    )
             await db.commit()
+        except SessionConflictError:
+            # Expected outcome of the lock, not a DB fault — no exc_info noise.
+            logger.info(
+                "upsert_session conflict session=%s expected=%s",
+                session_id,
+                expected_updated_at,
+            )
+            raise
         except Exception:
             logger.exception("DB op upsert_session failed session=%s", session_id)
             raise
@@ -192,25 +304,30 @@ class SessionManager:
         content: str,
         meta: dict | None = None,
     ) -> None:
-        """Append a message to a session. seq auto-increments per session."""
+        """Append a message to a session. seq auto-increments per session.
+
+        seq is allocated *inside* the INSERT (``INSERT ... SELECT MAX(seq)+1``)
+        rather than by a preceding ``SELECT``. The old two-statement read-modify-
+        write had an await yield point between the read and the write: aiosqlite
+        serialises SQL *execution* on its single worker, but it does not make the
+        application-level read-then-write atomic, so two concurrent writers could
+        both read the same MAX(seq) and compute the same next seq. Folding the
+        allocation into the single INSERT removes the window entirely, and the
+        UNIQUE index on (session_id, seq) makes any residual duplicate fail
+        loudly (``IntegrityError``) instead of being silently stored.
+        """
         try:
             db = await self._ensure_db()
-            # Get next seq for this session
-            row = await db.execute(
-                "SELECT COALESCE(MAX(seq), 0) + 1 AS next_seq "
-                "FROM messages WHERE session_id = ?",
-                (session_id,),
-            )
-            next_row = await row.fetchone()
-            next_seq = next_row["next_seq"] if next_row else 1
             meta_json = json.dumps(meta) if meta else None
             await db.execute(
                 "INSERT INTO messages (session_id, seq, role, type, content, meta) "
-                "VALUES (?, ?, ?, ?, ?, ?)",
-                (session_id, next_seq, role, type, content, meta_json),
+                "SELECT ?, COALESCE(MAX(seq), 0) + 1, ?, ?, ?, ? "
+                "FROM messages WHERE session_id = ?",
+                (session_id, role, type, content, meta_json, session_id),
             )
             await db.execute(
-                "UPDATE sessions SET updated_at = datetime('now') WHERE id = ?",
+                "UPDATE sessions SET updated_at = strftime('%Y-%m-%d %H:%M:%f','now') "
+                "WHERE id = ?",
                 (session_id,),
             )
             await db.commit()
@@ -309,7 +426,8 @@ class SessionManager:
         try:
             db = await self._ensure_db()
             await db.execute(
-                "UPDATE sessions SET is_deleted = 1, updated_at = datetime('now') WHERE id = ?",
+                "UPDATE sessions SET is_deleted = 1, "
+                "updated_at = strftime('%Y-%m-%d %H:%M:%f','now') WHERE id = ?",
                 (session_id,),
             )
             await db.commit()
@@ -354,7 +472,8 @@ class SessionManager:
     async def rename(self, session_id: str, title: str) -> None:
         db = await self._ensure_db()
         await db.execute(
-            "UPDATE sessions SET title = ?, updated_at = datetime('now') WHERE id = ?",
+            "UPDATE sessions SET title = ?, "
+            "updated_at = strftime('%Y-%m-%d %H:%M:%f','now') WHERE id = ?",
             ((title or "Untitled")[:MAX_TITLE_LENGTH], session_id),
         )
         await db.commit()
@@ -362,7 +481,8 @@ class SessionManager:
     async def set_model(self, session_id: str, model: str) -> None:
         db = await self._ensure_db()
         await db.execute(
-            "UPDATE sessions SET model = ?, updated_at = datetime('now') WHERE id = ?",
+            "UPDATE sessions SET model = ?, "
+            "updated_at = strftime('%Y-%m-%d %H:%M:%f','now') WHERE id = ?",
             (model, session_id),
         )
         await db.commit()
