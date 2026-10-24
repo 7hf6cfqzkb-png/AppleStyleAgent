@@ -29,6 +29,7 @@ from your_agent.core.config import AgentConfig
 from your_agent.tools.registry import auto_select_model
 from your_agent.service.models_router import (
     broadcast_ws_json,
+    clear_active_agent,
     clear_stop_flag,
     is_stop_requested,
     register_ws_connection,
@@ -40,6 +41,13 @@ from your_agent.service.schemas import StreamMessage
 from your_agent.service.session_manager import SessionManager
 
 logger = logging.getLogger(__name__)
+
+# Handles for in-flight auto-title tasks, keyed by session_id. Deliberately
+# module-level (not per-connection): two windows racing on the *same*
+# session's first message would otherwise each spawn a summarizer and the two
+# would fight over the same title row. Entries are dropped when the task
+# finishes so the table can't grow without bound.
+_title_tasks: dict[str, "asyncio.Task"] = {}
 
 # Type alias for any SDK message the stream can produce
 SdkMessage = (
@@ -378,13 +386,32 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                 if isinstance(sdk_msg, ResultMessage) and sdk_msg.usage:
                     try:
                         u = sdk_msg.usage
+                        # ResultMessage exposes NO per-message model field —
+                        # the SDK reports per-model totals in `model_usage`, a
+                        # {model_id: ModelUsage} map. The previous code read a
+                        # non-existent attribute through a getattr default,
+                        # which silently swallowed the miss into "" for every
+                        # row (DB: 0/251 non-empty), so take the ids from the
+                        # keys instead.
+                        model_usage = getattr(sdk_msg, "model_usage", None)
+                        model = (
+                            ", ".join(str(k) for k in model_usage.keys() if k)
+                            if model_usage
+                            else ""
+                        )
+                        if not model:
+                            logger.warning(
+                                "No model_usage on ResultMessage (session %s) — "
+                                "token_usage.model recorded blank",
+                                session_id,
+                            )
                         await session_manager.save_token_usage(
                             session_id,
                             input_tokens=u.get("input_tokens", 0),
                             output_tokens=u.get("output_tokens", 0),
                             cache_read_tokens=u.get("cache_read_input_tokens", 0),
                             cache_write_tokens=u.get("cache_creation_input_tokens", 0),
-                            model=getattr(sdk_msg, "model", "") or "",
+                            model=model,
                         )
                         # Send live token usage to frontend
                         stats = await session_manager.get_token_stats(session_id)
@@ -458,7 +485,11 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
             # [QUESTIONS] instruction is in the system prompt (registry.py);
             # only inject context-pressure warning if one was stored.
             augmented_prompt = prompt_text
-            stored_warning = _session_warnings.pop(new_session_id, None)
+            # NB: `session_id` (this stream's own parameter), NOT the outer
+            # loop's `new_session_id`. Reading the loop variable here stole
+            # another session's context-pressure warning (or lost our own)
+            # whenever two sessions streamed concurrently.
+            stored_warning = _session_warnings.pop(session_id, None)
             if stored_warning:
                 augmented_prompt = (
                     f"[System] {stored_warning} "
@@ -727,13 +758,48 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                         new_session_id, "user", "text", prompt_text
                     )
 
-                    if prior_user_count == 0:
-                        asyncio.create_task(
+                    # Claim the title slot *before* spawning: there is no
+                    # await between the membership test and the insert, so in
+                    # asyncio's single-threaded model the "decide + create"
+                    # pair is atomic, and a second (re)entrant — same window
+                    # or another one — sees the claim and skips.
+                    if prior_user_count == 0 and new_session_id not in _title_tasks:
+                        _title_task = asyncio.create_task(
                             _auto_title(
                                 session_manager, websocket, new_session_id,
                                 prompt_text, config,
                             )
                         )
+                        _title_tasks[new_session_id] = _title_task
+                        _title_task.add_done_callback(
+                            # Bind the id as a default arg — a bare closure
+                            # would late-bind new_session_id to whatever the
+                            # outer loop runs next and evict the wrong entry.
+                            lambda _t, _sid=new_session_id: _title_tasks.pop(_sid, None)
+                        )
+
+                    # Same-session serialization (F-2, stop-the-bleeding): a
+                    # prompt that lands while this session is already
+                    # streaming is *refused*, never killed. Interrupting the
+                    # previous stream threw away work the user had already
+                    # paid for (prod log: "new prompt while streaming" x13).
+                    # A real queue belongs to the SessionRuntime work, not
+                    # this round; the frontend surfaces the refusal (P3).
+                    #
+                    # The guard must sit BEFORE the build/reuse block below:
+                    # that block may `__aexit__` the session's current agent
+                    # (rebuild path) and would then tear down the very stream
+                    # we are trying not to kill. The prompt is still persisted
+                    # above so the user's text survives a reload.
+                    if new_session_id in _streaming_sessions:
+                        logger.info(
+                            "new prompt while streaming session=%s — rejecting with busy",
+                            new_session_id,
+                        )
+                        await websocket.send_json(
+                            {"type": "busy", "session_id": new_session_id}
+                        )
+                        continue
 
                     # Create / reuse agent keyed by session_id so parallel
                     # sessions each keep their own agent alive.  Switching
@@ -811,13 +877,10 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                                 except Exception as e:
                                     logger.warning("set_model failed: %s", e)
 
-                    # Same-session serialization: if this session is already
-                    # streaming, request a stop so the previous stream's
-                    # _drain_stream returns.  Then fall through to process
-                    # this prompt immediately.
-                    if new_session_id in _streaming_sessions:
-                        logger.info("new prompt while streaming session=%s — stopping previous stream", new_session_id)
-                        request_stop(new_session_id)
+                    # Claimed here, not next to the busy guard above: an
+                    # exception while building the agent must not leave the
+                    # session marked as streaming forever (it would then be
+                    # refused as busy for the rest of the connection's life).
                     _streaming_sessions.add(new_session_id)
                     await broadcast_ws_json(
                         {"type": "status", "session_id": new_session_id, "running": True}
@@ -825,17 +888,21 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                     session_id = new_session_id  # track last active session for stop/disconnect
 
                     # Stream agent response in a background task.
-                    invalidate_agent = False
-                    invalidation_reason: str | None = None
-                    _sid = new_session_id  # capture for nonlocal
-
-                    async def _run_stream():
-                        nonlocal invalidate_agent, invalidation_reason
-                        _agent = agents.get(_sid)
+                    # NB: invalidate_agent / invalidation_reason are *locals*
+                    # of _run_stream, NOT outer cells shared through nonlocal.
+                    # One _run_stream task per prompt runs concurrently with
+                    # the others on this connection, so a shared cell let one
+                    # stream's stop verdict decide a *different* session's
+                    # teardown — and, since 2.2 deregistered that innocent
+                    # session from _active_agents as well.
+                    async def _run_stream(session_id: str, prompt_text: str):
+                        invalidate_agent = False
+                        invalidation_reason: str | None = None
+                        _agent = agents.get(session_id)
                         if _agent is None:
                             return
                         try:
-                            ok = await _stream_and_forward(_agent, prompt_text, _sid)
+                            ok = await _stream_and_forward(_agent, prompt_text, session_id)
                             if not ok:
                                 invalidate_agent = True
                                 invalidation_reason = "stop"
@@ -852,39 +919,45 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                             invalidation_reason = "agent_error"
                             await websocket.send_json(StreamMessage(type="error", message=str(e)).model_dump(exclude_none=True))
                         except Exception as e:
-                            if is_stop_requested(_sid):
+                            if is_stop_requested(session_id):
                                 invalidation_reason = "stop"
-                                logger.info("Stream aborted by stop for session %s: %s", _sid, e)
+                                logger.info("Stream aborted by stop for session %s: %s", session_id, e)
                             else:
                                 invalidation_reason = "exception"
-                                logger.exception("Unexpected stream error for session %s: %s", _sid, e)
+                                logger.exception("Unexpected stream error for session %s: %s", session_id, e)
                                 try:
                                     await websocket.send_json(StreamMessage(type="error", message=str(e)).model_dump(exclude_none=True))
                                 except Exception:
                                     pass
                         finally:
-                            _streaming_sessions.discard(_sid)
+                            _streaming_sessions.discard(session_id)
                             await broadcast_ws_json(
-                                {"type": "status", "session_id": _sid, "running": False}
+                                {"type": "status", "session_id": session_id, "running": False}
                             )
                             try:
                                 await websocket.send_json(
-                                    StreamMessage(type="done", session_id=_sid).model_dump(exclude_none=True)
+                                    StreamMessage(type="done", session_id=session_id).model_dump(exclude_none=True)
                                 )
-                                logger.info("WS sent done session=%s", _sid)
+                                logger.info("WS sent done session=%s", session_id)
                             except Exception:
-                                logger.warning("WS failed to send done session=%s", _sid, exc_info=True)
+                                logger.warning("WS failed to send done session=%s", session_id, exc_info=True)
                             if invalidate_agent:
                                 try:
                                     await _agent.__aexit__(None, None, None)
                                 except Exception:
                                     pass
-                                agents.pop(_sid, None)
-                                agent_models.pop(_sid, None)
-                                logger.info("agent destroy session=%s reason=%s", _sid, invalidation_reason)
-                            logger.info("stream done session=%s success=%s", _sid, not invalidate_agent)
+                                agents.pop(session_id, None)
+                                agent_models.pop(session_id, None)
+                                # Keep _active_agents in step with the agent
+                                # registry: the stop path no longer pops from
+                                # it (2.2), so a finished agent must be removed
+                                # here or the process-global table only ever
+                                # grows (the F-3 residue).
+                                set_active_agent(session_id, None)
+                                logger.info("agent destroy session=%s reason=%s", session_id, invalidation_reason)
+                            logger.info("stream done session=%s success=%s", session_id, not invalidate_agent)
 
-                    asyncio.create_task(_run_stream())
+                    asyncio.create_task(_run_stream(new_session_id, prompt_text))
                     continue
 
                 elif msg_type == "stop":
@@ -914,6 +987,12 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
             agents.clear()
             agent_models.clear()
             agent_creds.clear()
-            set_active_agent(None)
+            # F-3: the previous single-argument call to the active-agent
+            # setter bound None to session_id and left the required agent
+            # positional unfilled → TypeError on every disconnect (prod log
+            # x21), so the process-global _active_agents table only ever grew.
+            # On a connection teardown we want exactly this function's
+            # semantics: kill every agent and empty the table.
+            clear_active_agent()
 
     return router

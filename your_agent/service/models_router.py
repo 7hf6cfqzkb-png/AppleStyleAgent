@@ -21,7 +21,7 @@ from your_agent.service.schemas import (
     SkillItem,
     SkillListResponse,
 )
-from your_agent.service.session_manager import SessionManager
+from your_agent.service.session_manager import SessionConflictError, SessionManager
 
 logger = logging.getLogger(__name__)
 
@@ -45,17 +45,34 @@ def unregister_ws_connection(ws) -> None:
     _ws_connections.discard(ws)
 
 
+# Per-socket send budget for broadcast_ws_json. A client whose TCP receive
+# window is full (backpressure) must never stall the fan-out for every other
+# window: the fan-out also runs inside _run_stream's finally, so a hang here
+# delays the `done` frame of the originating session too.
+_WS_SEND_TIMEOUT = 2.0
+
+
 async def broadcast_ws_json(data: dict) -> None:
     """Send *data* to every connected WebSocket. Best-effort — a dead socket
-    is dropped silently; it will be pruned on its own disconnect."""
+    is dropped silently; it will be pruned on its own disconnect.
+
+    Each send is bounded by ``_WS_SEND_TIMEOUT``. A socket that blows the
+    budget is discarded from the registry and the fan-out *continues* to the
+    remaining sockets instead of blocking on the slow one."""
     for ws in list(_ws_connections):
         try:
-            await ws.send_json(data)
+            await asyncio.wait_for(ws.send_json(data), timeout=_WS_SEND_TIMEOUT)
+        except asyncio.TimeoutError:
+            logger.warning(
+                "broadcast: dropping slow ws connection (no send within %.1fs)",
+                _WS_SEND_TIMEOUT,
+            )
+            _ws_connections.discard(ws)
         except Exception:
             pass
 
 
-def set_active_agent(session_id: str, agent: object | None) -> None:
+def set_active_agent(session_id: str, agent: object | None = None) -> None:
     global _active_agents
     if agent is not None:
         _active_agents[session_id] = agent
@@ -78,7 +95,22 @@ def kill_agent_subprocess(agent: object | None) -> bool:
         client = getattr(agent, "_client", None)
         transport = getattr(client, "_transport", None) if client else None
         process = getattr(transport, "_process", None) if transport else None
-        if process is not None and process.returncode is None:
+        if process is None:
+            return False
+        # Liveness check hardened: `returncode` is only refreshed when the
+        # process object is reaped, so immediately after a kill it can still
+        # read None and we would re-kill a corpse. Cross-check with poll()
+        # when the transport exposes one; fall back to returncode alone when
+        # it does not (anyio's Process has no poll()).
+        alive = process.returncode is None
+        if alive:
+            poll = getattr(process, "poll", None)
+            if callable(poll):
+                try:
+                    alive = poll() is None
+                except Exception:
+                    alive = process.returncode is None
+        if alive:
             process.kill()
             logger.info("subprocess killed")
             return True
@@ -91,7 +123,13 @@ def request_stop(session_id: str) -> None:
     _stop_flags[session_id] = True
     logger.info("stop requested session=%s", session_id)
     # Force-disconnect the active agent to interrupt blocking SDK calls.
-    agent = _active_agents.pop(session_id, None)
+    # NB: `get`, not `pop`. The registry entry is the session's *ownership*
+    # record, not a one-shot token — popping it made a second /stop for the
+    # same session silently no-op (nothing left to kill) while the agent was
+    # still running. Removal is now the job of the explicit cleanup paths:
+    # set_active_agent(sid, None) on agent teardown, clear_active_agent() on
+    # connection close / app shutdown.
+    agent = _active_agents.get(session_id, None)
     if agent is None:
         return
 
@@ -218,10 +256,37 @@ def create_rest_router(
 
     @router.post("/sessions")
     async def upsert_session(body: SessionUpsertRequest):
-        """Create or update a session's metadata (id, title, model).
+        """Create or update a session's metadata (id, title, model, workspace).
         Called by the desktop UI when a new chat is created locally, so the
-        sidebar list survives reloads. Idempotent upsert."""
-        await session_manager.upsert_session(body.id, body.title, body.model, body.workspace)
+        sidebar list survives reloads. Idempotent upsert.
+
+        Optimistic lock: when the client supplies ``expected_updated_at``, the
+        write is applied only while the stored ``updated_at`` still matches it.
+        A mismatch means a concurrent window changed the row first, which is
+        reported as **409** so the client can re-read, retry once, and then fail
+        loudly instead of silently clobbering the other window. Omitting the
+        field keeps the previous unguarded behaviour (used by the create-new-
+        local-session path)."""
+        try:
+            await session_manager.upsert_session(
+                body.id,
+                body.title,
+                body.model,
+                body.workspace,
+                body.expected_updated_at,
+            )
+        except SessionConflictError as exc:
+            # A version conflict is an expected outcome, not a server fault.
+            # Only this exception is translated; anything else must propagate.
+            raise HTTPException(
+                status_code=409,
+                detail={
+                    "error": "session_conflict",
+                    "id": exc.session_id,
+                    "expected_updated_at": exc.expected_updated_at,
+                    "actual_updated_at": exc.actual_updated_at,
+                },
+            ) from exc
         return {"status": "ok", "id": body.id}
 
     # ── Workspaces (persisted to backend, shared across all clients) ──
@@ -392,11 +457,37 @@ def create_rest_router(
 
     @router.get("/preview")
     async def preview_file(path: str = ""):
-        """Serve a local file for preview in the secondary sidebar."""
+        """Serve a local file for preview in the secondary sidebar.
+
+        SEC-2: reads are confined to the engineering root / install root. The
+        extension whitelist alone was not a boundary — it happily served
+        anything with a code-ish suffix, so ``path`` could exfiltrate
+        ``.claude/settings.json``, ``presets/providerPresets.json``,
+        ``logs/agent.log``, or files outside the project entirely
+        (``C:/Windows/win.ini``). ``resolve()`` also neutralises symlink and
+        ``..`` escapes before the containment test."""
         from pathlib import Path as _Path
         from fastapi.responses import HTMLResponse, PlainTextResponse
 
         p = _Path(path).resolve()
+        allowed_roots: list[Path] = [get_project_root().resolve()]
+        meipass = get_meipass()  # None in dev mode — tolerated
+        if meipass is not None:
+            allowed_roots.append(Path(meipass).resolve())
+
+        def _within_allowed_roots(target: Path) -> bool:
+            for root in allowed_roots:
+                try:
+                    target.relative_to(root)  # case-insensitive on win32
+                    return True
+                except ValueError:
+                    continue
+            return False
+
+        if not _within_allowed_roots(p):
+            raise HTTPException(
+                status_code=403, detail="Preview restricted to the project directory"
+            )
         if not p.exists():
             raise HTTPException(status_code=404, detail="File not found")
         suf = p.suffix.lower()
