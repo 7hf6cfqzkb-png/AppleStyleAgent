@@ -21,6 +21,11 @@ from your_agent.tools.registry import build_options
 
 logger = logging.getLogger(__name__)
 
+# Idle timeout for the streaming message iterator, used when the AgentConfig
+# does not declare one. Kept as a named constant so the effective value is
+# discoverable and is not hard-coded at the `wait_for` call site.
+_DEFAULT_STREAM_IDLE_TIMEOUT_SECS: float = 300.0
+
 
 class AgentError(Exception):
     """Base exception for Agent errors."""
@@ -32,6 +37,22 @@ class BudgetExhaustedError(AgentError):
     def __init__(self, message: str, cost_usd: float | None = None):
         super().__init__(message)
         self.cost_usd = cost_usd
+
+
+class StreamIdleTimeoutError(AgentError):
+    """Raised when the SDK message stream stalls past the idle timeout.
+
+    Lets the caller tell "the turn finished normally" apart from "the stream
+    was cut off mid-flight" — the previous silent ``return`` made a truncated
+    turn indistinguishable from a completed one.
+    """
+
+    def __init__(self, timeout_secs: float):
+        super().__init__(
+            "Agent stream idle for more than "
+            f"{timeout_secs:g}s — turn aborted, response is incomplete."
+        )
+        self.timeout_secs = timeout_secs
 
 
 class Agent:
@@ -109,9 +130,12 @@ class Agent:
         """Execute a prompt, yielding each message as it arrives.
 
         Tracks sub-agent (Task tool) spawns/completions so the stream
-        only ends when ALL sub-agent work is done.  A 300 s idle
-        timeout serves as a last-resort safety net (e.g. sub-agent
-        crash / transport stall).
+        only ends when ALL sub-agent work is done.  An idle timeout —
+        ``AgentConfig.stream_idle_timeout``, default
+        ``_DEFAULT_STREAM_IDLE_TIMEOUT_SECS`` — serves as a last-resort
+        safety net (e.g. sub-agent crash / transport stall).  On expiry it
+        logs a warning and raises :class:`StreamIdleTimeoutError` so the
+        caller can emit an error frame instead of a silent truncation.
         """
         if not self._client:
             raise AgentError("Agent not connected. Use 'async with Agent(cfg) as ...'")
@@ -121,7 +145,13 @@ class Agent:
 
         msg_iter = self._client.receive_messages()
         pending_subagents = 0
-        idle_secs: float = 300.0
+        idle_secs: float = float(
+            getattr(
+                self.config,
+                "stream_idle_timeout",
+                _DEFAULT_STREAM_IDLE_TIMEOUT_SECS,
+            )
+        )
         while True:
             try:
                 msg = await _asyncio.wait_for(
@@ -130,7 +160,16 @@ class Agent:
             except StopAsyncIteration:
                 return
             except _asyncio.TimeoutError:
-                return
+                # Never return silently here: the caller cannot otherwise tell
+                # a stalled turn from a completed one.
+                logger.warning(
+                    "Agent stream idle timeout after %.0fs "
+                    "(pending_subagents=%d) — aborting turn; downstream sees "
+                    "an error, not a normal end.",
+                    idle_secs,
+                    pending_subagents,
+                )
+                raise StreamIdleTimeoutError(idle_secs)
             if isinstance(msg, ResultMessage) and msg.is_error:
                 raise AgentError(f"Agent error: {msg.result or msg.subtype}")
 

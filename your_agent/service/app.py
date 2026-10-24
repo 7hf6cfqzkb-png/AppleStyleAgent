@@ -6,7 +6,7 @@ import sys
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
@@ -121,18 +121,46 @@ async def lifespan(app: FastAPI):
 
     # SPA frontend: mount assets + fallback LAST so they don't eat API routes
     if _frontend_dir is not None:
-        assets = _frontend_dir / "assets"
+        # Canonical, symlink-resolved root. Every request below is compared
+        # against this — resolving *both* sides keeps the prefix check correct
+        # even if the frontend dir is reached through a symlink or junction.
+        frontend_root = _frontend_dir.resolve()
+        assets = frontend_root / "assets"
         if assets.is_dir():
             app.mount("/assets", StaticFiles(directory=str(assets)), name="assets")
 
         @app.get("/{full_path:path}")
         async def spa_fallback(full_path: str):
+            # ── Path-traversal guard ───────────────────────────────────────
+            # Normalise the requested path, then require the result to still
+            # live inside the frontend root. A "does the string contain '..'"
+            # blacklist would not be enough: the ASGI server percent-decodes
+            # the URL before routing, so "/%2e%2e/%2e%2e/.env" and
+            # "/..%2f..%2f.env" both arrive here as "../../.env". Resolving
+            # first catches every encoding variant, plus symlink escapes and
+            # absolute paths that would otherwise replace the base dir.
+            try:
+                candidate = (frontend_root / full_path).resolve()
+                candidate.relative_to(frontend_root)
+            except (ValueError, OSError):
+                # Escaped the bundle (or is not a usable path at all) —
+                # never read anything outside the frontend directory.
+                raise HTTPException(status_code=404)
+
             # Serve real static files at the frontend root (grape.png,
-            # company-logo-*.png, favicon.*, etc.) before falling back to index.html.
-            candidate = _frontend_dir / full_path
+            # company-logo-*.png, favicon.*, etc.).
             if full_path and candidate.is_file():
                 return FileResponse(str(candidate))
-            index = _frontend_dir / "index.html"
+
+            # Only extensionless paths are SPA deep links. Anything that looks
+            # like a file (has a suffix) but does not exist is a genuine 404
+            # rather than a silent index.html — this keeps static assets and
+            # client-side routes on separate paths and shrinks the surface the
+            # fallback can answer.
+            if Path(full_path).suffix:
+                raise HTTPException(status_code=404)
+
+            index = frontend_root / "index.html"
             if index.exists():
                 return FileResponse(str(index))
             return {"status": "ok", "message": "Your Agent API"}
@@ -143,11 +171,31 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="Your Agent Service", version="0.1.0", lifespan=lifespan)
 
-# Allow the Tauri/Vite dev server (port 1420) and the bundled SPA (same origin)
-# to call this API cross-origin during development.
+# Cross-origin allow-list for the local frontends only. The previous wildcard
+# ("*") let *any* web page open in the same browser read this API — including
+# the SPA fallback's file responses — cross-origin. Only the desktop shells are
+# whitelisted now:
+#   * localhost / 127.0.0.1 on any port — Vite dev server (1420) and any local
+#     dev tool; the bundled SPA served by this app is same-origin anyway.
+#   * Tauri v2 webview origins ("http(s)://tauri.localhost" on Windows/Linux,
+#     "tauri://localhost" on macOS) — the packaged desktop app's fetch calls.
+#   * VSCode webview origins — the extension embeds the SPA in an
+#     "http://localhost:<port>" iframe (so those calls are same-origin); the
+#     vscode-webview scheme is kept allowed for the webview's own bridge.
+_LOCAL_ORIGIN_PATTERNS = (
+    r"http://(?:localhost|127\.0\.0\.1)(?::\d+)?",
+    r"https?://tauri\.localhost",
+    r"tauri://localhost",
+    r"vscode-webview://[0-9a-zA-Z\-]+",
+)
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=[
+        "http://localhost:1420",
+        "http://127.0.0.1:1420",
+    ],
+    allow_origin_regex="|".join(_LOCAL_ORIGIN_PATTERNS),
     allow_methods=["*"],
     allow_headers=["*"],
     allow_credentials=False,
