@@ -17,6 +17,12 @@ import ContextIndicator from './ContextIndicator'
 const WS_URL = import.meta.env.VITE_WS_URL || 'ws://localhost:8000/ws/chat'
 const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:8000'
 
+// Session that owns the currently displayed ask_user question.  The ask_user
+// frame now carries a session_id (backend P3 · 2.3) and the answer must carry
+// it back (2.6) so the backend can route it to the waiting session's queue.
+// Held module-level because the WS callback is hoisted (stale-closure guard).
+let askUserSessionId: string | null = null
+
 // These are hoisted outside the component so the WS callback never sees stale closures
 function handleIncomingMessage(data: Record<string, unknown>) {
   const state = useChatStore.getState()
@@ -49,6 +55,17 @@ function handleIncomingMessage(data: Record<string, unknown>) {
     return
   }
 
+  // Backend refused a prompt because that session is still streaming (the
+  // in-flight turn is *not* killed — P2 sends `busy` instead). Give an
+  // explicit signal so the user is never left wondering: this branch must
+  // exist, otherwise the frame falls through to the generic message branch
+  // and produces an empty junk bubble.
+  if (msg.type === 'busy') {
+    console.debug('[WS] busy session=%s — prompt refused while streaming', msg.session_id)
+    showToast('当前正在生成，请稍候或点停止', 'info')
+    return
+  }
+
   // Backend summarized the first user message into a chat title — update
   // the sidebar entry live.
   if (msg.type === 'session_title') {
@@ -75,6 +92,19 @@ function handleIncomingMessage(data: Record<string, unknown>) {
 
   if (msg.type === 'ask_user') {
     const opts = msg.options as Array<{ label: string; description: string }> | undefined
+    // Session gate (P3 · 2.5): a question belongs to exactly one session.
+    // When the user is looking at a different conversation (background
+    // session still streaming, or another window's session), popping the
+    // modal would show the wrong thread's question and route the answer
+    // into the wrong session.  An absent session_id (older backend) is
+    // tolerated and degrades to the current session.
+    const askSid = (msg.session_id as string) || ''
+    const currentSid = state.activeSessionId || state.streamingSessionId || ''
+    if (askSid && currentSid && askSid !== currentSid) {
+      console.warn('[WS] ask_user for session %s ignored — current session is %s', askSid, currentSid)
+      return
+    }
+    askUserSessionId = askSid || currentSid || null
     console.debug('[WS] ask_user received:', msg.question, 'options:', opts?.length)
     state.setAskUserData({
       question: (msg.question as string) || '',
@@ -507,11 +537,17 @@ export default function InputArea() {
     setStreamingSession(null)
     // Dismiss any open AskUser modal so the UI doesn't appear stuck
     useChatStore.getState().setAskUserData(null)
+    askUserSessionId = null
   }, [send, setStreaming, setStreamingSession, activeSessionId, streamingSessionId])
 
   const handleAskUserAnswer = useCallback((selected: string[]) => {
-    console.debug('[WS] send ask_user_response:', selected)
-    sendRef.current({ type: 'ask_user_response', selected })
+    console.debug('[WS] send ask_user_response:', selected, 'session:', askUserSessionId)
+    // Carry the session_id back (P3 · 2.6) so the backend routes the answer
+    // to the queue of the session that asked.  Without it the backend can
+    // only fall back to the last-active session, which is wrong whenever the
+    // question came from a background session.
+    sendRef.current({ type: 'ask_user_response', selected, session_id: askUserSessionId })
+    askUserSessionId = null
     setAskUserData(null)
   }, [setAskUserData])
 

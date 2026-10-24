@@ -334,25 +334,67 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
         # Track active streams for same-session serialization
         _streaming_sessions: set[str] = set()
         _prompt_queues: dict[str, list[dict]] = {}
+        # Pending ask_user waiters, keyed by session_id. This connection has
+        # exactly ONE socket reader — the ``async for ... iter_json()`` in the
+        # main loop below. The question path used to spin up a SECOND reader
+        # (its own direct socket wait) on the same ASGI receive queue; the
+        # long-lived main loop always won the race, so the user's answer was
+        # consumed by the loop and the asker timed out (prod: 5 asked / 0
+        # answered). The loop now routes ``ask_user_response`` frames into the
+        # session's queue and the asker awaits that queue instead.
+        _ask_queues: dict[str, asyncio.Queue] = {}
+
+        def _wake_ask_waiters(session_id: str | None = None) -> None:
+            """Push a ``None`` sentinel so a pending ask_user waiter returns
+            immediately instead of hanging until its 300 s deadline.
+
+            Called when the turn is aborted (WS ``stop``) and when the
+            connection tears down — the two cases where the answer will never
+            arrive. Passing no session_id wakes every waiter on this connection.
+            """
+            if session_id is None:
+                for _q in list(_ask_queues.values()):
+                    _q.put_nowait(None)
+            else:
+                _q = _ask_queues.get(session_id)
+                if _q is not None:
+                    _q.put_nowait(None)
 
         async def _send_ask_user_and_wait(parsed: dict, session_id: str) -> dict | None:
             """Send ask_user to client and wait for response. Returns selected answers or None.
 
-            Polls with 1 s timeouts so ``is_stop_requested`` is checked regularly;
-            a stop flag or a WS ``stop`` message both return ``None`` to cancel the turn."""
+            The answer is delivered by the main loop's ``ask_user_response``
+            branch; this coroutine never reads the socket itself. The 1 s wait
+            timeout keeps ``is_stop_requested`` polling; a WS ``stop`` / a
+            ``None`` sentinel both wake the waiter early and return ``None``.
+            """
+            queue: asyncio.Queue = asyncio.Queue()
+            _ask_queues[session_id] = queue
             logger.info("ASK_USER sent: question=%r options=%d multi=%s",
                         parsed.get("question"), len(parsed.get("options", [])),
                         parsed.get("multi_select"))
-            await websocket.send_json({
-                "type": "ask_user",
-                "question": parsed["question"],
-                "options": parsed["options"],
-                "multi_select": parsed.get("multi_select", False),
-            })
-            deadline = time.monotonic() + 300.0
-            while time.monotonic() < deadline:
-                try:
-                    resp = await asyncio.wait_for(websocket.receive_json(), timeout=1.0)
+            try:
+                await websocket.send_json({
+                    "type": "ask_user",
+                    "session_id": session_id,
+                    "question": parsed["question"],
+                    "options": parsed["options"],
+                    "multi_select": parsed.get("multi_select", False),
+                })
+                deadline = time.monotonic() + 300.0
+                while time.monotonic() < deadline:
+                    try:
+                        resp = await asyncio.wait_for(queue.get(), timeout=1.0)
+                    except asyncio.TimeoutError:
+                        if is_stop_requested(session_id):
+                            logger.info("ASK_USER: stop requested while waiting for response")
+                            return None
+                        continue
+                    if resp is None:
+                        # Sentinel from _wake_ask_waiters: the turn was
+                        # aborted or the connection died — no answer is coming.
+                        logger.info("ASK_USER: waiter woken with no answer (session %s)", session_id)
+                        return None
                     if resp.get("type") == "ask_user_response":
                         selected = resp.get("selected", [])
                         logger.info("ASK_USER response: selected=%s", selected)
@@ -362,19 +404,25 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                         return None
                     logger.warning("ASK_USER: unexpected message type=%s", resp.get("type"))
                     return None
-                except asyncio.TimeoutError:
-                    if is_stop_requested(session_id):
-                        logger.info("ASK_USER: stop requested while waiting for response")
-                        return None
-            logger.warning("ASK_USER: timed out waiting for response")
-            return None
+                logger.warning("ASK_USER: timed out waiting for response")
+                return None
+            finally:
+                # Drop the registration only if it is still ours — a later
+                # turn on the same session may already have replaced it.
+                if _ask_queues.get(session_id) is queue:
+                    _ask_queues.pop(session_id, None)
 
-        async def _drain_stream(agent: Agent, prompt: str, session_id: str) -> tuple[str, bool]:
+        async def _drain_stream(agent: Agent, prompt: str, session_id: str,
+                                turn: dict | None = None) -> tuple[str, bool]:
             """Stream *prompt* through *agent* to completion.
 
             Forwards every message to the WebSocket client and persists to the
             session store.  [QUESTIONS] blocks are stripped from what the user
             sees but the raw text is accumulated in the return value.
+
+            ``turn`` is the per-turn bookkeeping dict owned by ``_run_stream``
+            (see 2.8): an ``error`` frame emitted here is terminal, so the
+            caller must not also emit a ``done`` for the same turn.
 
             Returns ``(accumulated_text, was_stopped)``.
             """
@@ -451,6 +499,11 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                         await websocket.send_json(
                             ui_msg.model_dump(exclude_none=True)
                         )
+                        if ui_msg.type == "error" and turn is not None:
+                            # 2.8: an `error` frame is a terminal frame. Record
+                            # it so _run_stream's finally does not append a
+                            # second terminal frame (`done`) to this turn.
+                            turn["error_sent"] = True
                     if ui_msg.type not in ("done",):
                         db_type = "text" if ui_msg.type == "assistant" else ui_msg.type
                         await session_manager.save_message(
@@ -469,7 +522,8 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                 return full_text, True
             return full_text, False
 
-        async def _stream_and_forward(agent: Agent, prompt_text: str, session_id: str):
+        async def _stream_and_forward(agent: Agent, prompt_text: str, session_id: str,
+                                      turn: dict | None = None):
             """Stream agent response, collecting any [QUESTIONS] upfront.
 
             1. Append a short instruction to the user prompt asking the model
@@ -498,7 +552,7 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                 )
 
             # ── Phase 1: stream, looking for [QUESTIONS] ─────────────
-            full_text, stopped = await _drain_stream(agent, augmented_prompt, session_id)
+            full_text, stopped = await _drain_stream(agent, augmented_prompt, session_id, turn)
             if stopped:
                 return False
 
@@ -567,7 +621,7 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                 sum(1 for a in answers if a["answer"] is None),
                 session_id,
             )
-            _, stopped = await _drain_stream(agent, continuation_prompt, session_id)
+            _, stopped = await _drain_stream(agent, continuation_prompt, session_id, turn)
             return not stopped
 
         try:
@@ -898,16 +952,24 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                     async def _run_stream(session_id: str, prompt_text: str):
                         invalidate_agent = False
                         invalidation_reason: str | None = None
+                        # 2.8: per-turn terminal-frame bookkeeping. A *local*
+                        # dict (never a shared cell) so concurrent turns on
+                        # other sessions cannot read each other's verdict.
+                        # An `error` frame ends the turn; `done` must then not
+                        # follow, or a client can read a failed turn as a
+                        # normal end (and clear its error / persist a stub).
+                        turn: dict = {"error_sent": False}
                         _agent = agents.get(session_id)
                         if _agent is None:
                             return
                         try:
-                            ok = await _stream_and_forward(_agent, prompt_text, session_id)
+                            ok = await _stream_and_forward(_agent, prompt_text, session_id, turn)
                             if not ok:
                                 invalidate_agent = True
                                 invalidation_reason = "stop"
                         except BudgetExhaustedError as e:
                             invalidation_reason = "budget"
+                            turn["error_sent"] = True
                             await websocket.send_json(
                                 StreamMessage(
                                     type="error",
@@ -917,13 +979,18 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                             )
                         except AgentError as e:
                             invalidation_reason = "agent_error"
+                            turn["error_sent"] = True
                             await websocket.send_json(StreamMessage(type="error", message=str(e)).model_dump(exclude_none=True))
                         except Exception as e:
                             if is_stop_requested(session_id):
+                                # A stop is a deliberate abort, not an error:
+                                # no `error` frame is emitted, so the turn keeps
+                                # its normal terminal frame (`done`).
                                 invalidation_reason = "stop"
                                 logger.info("Stream aborted by stop for session %s: %s", session_id, e)
                             else:
                                 invalidation_reason = "exception"
+                                turn["error_sent"] = True
                                 logger.exception("Unexpected stream error for session %s: %s", session_id, e)
                                 try:
                                     await websocket.send_json(StreamMessage(type="error", message=str(e)).model_dump(exclude_none=True))
@@ -934,13 +1001,19 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                             await broadcast_ws_json(
                                 {"type": "status", "session_id": session_id, "running": False}
                             )
-                            try:
-                                await websocket.send_json(
-                                    StreamMessage(type="done", session_id=session_id).model_dump(exclude_none=True)
-                                )
-                                logger.info("WS sent done session=%s", session_id)
-                            except Exception:
-                                logger.warning("WS failed to send done session=%s", session_id, exc_info=True)
+                            if turn["error_sent"]:
+                                # 2.8: the turn already ended with an explicit
+                                # `error` frame — a `done` here would be a
+                                # *second* terminal frame. Skip it.
+                                logger.info("WS skip done session=%s reason=error_sent", session_id)
+                            else:
+                                try:
+                                    await websocket.send_json(
+                                        StreamMessage(type="done", session_id=session_id).model_dump(exclude_none=True)
+                                    )
+                                    logger.info("WS sent done session=%s", session_id)
+                                except Exception:
+                                    logger.warning("WS failed to send done session=%s", session_id, exc_info=True)
                             if invalidate_agent:
                                 try:
                                     await _agent.__aexit__(None, None, None)
@@ -963,6 +1036,32 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                 elif msg_type == "stop":
                     if session_id:
                         request_stop(session_id)
+                        # Wake a pending ask_user waiter right away — the
+                        # stop flag alone would only be noticed on the next 1 s
+                        # poll, and the user expects the modal wait to end now.
+                        _wake_ask_waiters(session_id)
+
+                elif msg_type == "ask_user_response":
+                    # Single-reader routing: this loop owns the socket, so the
+                    # answer is handed to whichever session is waiting for it.
+                    # Tolerate a missing session_id (older frontends) by
+                    # degrading to the last active session — never raise.
+                    _sid = raw.get("session_id") or session_id
+                    _queue = _ask_queues.get(_sid) if _sid else None
+                    if _queue is not None:
+                        _queue.put_nowait(raw)
+                    else:
+                        logger.warning(
+                            "ask_user_response with no waiting asker (session=%s) — ignored",
+                            _sid,
+                        )
+
+                else:
+                    # Never drop a frame silently: an unhandled type is exactly
+                    # how the ask_user answer vanished (prod: unexpected=0,
+                    # i.e. not even logged). This line is the detector for the
+                    # whole class of bug.
+                    logger.warning("Unhandled WS frame type=%s", raw.get("type"))
 
         except WebSocketDisconnect:
             logger.info("ws disconnect session=%s", session_id)
@@ -977,6 +1076,10 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
             except Exception:
                 pass
         finally:
+            # 2.4: unblock any pending ask_user waiter before tearing the
+            # agents down — otherwise it would sit until its 300 s deadline
+            # (the stream task is being abandoned, no answer can arrive).
+            _wake_ask_waiters()
             unregister_ws_connection(websocket)
             for _sid, _agent in list(agents.items()):
                 try:
