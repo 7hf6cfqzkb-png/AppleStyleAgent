@@ -103,6 +103,14 @@ class AgentConfig(BaseSettings):
     max_budget_usd: float | None = None
     max_turns: int | None = None
 
+    # ── Streaming ─────────────────────────────────────────────────────
+    # Agent.stream() 的 idle 超时（单位：秒）—— 对应 agent.py 中
+    # Agent.stream() 内的 idle_secs：SDK 消息流静默超过该时长即视为卡死，
+    # 记 warning 并抛 StreamIdleTimeoutError（不再静默 return）。
+    # 覆盖方式沿用本文件的既有约定：环境变量 AGENT_STREAM_IDLE_TIMEOUT
+    # （env_prefix="AGENT_"）或 .env 中的同名键。
+    stream_idle_timeout: float = 300.0
+
     # ── Diff ──────────────────────────────────────────────────────────
     mr_diff_max_lines: int = 2000
 

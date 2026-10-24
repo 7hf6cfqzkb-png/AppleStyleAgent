@@ -9,7 +9,7 @@ Agent Grap — 一键构建 + 部署 + 发布脚本
 
 构建链路:
     1. Sidecar 辅助进程  → desktop/src-tauri/resources/sidecar/
-    2. Tauri 桌面窗口    → desktop/src-tauri/target/release/agent-grap.exe
+    2. Tauri 桌面窗口    → desktop/src-tauri/target/release/AgentGrap.exe
     3. React 前端        → desktop/dist/
     4. Python 后端       → dist/AgentGrap/AgentGrap.exe (PyInstaller)
     5. VSCode 扩展编译   → vscode-extension/out/
@@ -118,17 +118,16 @@ def step_nsis_installer() -> int:
     if vsix_src.exists():
         shutil.copy2(vsix_src, vsix_fixed)
         print(f"  Copied {vsix_src.name} -> {vsix_fixed.name}")
-    # makensis is bundled with Tauri (not on PATH). Locate it.
-    makensis = Path.home() / "AppData" / "Local" / "tauri" / "NSIS" / "makensis.exe"
-    if not makensis.exists():
-        import shutil as _sh
-        found = _sh.which("makensis")
-        if found:
-            makensis = Path(found)
-        else:
-            print("MISSING: makensis — install NSIS or run a Tauri build once", file=sys.stderr)
-            return 1
-    return run([str(makensis), str(nsi)], cwd=VSCODE_DIR, desc="Build NSIS installer")
+    # makensis is often not in PATH — try standard NSIS install location
+    makensis = shutil.which("makensis")
+    if makensis is None:
+        nsis_dir = Path("C:/Program Files (x86)/NSIS")
+        if nsis_dir.is_dir():
+            makensis = str(nsis_dir / "makensis.exe")
+    if makensis is None or not Path(makensis).exists():
+        print("  MISSING: makensis — install NSIS from https://nsis.sourceforge.io", file=sys.stderr)
+        return 1
+    return run([makensis, str(nsi)], cwd=VSCODE_DIR, desc="Build NSIS installer")
 
 
 def step_deploy() -> int:
@@ -136,7 +135,7 @@ def step_deploy() -> int:
     src = DIST_DIR / "AgentGrap"
     exe_src = src / "AgentGrap.exe"
     internal_src = src / "_internal"
-    tauri_src = DESKTOP_DIR / "src-tauri" / "target" / "release" / "agent-grap.exe"
+    tauri_src = DESKTOP_DIR / "src-tauri" / "target" / "release" / "AgentGrap.exe"
     env_src = PROJECT_ROOT / ".env"
 
     if not exe_src.exists():
@@ -148,7 +147,7 @@ def step_deploy() -> int:
     print(f"{'='*60}")
 
     # Kill running instances
-    for name in ("AgentGrap.exe", "agent-grap.exe"):
+    for name in ("AgentGrap.exe", "AgentGrap.exe"):
         try:
             # NOTE: Python subprocess (shell=False) passes args literally to
             # taskkill.exe — use single-slash switches. Git Bash's "//F" idiom
@@ -164,40 +163,55 @@ def step_deploy() -> int:
     shutil.copy2(exe_src, INSTALL_DIR / "AgentGrap.exe")
     print(f"  OK: AgentGrap.exe")
 
-    # Copy _internal
+    # Copy _internal — preserve user config files across reinstalls
     dst_internal = INSTALL_DIR / "_internal"
+    # Back up user-edited configs before blowing away _internal
+    _user_backups: dict[str, bytes | None] = {}
+    for _rel in ("presets/providerPresets.json", "mcp/mcpServers.json"):
+        _p = dst_internal / _rel
+        if _p.exists():
+            _user_backups[_rel] = _p.read_bytes()
+        else:
+            _user_backups[_rel] = None
     if dst_internal.exists():
         shutil.rmtree(dst_internal)
     shutil.copytree(internal_src, dst_internal)
+    # Restore user-edited configs
+    for _rel, _data in _user_backups.items():
+        if _data is not None:
+            _p = dst_internal / _rel
+            _p.parent.mkdir(parents=True, exist_ok=True)
+            _p.write_bytes(_data)
+            print(f"  OK: _internal/{_rel} (restored user config)")
     print(f"  OK: _internal/")
 
     # Copy Tauri exe into _internal/tauri/
     if tauri_src.exists():
-        tauri_dst = dst_internal / "tauri" / "agent-grap.exe"
+        tauri_dst = dst_internal / "tauri" / "AgentGrap.exe"
         tauri_dst.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(tauri_src, tauri_dst)
-        print(f"  OK: _internal/tauri/agent-grap.exe")
+        print(f"  OK: _internal/tauri/AgentGrap.exe")
     else:
         print(f"  WARNING: Tauri exe not found at {tauri_src} — skipping")
 
-    # Copy .env if present
+    # Copy .env if present AND not already at destination (preserve user config)
     if env_src.exists():
-        shutil.copy2(env_src, INSTALL_DIR / ".env")
-        print(f"  OK: .env")
+        env_dst = INSTALL_DIR / ".env"
+        if not env_dst.exists():
+            shutil.copy2(env_src, env_dst)
+            print(f"  OK: .env")
+        else:
+            print(f"  SKIP: .env (already exists, preserving user config)")
 
-    # Copy .claude/skills (sync latest skill files)
+    # Copy .claude/skills — only on first install; preserve user's skills on reinstall
     skills_src = PROJECT_ROOT / ".claude" / "skills"
     skills_dst = INSTALL_DIR / ".claude" / "skills"
     if skills_src.exists():
-        if skills_dst.exists():
-            # Remove read-only files (e.g. .git/ objects) before rmtree
-            def _on_rm_error(func, path, exc_info):
-                import stat
-                os.chmod(path, stat.S_IWRITE)
-                func(path)
-            shutil.rmtree(skills_dst, onerror=_on_rm_error)
-        shutil.copytree(skills_src, skills_dst)
-        print(f"  OK: .claude/skills/")
+        if not skills_dst.exists():
+            shutil.copytree(skills_src, skills_dst)
+            print(f"  OK: .claude/skills/ (first run)")
+        else:
+            print(f"  SKIP: .claude/skills/ (already exists, preserving user skills)")
 
     # Copy .memory (only if not already present — preserve user's memories)
     memory_src = PROJECT_ROOT / ".memory"
@@ -208,16 +222,19 @@ def step_deploy() -> int:
     elif memory_dst.exists():
         print(f"  SKIP: .memory/ (already exists, preserving user data)")
 
-    # Update VSCode backendPath
+    # Update VSCode backendPath (only if it already exists — never inject)
     vscode_settings = Path.home() / "AppData" / "Roaming" / "Code" / "User" / "settings.json"
     if vscode_settings.exists():
         try:
             raw = vscode_settings.read_text(encoding="utf-8-sig")
             s = json.loads(raw)
-            s.setdefault("yourAgent", {})["backendPath"] = str(INSTALL_DIR / "AgentGrap.exe")
-            vscode_settings.write_text(json.dumps(s, indent=4, ensure_ascii=False),
-                                       encoding="utf-8-sig")
-            print(f"  OK: VSCode backendPath updated")
+            if s.get("yourAgent", {}).get("backendPath"):
+                s["yourAgent"]["backendPath"] = str(INSTALL_DIR / "AgentGrap.exe")
+                vscode_settings.write_text(json.dumps(s, indent=4, ensure_ascii=False),
+                                           encoding="utf-8-sig")
+                print(f"  OK: VSCode backendPath updated")
+            else:
+                print(f"  SKIP: VSCode settings (no existing backendPath)")
         except Exception as e:
             print(f"  WARNING: Could not update VSCode settings: {e}")
 

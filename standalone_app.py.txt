@@ -41,7 +41,7 @@ def _find_tauri_exe() -> Path | None:
     """Locate the Tauri desktop executable."""
     # PyInstaller bundled
     if getattr(sys, "frozen", False):
-        bundled = Path(sys._MEIPASS) / "tauri" / "agent-grap.exe"
+        bundled = Path(sys._MEIPASS) / "tauri" / "AgentGrap.exe"
         if bundled.exists():
             return bundled
 
@@ -52,7 +52,7 @@ def _find_tauri_exe() -> Path | None:
         / "src-tauri"
         / "target"
         / "release"
-        / "agent-grap.exe"
+        / "AgentGrap.exe"
     )
     if dev.exists():
         return dev
