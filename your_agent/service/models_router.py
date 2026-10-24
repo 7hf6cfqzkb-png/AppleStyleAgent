@@ -184,6 +184,104 @@ def clear_stop_flag(session_id: str) -> None:
     _stop_flags.pop("__all__", None)
 
 
+# ── /preview deny-list (SEC-2, part 2) ─────────────────────────────────────
+# Containment (see preview_file's `_within_allowed_roots`) only stops reads
+# *outside* the project root. It does NOT make the root itself safe to serve:
+# the root also holds agent configuration and logs, and
+# `.claude/settings.json` carried a live GitLab PAT that was readable over
+# HTTP. These rules therefore deny a small, well-known set of sensitive paths
+# that live *inside* the root.
+#
+# Pure by design (no filesystem access) so it can be exercised directly.
+# Component names: the dot-names are agent config / VCS / cloud-credential
+# dirs; "logs" is the agent's own log directory (its log files carry prompts,
+# absolute paths and tool output). These apply to *every* path component and
+# regardless of the file's extension.
+_PREVIEW_DENIED_DIR_NAMES: frozenset[str] = frozenset(
+    {".claude", ".git", ".ssh", ".aws", ".gnupg", "logs"}
+)
+_PREVIEW_DENIED_SUFFIXES: tuple[str, ...] = (".key", ".pem", ".p12", ".pfx")
+_PREVIEW_DENIED_SUBSTRINGS: tuple[str, ...] = ("token", "secret")
+# Markdown is exempt from the *name heuristics* (see `_is_preview_denied`) —
+# but never from the component rules. `.txt` is deliberately **not** exempt:
+# its "document" convention is much weaker than `.md`'s, and it is a common
+# carrier for ad-hoc secret lists (``secrets.txt``, ``credentials.txt``,
+# ``id_rsa.txt``), so exempting it would *widen* the surface relative to
+# having no exemption at all. Keeping `.txt` inside the heuristics costs
+# nothing in practice: ordinary names (``notes.txt``, ``requirements.txt``)
+# simply never match them — only suspicious ones do.
+_PREVIEW_DOC_SUFFIXES: tuple[str, ...] = (".md",)
+
+# Kept distinct from the other two /preview refusals ("Preview restricted to
+# the project directory", "Preview not supported for this file type") so a
+# client — and a test — can tell which branch actually fired.
+_PREVIEW_DENIED_DETAIL = "Preview denied for sensitive paths"
+
+
+def _is_preview_denied(rel_path: str) -> bool:
+    """Return True when *rel_path* names a sensitive file that ``/preview``
+    must never serve.
+
+    *rel_path* is a POSIX-style path **relative to the allowed root that
+    contains it** (e.g. ``.claude/settings.json``, ``logs/agent.log``).
+
+    Matching is **case-insensitive** — on Windows ``.CLAUDE/SETTINGS.JSON``
+    resolves to the very same file — and is applied **to every path
+    component**, not just the first, so ``a/.claude/b.json`` is caught too.
+
+    Denied:
+
+    * **component rules** (any component, whatever the file's extension):
+      a component named ``.claude`` / ``.git`` / ``.ssh`` / ``.aws`` /
+      ``.gnupg`` (agent config, VCS metadata, cloud / SSH credentials), or a
+      component named ``logs``;
+    * ``logs`` files: any basename ending in ``.log``;
+    * **name heuristics**, applied to the basename *only when it is not
+      Markdown* (``.md`` is exempt — see below; ``.txt`` is **not**):
+      basenames that are ``.env`` or start with ``.env.`` / ``id_rsa`` /
+      ``id_ed25519`` / ``credentials``, basenames ending ``.key`` / ``.pem`` /
+      ``.p12`` / ``.pfx``, and basenames *containing* ``token`` or ``secret``.
+
+    Everything else stays previewable — the preview feature serves the user's
+    own project files (``docs/*.md``, ``desktop/src/**/*.tsx``,
+    ``your_agent/**/*.py``, …), not agent configuration.
+    """
+    parts = [seg for seg in re.split(r"[\\/]+", rel_path) if seg and seg != "."]
+    if not parts:
+        return False
+    lowered = [seg.lower() for seg in parts]
+
+    # Component rules first: they are extension-agnostic, so a sensitive
+    # directory protects everything under it (incl. ``.claude/README.md``).
+    if any(seg in _PREVIEW_DENIED_DIR_NAMES for seg in lowered):
+        return True
+
+    name = lowered[-1]
+
+    # The agent's own logs — caught by component (``logs/…``) or by extension
+    # (``build.log``) wherever they live.
+    if name.endswith(".log"):
+        return True
+
+    # Markdown is exempt from the *name heuristics* only. ``.md`` is not a
+    # credential carrier in practice, and over-blocking it would defeat the
+    # feature outright — this sidebar exists to show documents and code, and a
+    # filename containing "token" (``tokenizer.md``) is a false positive. A
+    # secret actually written into a ``.md`` is covered by the component rules
+    # above and by the user's own hygiene, not by filename guessing.
+    # ``.txt`` is deliberately NOT exempt (see `_PREVIEW_DOC_SUFFIXES`): it is
+    # a common carrier for ad-hoc secret lists, while ordinary ``.txt`` names
+    # never match the heuristics below.
+    if name.endswith(_PREVIEW_DOC_SUFFIXES):
+        return False
+
+    if name == ".env" or name.startswith((".env.", "id_rsa", "id_ed25519", "credentials")):
+        return True
+    if name.endswith(_PREVIEW_DENIED_SUFFIXES):
+        return True
+    return any(sub in name for sub in _PREVIEW_DENIED_SUBSTRINGS)
+
+
 def create_rest_router(
     session_manager: SessionManager,
     logs_dir: Path | None = None,
@@ -465,7 +563,16 @@ def create_rest_router(
         ``.claude/settings.json``, ``presets/providerPresets.json``,
         ``logs/agent.log``, or files outside the project entirely
         (``C:/Windows/win.ini``). ``resolve()`` also neutralises symlink and
-        ``..`` escapes before the containment test."""
+        ``..`` escapes before the containment test.
+
+        SEC-2 (part 2): containment is NOT confidentiality. The project root
+        itself holds agent configuration and logs, so "inside the root" was
+        never a safety argument — ``.claude/settings.json`` was still served
+        (200) and carried live credentials. ``_is_preview_denied`` therefore
+        refuses a small set of known-sensitive relative paths *inside* the
+        root. It runs **after** the containment test (so the two refusals stay
+        distinguishable and an out-of-root path still reads as "restricted")
+        and **before** the existence test (so a sensitive 404 never leaks)."""
         from pathlib import Path as _Path
         from fastapi.responses import HTMLResponse, PlainTextResponse
 
@@ -488,6 +595,18 @@ def create_rest_router(
             raise HTTPException(
                 status_code=403, detail="Preview restricted to the project directory"
             )
+        # Deny-list *after* containment and *before* existence: the relative
+        # path is only meaningful once a root matched, and a sensitive path must
+        # be refused identically whether or not it happens to exist.
+        rel_posix = ""
+        for root in allowed_roots:
+            try:
+                rel_posix = p.relative_to(root).as_posix()
+                break
+            except ValueError:
+                continue
+        if _is_preview_denied(rel_posix):
+            raise HTTPException(status_code=403, detail=_PREVIEW_DENIED_DETAIL)
         if not p.exists():
             raise HTTPException(status_code=404, detail="File not found")
         suf = p.suffix.lower()
