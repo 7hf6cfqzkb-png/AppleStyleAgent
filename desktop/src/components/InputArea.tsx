@@ -33,8 +33,19 @@ function handleIncomingMessage(data: Record<string, unknown>) {
     if (finishedId && state.activeSessionId === finishedId) {
       state.saveCurrentSession()
     }
+    if (finishedId) state.setSessionRunning(finishedId, false)
     state.setStreaming(false)
     state.setStreamingSession(null)
+    return
+  }
+
+  // Backend per-session running/idle heartbeat — lets the UI show which
+  // back-grounded sessions are still working (and keep "thinking" on return).
+  if (msg.type === 'status') {
+    const sid = msg.session_id as string
+    if (sid && typeof msg.running === 'boolean') {
+      useChatStore.getState().setSessionRunning(sid, Boolean(msg.running))
+    }
     return
   }
 

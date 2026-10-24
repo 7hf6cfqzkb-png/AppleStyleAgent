@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
 import logging
 import re
@@ -27,10 +28,13 @@ from your_agent.core.agent import Agent, AgentError, BudgetExhaustedError
 from your_agent.core.config import AgentConfig
 from your_agent.tools.registry import auto_select_model
 from your_agent.service.models_router import (
+    broadcast_ws_json,
     clear_stop_flag,
     is_stop_requested,
+    register_ws_connection,
     request_stop,
     set_active_agent,
+    unregister_ws_connection,
 )
 from your_agent.service.schemas import StreamMessage
 from your_agent.service.session_manager import SessionManager
@@ -79,6 +83,30 @@ def _is_agent_alive(agent) -> bool:
         return process is not None and process.returncode is None
     except Exception:
         return True  # can't tell — assume alive, let SDK handle errors
+
+
+def _cred_sig(config: AgentConfig) -> tuple:
+    """Return a compact credential signature used to detect api_key / base_url /
+    auth_token changes that require rebuilding an agent (model is deliberately
+    NOT included — a model change is hot-switched via the existing set_model
+    path, whereas a credential change can only be honored by a rebuild).
+    Secrets are hashed so raw keys never linger in the agent-creds dict."""
+    def _digest(v: str | None) -> str:
+        return hashlib.sha256(v.encode("utf-8")).hexdigest()[:16] if v else ""
+
+    return (
+        (config.anthropic_base_url or "").rstrip("/"),
+        _digest(
+            config.anthropic_api_key.get_secret_value()
+            if config.anthropic_api_key
+            else None
+        ),
+        _digest(
+            config.anthropic_auth_token.get_secret_value()
+            if config.anthropic_auth_token
+            else None
+        ),
+    )
 
 
 def _parse_questions_json(text: str) -> list[dict] | None:
@@ -266,11 +294,13 @@ async def _auto_title(session_manager, websocket, session_id: str, prompt: str, 
         await session_manager.rename(session_id, title)
         logger.info("Auto-titled session %s -> %s", session_id, title)
         try:
-            await websocket.send_json(
+            # Broadcast so every connected window updates its sidebar live,
+            # not just the window that originated the session.
+            await broadcast_ws_json(
                 {"type": "session_title", "session_id": session_id, "title": title}
             )
         except Exception:
-            pass  # client may have disconnected; title is already persisted
+            pass  # client(s) may have disconnected; title is already persisted
     except Exception:
         logger.exception("Auto-title task failed for session %s", session_id)
 
@@ -283,9 +313,11 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
     @router.websocket("/ws/chat")
     async def ws_chat(websocket: WebSocket):
         await websocket.accept()
+        register_ws_connection(websocket)
         session_id = None
         agents: dict[str, Agent] = {}          # session_id → agent (parallel sessions)
         agent_models: dict[str, str] = {}      # session_id → model
+        agent_creds: dict[str, tuple] = {}     # session_id → credential signature
         # auto mode: model chosen once per session (first message) so the
         # multi-turn context stays on one model / one agent.
         session_auto_model: dict[str, str] = {}
@@ -708,12 +740,16 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                     # sessions no longer destroys the previous agent.
                     current_agent = agents.get(new_session_id)
                     current_model = agent_models.get(new_session_id, "")
+                    cred = _cred_sig(config)
+                    prev_cred = agent_creds.get(new_session_id)
                     if (
                         current_agent is None
                         or config.anthropic_model != current_model
+                        or prev_cred != cred
                         or not _is_agent_alive(current_agent)
                     ):
                         # ── build or rebuild this session's agent ──
+                        cred_changed = prev_cred is not None and prev_cred != cred
                         if current_agent is not None:
                             try:
                                 await current_agent.__aexit__(None, None, None)
@@ -721,9 +757,20 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                                 pass
                             agents.pop(new_session_id, None)
                             agent_models.pop(new_session_id, None)
+                            agent_creds.pop(new_session_id, None)
                         # Restore session context from a previous run via
                         # the Claude Code conversation UUID.
                         resume_uuid = await session_manager.get_resume_uuid(new_session_id)
+                        if resume_uuid and cred_changed:
+                            # New credentials (api_key/base_url/token) — resuming
+                            # would load the OLD account's conversation into the
+                            # NEW credentials. Drop the stale UUID for a clean start.
+                            logger.info(
+                                "credential changed for session %s — clearing resume_uuid",
+                                new_session_id,
+                            )
+                            await session_manager.set_resume_uuid(new_session_id, "")
+                            resume_uuid = None
                         if resume_uuid:
                             config.resume = resume_uuid
                             logger.info(
@@ -748,6 +795,7 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                         set_active_agent(new_session_id, current_agent)
                         agents[new_session_id] = current_agent
                         agent_models[new_session_id] = config.anthropic_model
+                        agent_creds[new_session_id] = cred
                         logger.info(
                             "agent create session=%s model=%s",
                             new_session_id, config.anthropic_model,
@@ -771,6 +819,9 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                         logger.info("new prompt while streaming session=%s — stopping previous stream", new_session_id)
                         request_stop(new_session_id)
                     _streaming_sessions.add(new_session_id)
+                    await broadcast_ws_json(
+                        {"type": "status", "session_id": new_session_id, "running": True}
+                    )
                     session_id = new_session_id  # track last active session for stop/disconnect
 
                     # Stream agent response in a background task.
@@ -813,6 +864,9 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                                     pass
                         finally:
                             _streaming_sessions.discard(_sid)
+                            await broadcast_ws_json(
+                                {"type": "status", "session_id": _sid, "running": False}
+                            )
                             try:
                                 await websocket.send_json(
                                     StreamMessage(type="done", session_id=_sid).model_dump(exclude_none=True)
@@ -850,6 +904,7 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
             except Exception:
                 pass
         finally:
+            unregister_ws_connection(websocket)
             for _sid, _agent in list(agents.items()):
                 try:
                     await _agent.__aexit__(None, None, None)
@@ -858,6 +913,7 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                 logger.info("agent destroy session=%s reason=ws_disconnect", _sid)
             agents.clear()
             agent_models.clear()
+            agent_creds.clear()
             set_active_agent(None)
 
     return router

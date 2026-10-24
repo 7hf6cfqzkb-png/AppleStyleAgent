@@ -298,6 +298,40 @@ class SessionManager:
             logger.exception("DB op soft_delete failed session=%s", session_id)
             raise
 
+    async def delete_session_disk(self, session_id: str) -> None:
+        """Best-effort removal of the Claude Code session state files for
+        *session_id* so deleting a chat also clears its on-disk context.
+
+        The SDK persists each conversation to ``<claude_config_dir>/projects/
+        <project-slug>/<session-id>.jsonl`` under ``CLAUDE_CONFIG_DIR`` (set by
+        ``AgentConfig.claude_config_dir``). The file name equals the Claude Code
+        session UUID we captured as ``resume_uuid``. Matching by name (rglob)
+        is robust to the project-slug subdirectory, which is a path hash we do
+        not compute ourselves.
+        """
+        resume_uuid = await self.get_resume_uuid(session_id)
+        if not resume_uuid:
+            return
+        try:
+            from your_agent.paths import get_project_root
+
+            projects_dir = get_project_root() / ".claude" / "projects"
+        except Exception:
+            logger.exception("Failed to resolve .claude/projects dir")
+            return
+        if not projects_dir.is_dir():
+            return
+        removed = 0
+        for f in projects_dir.rglob(f"{resume_uuid}.jsonl"):
+            try:
+                f.unlink(missing_ok=True)
+                removed += 1
+            except Exception:
+                logger.exception("Failed to remove Claude session file %s", f)
+        logger.info(
+            "Removed %d Claude session file(s) for session %s", removed, session_id
+        )
+
     async def rename(self, session_id: str, title: str) -> None:
         db = await self._ensure_db()
         await db.execute(

@@ -44,6 +44,8 @@ interface ChatState {
   updateLastMessage: (text: string) => void
   setStreaming: (v: boolean) => void
   setStreamingSession: (sessionId: string | null) => void
+  sessionRunning: Record<string, boolean>
+  setSessionRunning: (sessionId: string, running: boolean) => void
   clearMessages: () => void
   loadMessages: (msgs: Message[]) => void
   switchSession: (sessionId: string) => void
@@ -58,6 +60,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
   activeSessionId: null,
   streaming: false,
   streamingSessionId: null,
+  sessionRunning: {} as Record<string, boolean>,
   pendingToolCalls: new Map(),
   askUserData: null,
   tokenStats: null as TokenStats | null,
@@ -147,6 +150,8 @@ export const useChatStore = create<ChatState>((set, get) => ({
     }),
   setStreaming: (streaming) => set({ streaming }),
   setStreamingSession: (sessionId) => set({ streamingSessionId: sessionId }),
+  setSessionRunning: (sessionId, running) =>
+    set((state) => ({ sessionRunning: { ...state.sessionRunning, [sessionId]: running } })),
   clearMessages: () => set({ messages: [], pendingToolCalls: new Map() }),
   loadMessages: (msgs) => set({ messages: msgs }),
 
@@ -159,8 +164,10 @@ export const useChatStore = create<ChatState>((set, get) => ({
     }
     // Load messages for the new session (or empty)
     const sessionMsgs = state.messagesBySession[sessionId] || []
-    // Check if this session is currently streaming
-    const isStreaming = state.streamingSessionId === sessionId && state.streaming
+    // Check if this session is currently streaming (single-active heuristic)
+    // or back-grounded but still running per the backend status frames.
+    const isStreaming = (state.streamingSessionId === sessionId && state.streaming)
+      || state.sessionRunning[sessionId] === true
     set({
       activeSessionId: sessionId,
       messages: sessionMsgs,

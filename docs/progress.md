@@ -1,6 +1,45 @@
 # 工作进度文档
 
-> 最后更新：2026-08-10 | 可新会话无缝继续
+> 最后更新：2026-10-12 | 可新会话无缝继续
+
+---
+
+## 最新进度（2026-10-12）· 完成度核查
+
+> 依据代码实迹核查（`git grep` / `git show HEAD` / `git diff`，非猜测），逐项判定旧「待实施」清单与并行会话设计的落地情况。
+
+### 已完成 ✅
+
+| 项 | 事实依据 |
+|----|---------|
+| Claude Code session UUID 映射（精确 `--resume`） | `session_manager.py:24,90,100-116` 新增 `resume_uuid` 列 + `set/get_resume_uuid`；`ws.py:371-374` 捕获 SDK 持久 `session_id` 落库；`ws.py:726-743` 恢复时设 `config.resume`，失败清 UUID 重试 |
+| 会话层并行（架构 doc §七 P0-阻断，v0.4.0 已发布） | `ws.py:708` `agents.get(new_session_id)` 字典替换单 `agent` 变量；重建条件改为「模型变化 or 进程死亡」`ws.py:710-716`；`_is_agent_alive` 守卫 `ws.py:67`；auto 模式 `set_model` 守卫 `ws.py:757`；帧均带 `session_id`（`ws.py:314,361`） |
+
+### 已完成（2026-10-12 本轮实施）
+
+| 项 | 事实依据 |
+|----|---------|
+| **B.1 status 帧（切回显示"仍在运行"）** | 后端 `ws.py`：streaming 起/止 `broadcast_ws_json({"type":"status","session_id","running"})`；前端 `chatSlice.ts` 增 `sessionRunning` + `setSessionRunning`，`switchSession` 用它兜底 `streaming`；`SessionItem.tsx` 加运行中脉冲点 |
+| **C-1 标题跨窗口广播** | `models_router.py` 增 `_ws_connections` + `broadcast_ws_json`；`ws.py` 连接 `register`/断开 `unregister`；`_auto_title` 改用广播 `session_title` |
+| **C-2 api_key/base_url 切换重建 agent** | `ws.py` 增 `_cred_sig`（base_url + api_key/auth_token 哈希，不含 model）；重建条件加 `prev_cred != cred`；凭证变化先清 `resume_uuid` 再重建；`agent_creds` 记录凭证签名 |
+| **C-3 删除 chat 清磁盘上下文** | `session_manager.delete_session_disk`（按 `resume_uuid` 匹配 `.claude/projects/**/<uuid>.jsonl` 删除）；`models_router.delete_session` 调用 |
+
+### 未完成 ❌
+
+| 项 | 事实依据 |
+|----|---------|
+| 体系化改造（架构 doc §四/§5.7 P0-P3） | 内存池 + 热/温/冷三级恢复 + `cache_control` 断点、事件溯源 JSONL/三通道、会话状态机（含 ZOMBIE） —— 均为设计提案，代码未落地 |
+
+### 额外发现 · tips 数据链（本地已通，仅剩部署自动化缺口）
+
+| 环节 | 状态 | 事实依据 |
+|----|------|---------|
+| 前端 fetch `/tips` | ✅ 已提交 | `desktop/src/components/TipsCarousel.tsx:47` |
+| 后端 `GET /tips` 接口 | ⚠️ 已写**未提交** | `git status: M models_router.py`；`git diff` 新增该端点（读 `get_project_root()/tips.md`） |
+| 读取位置 | ✅ 正确 | `paths.py:19` frozen 下 `get_project_root()`=exe 目录=安装路径 `C:\Users\user001\AgentGrap\`；接口从安装路径读 tips.md，符合预期 |
+| 安装目录 tips.md | ✅ 已存在 | `C:\Users\user001\AgentGrap\tips.md`（1132B，比 build-assets 多 2 条，本地链路通） |
+| 仓库源 + 部署自动化 | ⚠️ 缺口 | `build-assets/tips.md`（仓库源）未纳入部署：`your-agent.spec` datas、`build_all.py::step_deploy`、`install.ps1` 均无 tips.md 复制 → **全新安装不会自动带 tips.md**，且源落后安装目录 2 条 |
+| 前端兜底 | ❌ 无 | 空列表 `return null`（`TipsCarousel.tsx:59`），tips.md 缺失时轮播静默不显示 |
 
 ---
 
@@ -18,12 +57,12 @@
 | 前端断线自动重连 + 恢复会话 + toast | `InputArea.tsx` + `useWebSocket.ts` | ✅ |
 | 设计文档 | `docs/multi-window-context-persistence.md` | ✅ |
 
-### 待实施
+### 待实施（2026-08-10 原始清单 · 已于 2026-10-12 全部落地）
 
-- 标题跨窗口广播（`session_updated`）
-- API key/base URL 切换时自动重建 agent
-- 删除 chat 时清除磁盘上下文（`.claude/projects/`）
-- Claude Code session UUID 映射（用于精确 `--resume`）
+- ~~标题跨窗口广播（`session_updated`）~~ → ✅ 已完成（C-1）
+- ~~API key/base URL 切换时自动重建 agent~~ → ✅ 已完成（C-2）
+- ~~删除 chat 时清除磁盘上下文（`.claude/projects/`）~~ → ✅ 已完成（C-3）
+- ~~Claude Code session UUID 映射（用于精确 `--resume`）~~ → ✅ 已完成
 
 ---
 

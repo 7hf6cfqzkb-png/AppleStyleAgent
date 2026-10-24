@@ -31,6 +31,29 @@ _stop_flags: dict[str, bool] = {}
 # Reference to active agents per session for forceful disconnection on stop
 _active_agents: dict[str, object] = {}
 
+# All connected chat WebSockets, for cross-window fan-out (e.g. session_title,
+# status). Each window/client opens its own /ws/chat connection; session-level
+# events that must be visible everywhere are broadcast over this set.
+_ws_connections: set = set()
+
+
+def register_ws_connection(ws) -> None:
+    _ws_connections.add(ws)
+
+
+def unregister_ws_connection(ws) -> None:
+    _ws_connections.discard(ws)
+
+
+async def broadcast_ws_json(data: dict) -> None:
+    """Send *data* to every connected WebSocket. Best-effort — a dead socket
+    is dropped silently; it will be pruned on its own disconnect."""
+    for ws in list(_ws_connections):
+        try:
+            await ws.send_json(data)
+        except Exception:
+            pass
+
 
 def set_active_agent(session_id: str, agent: object | None) -> None:
     global _active_agents
@@ -188,6 +211,9 @@ def create_rest_router(
         """Soft-delete a session. The row stays in the DB (for audit / undo)
         but is excluded from GET /sessions. Messages are left in place."""
         await session_manager.soft_delete(session_id)
+        # Also clear the SDK's on-disk context (.claude/projects/<id>.jsonl)
+        # so deleting a chat truly removes its conversation history.
+        await session_manager.delete_session_disk(session_id)
         return {"status": "ok", "id": session_id}
 
     @router.post("/sessions")
@@ -288,6 +314,18 @@ def create_rest_router(
     async def list_skills():
         return SkillListResponse(skills=_collect_skills())
 
+    @router.get("/tips")
+    async def get_tips():
+        """Return tips from tips.md (one per line, skip blank/headings)."""
+        tips_path = get_project_root() / "tips.md"
+        tips: list[str] = []
+        if tips_path.exists():
+            for line in tips_path.read_text(encoding="utf-8").splitlines():
+                line = line.strip()
+                if line and not line.startswith("#"):
+                    tips.append(line)
+        return {"tips": tips}
+
     @router.get("/diagnostics/logs-path")
     async def get_logs_path():
         """Return the absolute path to the logs directory so the frontend
@@ -319,9 +357,12 @@ def create_rest_router(
     @router.get("/presets")
     async def get_presets():
         """Return the provider presets list. Reads from a user-editable JSON
-        file next to the exe (``presets/providerPresets.json``); on first
-        launch copies the built-in presets there so the user can edit them.
-        Falls back to the built-in data if the file is missing or corrupt."""
+        file next to the exe (``presets/providerPresets.json``). On first
+        launch the built-in copy is seeded there so the user can edit it.
+
+        A corrupt user file is NEVER overwritten — we fall back to the
+        built-in presets and leave the user's file intact so they can fix
+        their edit (same policy as ``_load_user_mcp_servers``)."""
         import json as _json
 
         presets_dir = get_project_root() / "presets"
@@ -329,20 +370,24 @@ def create_rest_router(
         if user_file.exists():
             try:
                 return _json.loads(user_file.read_text(encoding="utf-8"))
-            except Exception:
-                pass
-        # First launch / missing file: write the built-in presets so the
-        # user can edit them, then serve them.
+            except Exception as e:
+                logger.warning(
+                    "Invalid providerPresets.json (%s) — using built-in, file left intact", e
+                )
+
+        # Seed the built-in copy only when the user file is absent (first
+        # launch). Never overwrite an existing file.
         builtin = get_meipass() or get_project_root()
         builtin_file = builtin / "presets" / "providerPresets.json"
         if builtin_file.exists():
             try:
                 data = _json.loads(builtin_file.read_text(encoding="utf-8"))
-                presets_dir.mkdir(parents=True, exist_ok=True)
-                user_file.write_text(_json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+                if not user_file.exists():
+                    presets_dir.mkdir(parents=True, exist_ok=True)
+                    user_file.write_text(_json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
                 return data
-            except Exception:
-                pass
+            except Exception as e:
+                logger.warning("Invalid built-in providerPresets.json (%s)", e)
         return []
 
     @router.get("/preview")

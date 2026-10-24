@@ -15,6 +15,7 @@ export default function SessionItem({ session, isActive, compact }: Props) {
   const [title, setTitle] = useState(session.title)
   const { removeSession, renameSession } = useSessionStore()
   const openSession = useChatStore((s) => s.openSession)
+  const isRunning = useChatStore((s) => s.sessionRunning[session.id] === true)
 
   const handleClick = useCallback(() => {
     openSession(session.id)
@@ -60,6 +61,12 @@ export default function SessionItem({ session, isActive, compact }: Props) {
         <span className="flex-1 truncate text-[11px]" onDoubleClick={handleDoubleClick}>
           {session.title}
         </span>
+      )}
+      {isRunning && (
+        <span
+          className="shrink-0 w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"
+          title="该会话正在运行"
+        />
       )}
       <button
         onClick={(e) => { e.stopPropagation(); removeSession(session.id) }}

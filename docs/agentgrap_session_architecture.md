@@ -304,6 +304,8 @@ Claude Code SDK 的 Task 子代理**已自行隔离**（独立 `sub_messages`、
 
 ## 七、目标运行时模型：单连接并行执行（对接 ws.py 现有结构）
 
+> **落地状态（2026-10-12）**：§7.1-7.3 的 P0-阻断改造已随 v0.4.0 落地。**2026-10-12 补做**：§7.5 `status` 帧（后端 streaming 起止广播 + 前端 `sessionRunning`/脉搏点）、跨窗口 `session_title` 广播（`_ws_connections` + `broadcast_ws_json`）、凭证（api_key/base_url）切换重建（`_cred_sig`）、删除 chat 清 `.claude/projects`（`delete_session_disk`）。**仍未落地**：§四 P0-P3 体系化项（内存池三级恢复、`cache_control` 断点、事件溯源、状态机/ZOMBIE）。
+
 ### 7.1 核心改造：从「单 agent 变量」到「agent 注册表」
 把 per-connection 的局部变量升级为映射表（连接作用域，仍单连接，但支持 N 会话并存）：
 
