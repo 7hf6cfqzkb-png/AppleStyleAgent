@@ -1,0 +1,40 @@
+{
+  "_note": "T10 构建前快照，2026-10-25 05:52（本机）。用于给验证方证明产物确实是新生成的。",
+  "_significance": "dist/AgentGrap/_internal/frontend/assets/index-*.js 与 desktop/dist/assets/index-*.js 互为同一哈希，且均为 2026-10-12 的旧构建 —— 本轮 P2/P3/P5 修改的 desktop/src/** 尚未编译进任何产物。",
+  "dist/AgentGrap": { "files": 906, "bytes": 380804347 },
+  "dist/AgentGrap/AgentGrap.exe": {
+    "size": 15871574,
+    "sha256": "04c7cd5fe4d0d4de4ca6b40327dfe511639e59ab31fd1dcc386e87ea424eaaac",
+    "mtime_epoch": 1791793041.3423104
+  },
+  "dist/AgentGrap-portable.zip": {
+    "size": 141235494,
+    "sha256": "429e6d3c03628f0ae73b631fe9bc70ea0fbac1b3e4c74bff8b28a618fd4f8f54",
+    "mtime_epoch": 1791793489.3095877
+  },
+  "dist/AgentGrap/_internal/frontend/assets/index-D6mfDeDt.js": {
+    "size": 1174491,
+    "sha256": "86d0296c74137734aa1b3dc2bd27abb94ba277df99fa04a56956e376d854c60f",
+    "mtime_epoch": 1791793041.8259025
+  },
+  "dist/AgentGrap/_internal/frontend/assets/index-Db2HwnHT.js": {
+    "size": 1442,
+    "sha256": "f02f3c03cddde4097b796d3c957c2bac32a13f98250d1a7cc086692e1a4b64c2",
+    "mtime_epoch": 1791793041.8299017
+  },
+  "desktop/dist/assets/index-D6mfDeDt.js": {
+    "size": 1174491,
+    "sha256": "86d0296c74137734aa1b3dc2bd27abb94ba277df99fa04a56956e376d854c60f",
+    "mtime_epoch": 1791792976.8757515
+  },
+  "desktop/dist/assets/index-Db2HwnHT.js": {
+    "size": 1442,
+    "sha256": "f02f3c03cddde4097b796d3c957c2bac32a13f98250d1a7cc086692e1a4b64c2",
+    "mtime_epoch": 1791792976.8757515
+  },
+  "prereg_thresholds": {
+    "A3_double_prime": "构建后 desktop/dist/assets/index-*.js 的 sha256 必须 != 86d0296c74137734aa1b3dc2bd27abb94ba277df99fa04a56956e376d854c60f；相等即判定前端改动未编译进产物 ⇒ FAIL",
+    "A3_prime": "构建后 dist/AgentGrap/_internal/frontend/assets/index-*.js 的 sha256 必须等于 desktop/dist/assets/index-*.js（同名文件），且 Tauri exe 的 mtime 必须晚于该 JS",
+    "A8": "makensis 日志中 File: 条目数须与 dist/AgentGrap/** 文件数 + 4 个暂存文件一致"
+  }
+}

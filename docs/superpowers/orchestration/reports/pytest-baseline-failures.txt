@@ -1,0 +1,30 @@
+# 基线失败清单（T1 时刻实测）
+#
+# ⚠️ 口径更正（2026-10-25 05:0x，由 P3 独立验证方发现，编排方确认）：
+#   本文件列 **17** 条，但任务包口径为 **16 failed**。
+#   差异原因：`tests/test_service.py::TestWebSocketIntegration::test_websocket_prompt_new_session`
+#   已被本次整改的其它包修好，故最新实测恰为 16 条。
+#   ⇒ **凡判据一律以 "failed ≤ 16" 为准，不要按本文件的 17 条判 A8/A10 FAIL。**
+#
+# ⚠️ 另注（升级 #20）：本 pytest 套件**非密封** —— `tests/test_service.py` 经 TestClient 触发
+#   app lifespan，而 `your_agent/service/app.py:88` 把 db_path 写死、无环境变量可覆盖
+#   ⇒ 每跑一次 pytest 都会追加用户真实数据库。故：**只跑一次**，并贴出跑前/跑后只读指纹自证。
+#   这也部分解释了 `test_list_sessions_empty` 为何失败（它断言会话列表为空，而真实库有 150+ 会话）。
+#
+FAILED tests/test_agent.py::TestAgentInit::test_memory_dir_not_writable_raises
+FAILED tests/test_config.py::TestAgentConfigDefaults::test_default_gitlab_disabled
+FAILED tests/test_config.py::TestAgentConfigDefaults::test_default_browser_disabled
+FAILED tests/test_config.py::TestAgentConfigDefaults::test_default_permission_mode
+FAILED tests/test_config.py::TestExtraEnv::test_empty_when_no_credentials - A...
+FAILED tests/test_config.py::TestExtraEnv::test_includes_api_key_when_set - K...
+FAILED tests/test_console_integration.py::test_console_with_memory - Assertio...
+FAILED tests/test_gitlab_tools.py::TestGitLabTools::test_env_config_populated
+FAILED tests/test_memory_store.py::TestReadIndex::test_read_index_returns_file_content
+FAILED tests/test_registry.py::TestBuildOptions::test_system_prompt_includes_memory_index
+FAILED tests/test_schemas.py::TestPromptRequest::test_serialize_to_json - Ass...
+FAILED tests/test_schemas.py::TestStreamMessage::test_serialize_to_json_minimal
+FAILED tests/test_service.py::TestSessionsEndpoint::test_list_sessions_empty
+FAILED tests/test_service.py::TestSessionsEndpoint::test_stop_session - asser...
+FAILED tests/test_service.py::TestWebSocketIntegration::test_websocket_prompt_new_session
+FAILED tests/test_service.py::TestWebSocketIntegration::test_websocket_handles_stop
+FAILED tests/test_session_manager.py::TestSessionCreate::test_create_sets_auto_title_from_first_30_chars
