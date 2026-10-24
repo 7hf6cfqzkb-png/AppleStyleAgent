@@ -526,13 +526,16 @@ export default function InputArea() {
   }, [value, attachments, activeFile, activeFileIncluded, activeLine, activeLineIncluded, streaming, addMessage, send, setStreaming, setStreamingSession, currentModel, currentBaseUrl, currentAuthToken, currentHaikuModel, currentSonnetModel, currentOpusModel, currentSubagentModel, currentMaxContextTokens, permissionMode, thinkingMode, browserEnabled, gitlabEnabled, trace32Enabled, addSession, setActive, switchSession, persistSession, sttResetBuffer])
 
   const handleStop = useCallback(() => {
-    send({ type: 'stop' })
+    // P5 · 2.7: ONE channel only. This used to fire a WS `stop` *and* a
+    // duplicate REST stop request, each resolving its own target — the
+    // backend's WS branch stopped "this connection's last active session"
+    // while the REST call carried `streamingSessionId || activeSessionId`.
+    // With parallel sessions the two could name *different* sessions, so one
+    // click either stopped the wrong session or stopped two (defect S-6).
+    // The WS frame is now the sole
+    // path, and it carries the session_id explicitly (P5 · 2.5).
     const sid = streamingSessionId || activeSessionId
-    fetch(`${API_BASE}/stop`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ session_id: sid || '' }),
-    }).catch(() => {})
+    send({ type: 'stop', session_id: sid || '' })
     setStreaming(false)
     setStreamingSession(null)
     // Dismiss any open AskUser modal so the UI doesn't appear stuck

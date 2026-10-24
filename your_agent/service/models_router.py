@@ -122,6 +122,61 @@ def kill_agent_subprocess(agent: object | None) -> bool:
 def request_stop(session_id: str) -> None:
     _stop_flags[session_id] = True
     logger.info("stop requested session=%s", session_id)
+
+    if session_id == "__all__":
+        # 2.2 (P5): broadcast stop. The old code fell straight through to
+        # `_active_agents.get("__all__", None)` below — a key that is *never*
+        # inserted — so it hit the `agent is None: return` guard and killed
+        # **nothing**. "Stop everything" could not interrupt a single blocking
+        # SDK call; it only set a flag (and, being consumed by the first
+        # reader, only one stream ever saw it — see `is_stop_requested`).
+        #
+        # 2.4 (P5) — the ``"__all__"`` flag's lifecycle, defined explicitly:
+        # the broadcast flag is **scoped to this call**. We set it, fan the
+        # stop out to every *currently active* session as that session's own
+        # flag, kill their agents, then clear it again before returning. It is
+        # therefore never left resident, so a later prompt can never start out
+        # already-stopped (the "request 2 produces no response" failure mode
+        # that `clear_stop_flag`'s docstring describes). The per-session flags
+        # — not the global one — are what a stream actually polls, and they
+        # are cleared by the normal `is_stop_requested` pop (when the stream
+        # consumes it) or by `clear_stop_flag` at that session's next prompt.
+        #
+        # Rejected alternatives (deliberately, per §4-1):
+        #   * clearing ``"__all__"`` inside `clear_stop_flag` — that *is*
+        #     defect S-4: any session's new prompt would swallow a live
+        #     broadcast while the other sessions kept running;
+        #   * a ref-count / TTL — more shared mutable state on the hot path,
+        #     and a TTL is time-based, hence flaky under load.
+        #
+        # `list(...)` snapshot: killing an agent tears down its transport,
+        # which can re-enter the registry via `set_active_agent`; mutating
+        # the dict mid-iteration would raise RuntimeError.
+        targets = list(_active_agents.items())
+        logger.info(
+            "stop requested broadcast=__all__ active_agents=%d", len(targets)
+        )
+        for _sid, _agent in targets:
+            # Per-session flag: the stream's own poll must still see "stopped"
+            # after the global flag is cleared below — this is what makes the
+            # abort a *clean* stop (no `error` frame) rather than a reported
+            # exception when the kill makes the SDK call raise.
+            _stop_flags[_sid] = True
+            killed = kill_agent_subprocess(_agent)
+            logger.info(
+                "stop broadcast session=__all__ target=%s killed=%s", _sid, killed
+            )
+            if not killed:
+                # Same fallback as the single-session path: slower, but still
+                # correct when there is no subprocess to kill (e.g. a fake or
+                # already-torn-down agent).
+                try:
+                    asyncio.ensure_future(_agent._client.disconnect())
+                except Exception:
+                    pass
+        _stop_flags.pop("__all__", None)
+        return
+
     # Force-disconnect the active agent to interrupt blocking SDK calls.
     # NB: `get`, not `pop`. The registry entry is the session's *ownership*
     # record, not a one-shot token — popping it made a second /stop for the
@@ -151,7 +206,23 @@ def request_stop(session_id: str) -> None:
 
 
 def is_stop_requested(session_id: str) -> bool:
-    if _stop_flags.pop("__all__", False):
+    """Return True when *session_id*'s turn must abort.
+
+    2.1 (P5): the broadcast ``"__all__"`` flag is read **non-destructively**
+    (``get``, not ``pop``). The old ``pop`` let the *first* stream to poll
+    consume the global stop, so with parallel sessions that one stream stopped
+    and every other session kept running — "stop everything" stopped exactly
+    one stream (and, per 2.2, killed nothing).
+
+    This session's *own* flag is still consumed (``pop``): a stop belongs to
+    the one turn it interrupts, and leaving it set would make the session's
+    next prompt start out already-stopped.
+
+    ``"__all__"`` is set and cleared solely by ``request_stop("__all__")``
+    (2.2/2.4); no other code path may clear it — in particular NOT
+    `clear_stop_flag`, which is called on every new prompt (defect S-4).
+    """
+    if _stop_flags.get("__all__", False):
         return True
     return _stop_flags.pop(session_id, False)
 
@@ -168,20 +239,30 @@ def clear_active_agent():
 
 
 def clear_stop_flag(session_id: str) -> None:
-    """Discard any stale stop flag for *session_id* (and the broadcast ``__all__``).
+    """Discard any stale stop flag owned by *session_id* — and only by it.
 
-    Stops are *meaningful* only when set during an active stream. If a stop
-    arrived during a turn whose stream then raised (disconnect-induced) an
-    exception, the lazy-pop ``is_stop_requested`` checks in ``_drain_stream``
-    never ran, leaving the flag sitting in the dict. The next prompt would
-    hit that stale flag on its first stream iteration, be wrongly classified
-    as "user stopped", return empty, and silently invalidate the agent —
-    exactly the "request 2 produces no response" symptom.
+    2.3 (P5): this used to *also* pop the broadcast ``"__all__"`` flag. Since
+    every new prompt calls this, any session starting a turn could swallow a
+    live broadcast: the user clicks "stop all", some other session begins a
+    prompt, and the global stop silently vanished while its streams kept
+    running (defect S-4 — the same family as the consuming read in
+    ``is_stop_requested``). The broadcast flag's *only* clearer is now
+    ``request_stop("__all__")`` itself, which clears it before returning
+    (see 2.2/2.4 there).
 
-    Call this at the start of every new prompt to guarantee a clean slate.
+    A per-session clear is still required: stops are *meaningful* only when
+    set during an active stream. If a stop arrived during a turn whose stream
+    then raised (disconnect-induced) an exception, the lazy-pop
+    ``is_stop_requested`` checks in ``_drain_stream`` never ran, leaving the
+    flag sitting in the dict. The next prompt would hit that stale flag on
+    its first stream iteration, be wrongly classified as "user stopped",
+    return empty, and silently invalidate the agent — exactly the
+    "request 2 produces no response" symptom.
+
+    Call this at the start of every new prompt to guarantee a clean slate for
+    *that* session.
     """
     _stop_flags.pop(session_id, None)
-    _stop_flags.pop("__all__", None)
 
 
 # ── /preview deny-list (SEC-2, part 2) ─────────────────────────────────────

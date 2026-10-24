@@ -939,7 +939,12 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                     await broadcast_ws_json(
                         {"type": "status", "session_id": new_session_id, "running": True}
                     )
-                    session_id = new_session_id  # track last active session for stop/disconnect
+                    # NB (P5 · 2.5): no longer the stop target — a WS `stop`
+                    # frame now carries its own `session_id`. Kept because the
+                    # disconnect log and the `ask_user_response` legacy
+                    # fallback below still read the connection's last active
+                    # session.
+                    session_id = new_session_id
 
                     # Stream agent response in a background task.
                     # NB: invalidate_agent / invalidation_reason are *locals*
@@ -1034,12 +1039,36 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                     continue
 
                 elif msg_type == "stop":
-                    if session_id:
-                        request_stop(session_id)
+                    # 2.5 (P5): the frame names its target *explicitly*. This
+                    # branch used to stop `session_id` — the connection's "last
+                    # active session" — while the frontend *also* fired
+                    # `POST /stop` carrying `streamingSessionId || activeSessionId`.
+                    # Two channels, two independent resolutions: with parallel
+                    # sessions one click could stop the wrong session, or two
+                    # (defect S-6). The implicit target is removed; the frame
+                    # must carry `session_id`, and the frontend now uses this
+                    # single channel (2.7).
+                    # 2.6 (P5): a frame without a `session_id` (older frontend)
+                    # is tolerated with an explicit `error` frame — never a
+                    # silent no-op, never an exception.
+                    stop_sid = raw.get("session_id")
+                    if not stop_sid:
+                        logger.warning(
+                            "WS stop frame without session_id — ignored "
+                            "(P5: an explicit target is required)"
+                        )
+                        await websocket.send_json(
+                            StreamMessage(
+                                type="error",
+                                message="stop frame requires session_id",
+                            ).model_dump(exclude_none=True)
+                        )
+                    else:
+                        request_stop(stop_sid)
                         # Wake a pending ask_user waiter right away — the
                         # stop flag alone would only be noticed on the next 1 s
                         # poll, and the user expects the modal wait to end now.
-                        _wake_ask_waiters(session_id)
+                        _wake_ask_waiters(stop_sid)
 
                 elif msg_type == "ask_user_response":
                     # Single-reader routing: this loop owns the socket, so the
