@@ -29,7 +29,6 @@ from your_agent.core.config import AgentConfig
 from your_agent.tools.registry import auto_select_model
 from your_agent.service.models_router import (
     broadcast_ws_json,
-    clear_active_agent,
     clear_stop_flag,
     is_stop_requested,
     register_ws_connection,
@@ -1110,6 +1109,19 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
             # (the stream task is being abandoned, no answer can arrive).
             _wake_ask_waiters()
             unregister_ws_connection(websocket)
+            # Collect this connection's session ids *before* clearing the
+            # per-connection tables (never iterate-while-clearing). `agents`
+            # alone is not a complete record of what is still registered:
+            # `agent_models`' keys are always a subset of `agents`' keys
+            # (every pop of `agents` also pops `agent_models`, and
+            # `agent_models` is never written for an id absent from `agents`),
+            # but `_run_stream`'s invalidation path pops `agents` +
+            # `agent_models` and leaves `agent_creds` behind — so `agent_creds`
+            # is the table whose keys can outlive `agents`. The
+            # union therefore covers every id still present in any of the
+            # three; unregistering an id that is already gone is a no-op
+            # (`_active_agents.pop(sid, None)`).
+            _owned_sessions = set(agents) | set(agent_models) | set(agent_creds)
             for _sid, _agent in list(agents.items()):
                 try:
                     await _agent.__aexit__(None, None, None)
@@ -1119,12 +1131,26 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
             agents.clear()
             agent_models.clear()
             agent_creds.clear()
-            # F-3: the previous single-argument call to the active-agent
-            # setter bound None to session_id and left the required agent
-            # positional unfilled → TypeError on every disconnect (prod log
-            # x21), so the process-global _active_agents table only ever grew.
-            # On a connection teardown we want exactly this function's
-            # semantics: kill every agent and empty the table.
-            clear_active_agent()
+            # F-3 was: the old single-argument call to the active-agent setter
+            # bound None to session_id and left the required agent positional
+            # unfilled → TypeError on every disconnect (prod log x21), so the
+            # process-global _active_agents table only ever grew.
+            #
+            # P11: the previous remedy used the *app-shutdown* helper in
+            # models_router. It did cure the leak, but its scope is the whole
+            # process — it runs kill_agent_subprocess over every agent in the
+            # table and then empties it — while this teardown is per-connection.
+            # Closing one window therefore killed the agents other windows were
+            # still streaming on. The loop below calls set_active_agent(sid,
+            # None), which only pops the registration entry and never kills a
+            # subprocess: every id this connection still holds a key for is
+            # dropped, and nothing outside that set is touched. (Two narrow
+            # gaps, both out of scope here: an id already popped from all three
+            # tables by a failed rebuild is out of reach, so its stale entry
+            # survives the disconnect; and when two connections share one
+            # session_id they share the entry, so either teardown pops it — and
+            # the agent that entry holds may be the other connection's.)
+            for _sid in _owned_sessions:
+                set_active_agent(_sid, None)
 
     return router
