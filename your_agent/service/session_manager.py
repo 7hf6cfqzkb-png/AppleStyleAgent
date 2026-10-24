@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import logging
 import uuid
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import aiosqlite
@@ -61,6 +62,24 @@ CREATE INDEX IF NOT EXISTS idx_token_usage_created ON token_usage(created_at);
 """
 
 MAX_TITLE_LENGTH = 200
+
+
+def _local_day_start_utc(days_back: int = 0) -> str:
+    """Return the UTC timestamp string for *local* midnight, *days_back* days ago.
+
+    ``token_usage.created_at`` is written by SQLite's ``datetime('now')``, i.e.
+    it is stored in **UTC**. To make the daily/weekly/monthly windows break on
+    the *local* calendar day (not the UTC day), the local midnight boundary is
+    converted to UTC before it is compared against ``created_at``.
+
+    The boundary is computed in Python rather than with SQL ``'localtime'`` so
+    the result never depends on the host process TZ environment variable (which
+    is unreliable in the packaged/sidecar environment).
+    """
+    local_midnight = datetime.now().astimezone().replace(
+        hour=0, minute=0, second=0, microsecond=0
+    ) - timedelta(days=days_back)
+    return local_midnight.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
 
 
 class SessionManager:
@@ -408,6 +427,13 @@ class SessionManager:
 
         When *session_id* is provided, returns stats for that session plus
         daily/weekly/monthly totals across all sessions.
+
+        Scope is made explicit in the returned ``scope`` map so callers can
+        distinguish per-session fields (``session_total`` / ``last_request`` /
+        ``cache_hit_rate``) from the global, all-sessions fields (``daily`` /
+        ``weekly`` / ``monthly``). The daily/weekly/monthly windows break on the
+        *local* calendar day — the boundary is computed in Python and passed as a
+        bound parameter, never via SQL ``'localtime'``.
         """
         db = await self._ensure_db()
         result: dict = {
@@ -417,6 +443,15 @@ class SessionManager:
             "weekly": {"input": 0, "output": 0},
             "monthly": {"input": 0, "output": 0},
             "cache_hit_rate": 0.0,
+            # Which fields are per-session vs. aggregated across all sessions.
+            "scope": {
+                "session_total": "session",
+                "last_request": "session",
+                "cache_hit_rate": "session",
+                "daily": "all_sessions",
+                "weekly": "all_sessions",
+                "monthly": "all_sessions",
+            },
         }
 
         if session_id:
@@ -447,16 +482,16 @@ class SessionManager:
                     "cache_read": r["cache_read_tokens"], "cache_write": r["cache_write_tokens"],
                 }
 
-        # Daily / weekly / monthly across all sessions
-        for label, since in (
-            ("daily", "datetime('now', '-1 day')"),
-            ("weekly", "datetime('now', '-7 days')"),
-            ("monthly", "datetime('now', '-30 days')"),
-        ):
+        # Daily / weekly / monthly across ALL sessions (global scope).
+        # The lower bound is a local-midnight boundary computed in Python and
+        # bound as a parameter — no bare datetime('now', ...) day boundary and
+        # no SQL 'localtime', so semantics stay fixed regardless of host TZ.
+        for label, days_back in (("daily", 0), ("weekly", 7), ("monthly", 30)):
             row = await db.execute(
-                f"SELECT COALESCE(SUM(input_tokens),0) AS inp, "
-                f"COALESCE(SUM(output_tokens),0) AS outp "
-                f"FROM token_usage WHERE created_at >= {since}"
+                "SELECT COALESCE(SUM(input_tokens),0) AS inp, "
+                "COALESCE(SUM(output_tokens),0) AS outp "
+                "FROM token_usage WHERE created_at >= ?",
+                (_local_day_start_utc(days_back),),
             )
             r = await row.fetchone()
             if r:
