@@ -1,0 +1,27 @@
+db      : D:\Users\Documents\00_Workspace\31_Agents\03_Agents\python-agent-project\.your_agent\sessions.db
+size    : 3,076,096 B
+mtime   : 1792881669
+会话     : 175   消息行 2,504
+
+=== 按类型：行数 / 内容字符数 ===
+  tool_call        998 行        949,328 字符    38.2%
+  text             783 行        278,535 字符    11.2%
+  thinking         723 行      1,260,042 字符    50.6%
+
+=== thinking ===
+  thinking 行 723   合计 1,260,042 字符   单行最大 45,138 字符
+  占全部消息字符 50.6%（分母含所有类型）
+
+=== 每条消息平均字符（按类型）===
+  tool_call    平均      951 字符
+  text         平均      356 字符
+  thinking     平均    1,743 字符
+
+=== 最重的 5 个会话（按消息字符总量）===
+  sess_msia5who         728 行     1,014,833 字符   thinking 占  62.3%
+  sess_msiv94la         325 行       512,158 字符   thinking 占  40.6%
+  sess_mshnfm05          84 行       162,872 字符   thinking 占  27.0%
+  sess_msml0m2o         153 行       138,647 字符   thinking 占  27.1%
+  sess_msk41jql          74 行       120,141 字符   thinking 占  69.2%
+
+原库未改动: 是

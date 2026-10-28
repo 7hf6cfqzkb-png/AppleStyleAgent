@@ -1,0 +1,31 @@
+D:\Users\Documents\00_Workspace\31_Agents\03_Agents\python-agent-project\.venv\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+==============================================================================
+出站帧时间线（t = 相对 Q1 发出的秒数）
+==============================================================================
+  t= 0.069s  status       running=True
+  t= 0.069s  thinking     T1 正在等待子智能体……
+  t= 0.094s  busy         {"type": "busy", "session_id": "sess_desync_29549154"}
+  t= 1.309s  assistant    [A1] 子智能体完成后的自动汇报
+  t= 1.317s  status       running=False
+  t= 1.317s  done         {"type": "done", "session_id": "sess_desync_29549154", "multi_select": false}
+
+  ★ Q2 发出于 t=0.069s
+
+==============================================================================
+数据库回读（刷新页面时前端拿到的顺序）
+==============================================================================
+  seq=1   user      text      Q1：启动一个很长的子智能体任务
+  seq=2   assistant thinking  T1 正在等待子智能体……
+  seq=3   user      text      Q2：子智能体跑完了吗？进度如何？
+  seq=4   assistant text      [A1] 子智能体完成后的自动汇报
+
+==============================================================================
+判据
+==============================================================================
+  C1 Q2 收到 busy 帧            : PASS  (busy @ t=0.094s)
+  C2 Q2 仍写入数据库            : PASS  (user 行=2 条)
+  C3 模型从未收到 Q2            : PASS  (Agent 实收 prompt=1 条)
+  C4 A1 正文晚于 busy 到达      : PASS  (A1 @ t=1.309s > busy @ t=0.094s)
+
+  结论：四条判据全部成立 —— 缺陷可复现。

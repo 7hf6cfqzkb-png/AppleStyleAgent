@@ -1,0 +1,10 @@
+log        : logs/agent.log
+size       : 1110343 B
+window     : 20:37:46 → 06:41:09
+prompts    : 186 次 / 133 个会话
+busy       : 0 次  (rejecting with busy)
+idle_timeout: 0 次  (Agent stream idle timeout)
+old_interrupt: 0 次  (new prompt while streaming)
+
+结论：该日志窗口早于整改构建（busy 守卫引入之前），
+      因此不能用于证实或证伪整改后的症状。
