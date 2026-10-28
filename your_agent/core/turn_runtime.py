@@ -40,6 +40,7 @@ from typing import Any
 from claude_agent_sdk.types import (
     AssistantMessage,
     ResultMessage,
+    StreamEvent,
     TaskNotificationMessage,
     TaskProgressMessage,
     TaskStartedMessage,
@@ -95,6 +96,13 @@ class TurnState:
     # boundary, not the end of the turn.
     result_seen: bool = False
     error_seen: bool = False
+    # Whether the current segment has produced anything at all.  The CLI can
+    # emit a ResultMessage before the submitted prompt has run (observed when
+    # an installed app resumes a conversation: a zero-usage result arrives on
+    # submit, then the real turn starts seconds later).  Accepting it ends the
+    # turn before the user's question was ever answered, so a result only
+    # counts once this flag is set.  Reset per segment in begin_segment().
+    activity_seen: bool = False
     # Thinking text is accumulated here for the caller to persist once per
     # turn instead of once per block.
     thinking_chunks: list[str] = field(default_factory=list)
@@ -102,6 +110,7 @@ class TurnState:
     def begin_segment(self) -> None:
         """Start a new SDK query segment (initial prompt or continuation)."""
         self.result_seen = False
+        self.activity_seen = False
 
     @property
     def running(self) -> list[SubagentState]:
@@ -123,11 +132,18 @@ class TurnState:
 
     # ── observation ────────────────────────────────────────────────────
 
-    def observe(self, msg: Any) -> None:
-        """Update the registry from one SDK message.  Never raises."""
+    def observe(self, msg: Any) -> bool:
+        """Update the registry from one SDK message.  Never raises.
+
+        Returns ``True`` when the frame belongs to the current segment and
+        should be forwarded to the caller, ``False`` for a stale result that
+        must neither be yielded nor treated as this turn's completion.
+        """
         try:
             if isinstance(msg, AssistantMessage):
                 self._observe_assistant(msg)
+            elif isinstance(msg, StreamEvent):
+                self._observe_stream_event(msg)
             elif isinstance(msg, UserMessage):
                 self._observe_user(msg)
             elif isinstance(msg, TaskStartedMessage):
@@ -155,14 +171,24 @@ class TurnState:
                     # Progress proves the task is alive; nothing else to do.
                     sub.status = "running"
             elif isinstance(msg, ResultMessage):
-                self._observe_result(msg)
+                return self._observe_result(msg)
         except Exception:  # pragma: no cover - defensive, must never break a turn
             logger.exception("TurnState.observe failed for %s", type(msg).__name__)
+        return True
+
+    def _observe_stream_event(self, msg: StreamEvent) -> None:
+        """A partial API event proves the submitted prompt reached the model."""
+        event = msg.event if isinstance(msg.event, dict) else {}
+        kind = event.get("type")
+        if isinstance(kind, str) and kind.startswith(("message_", "content_block_")):
+            self.activity_seen = True
 
     def _observe_assistant(self, msg: AssistantMessage) -> None:
         content = msg.content
         if not isinstance(content, list):
             return
+        if content:
+            self.activity_seen = True
         parent_id = getattr(msg, "parent_tool_use_id", None)
         for block in content:
             if isinstance(block, ToolUseBlock):
@@ -189,13 +215,39 @@ class TurnState:
             elif isinstance(block, dict) and block.get("type") == "tool_result":
                 self._retire(tool_use_id=block.get("tool_use_id"))
 
-    def _observe_result(self, msg: ResultMessage) -> None:
+    def _observe_result(self, msg: ResultMessage) -> bool:
         if msg.is_error:
             self.error_seen = True
+            self.result_seen = not self.running
+            return True
+        if not self.activity_seen:
+            # Observed on an installed build: after resuming a conversation,
+            # the CLI answers the submitted prompt with an empty, zero-usage
+            # result before the model has produced anything.  Ending the turn
+            # here silently drops the real answer, so such a frame is not a
+            # completion signal.  If the CLI never produces content, the idle
+            # timeout still surfaces an error frame instead of a silent done.
+            usage = msg.usage if isinstance(msg.usage, dict) else {}
+            tokens = sum(
+                v for v in usage.values() if isinstance(v, (int, float))
+            )
+            logger.warning(
+                "ignoring result before any content in this segment "
+                "(turn_id=%s subtype=%s num_turns=%s duration_ms=%s "
+                "usage_tokens=%s model_usage=%s); the turn stays open",
+                self.turn_id,
+                msg.subtype,
+                msg.num_turns,
+                msg.duration_ms,
+                tokens,
+                bool(getattr(msg, "model_usage", None)),
+            )
+            return False
         # A result observed while a sub-agent is still running belongs to a
         # segment, not to the turn.  Waiting for the continuation result is
         # what keeps the stream from ending before the sub-agent's reply.
         self.result_seen = not self.running
+        return True
 
     def _register_task_start(self, msg: TaskStartedMessage) -> None:
         key = self._register(

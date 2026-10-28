@@ -291,7 +291,7 @@ class Agent:
                 ) from item.error
 
             msg = item
-            turn_state.observe(msg)
+            belongs_to_segment = turn_state.observe(msg)
 
             if isinstance(msg, ResultMessage) and msg.is_error:
                 if msg.subtype == "error_max_budget_usd":
@@ -300,6 +300,13 @@ class Agent:
                         cost_usd=msg.total_cost_usd,
                     )
                 raise AgentError(f"Agent error: {msg.result or msg.subtype}")
+
+            if not belongs_to_segment:
+                # A result that arrived before this segment produced any
+                # content does not end the turn (see TurnState._observe_result).
+                # Swallow it: forwarding would emit a premature ``done`` and
+                # persist a bogus zero-usage token row.
+                continue
 
             yield msg
 

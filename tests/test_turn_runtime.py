@@ -13,6 +13,7 @@ import pytest
 from claude_agent_sdk.types import (
     AssistantMessage,
     ResultMessage,
+    StreamEvent,
     TaskNotificationMessage,
     TaskStartedMessage,
     TaskUpdatedMessage,
@@ -187,12 +188,39 @@ class TestTurnState:
 
     def test_new_subagent_resets_completion_signal(self):
         state = TurnState(session_id="s")
+        state.observe(_text("working"))  # the segment produced content
         state.observe(_result())  # finished-looking
         assert state.is_finished() is True
 
         state.observe(_agent_tool_use("tu-4"))
         assert state.result_seen is False
         assert state.is_finished() is False
+
+    def test_result_before_any_content_does_not_finish(self):
+        state = TurnState(session_id="s", turn_id=42)
+        state.begin_segment()
+
+        # Resume handshake: a zero-usage result arrives before the model ran.
+        assert state.observe(_result()) is False
+        assert state.result_seen is False
+        assert state.is_finished() is False
+
+        state.observe(_text("the real answer"))
+        assert state.observe(_result()) is True
+        assert state.is_finished() is True
+
+    def test_stream_event_counts_as_activity(self):
+        state = TurnState(session_id="s")
+        state.begin_segment()
+        state.observe(
+            StreamEvent(
+                uuid="u",
+                session_id="sdk-session",
+                event={"type": "message_start", "message": {}},
+            )
+        )
+        assert state.observe(_result()) is True
+        assert state.is_finished() is True
 
     def test_describe_running_names_the_subagent(self):
         state = TurnState(session_id="s")
@@ -255,6 +283,28 @@ class TestAgentStreamLifecycle:
         seen = [msg async for msg in agent.stream("q", state=state)]
 
         assert len(seen) == 5, "the early result must not end the turn"
+        assert state.is_finished() is True
+
+    async def test_stream_ignores_resume_handshake_result(self, tmp_path):
+        """Installed-build failure: result on submit, answer 62s later.
+
+        The first frame carries no content and no usage; it must neither end
+        the turn nor be forwarded (forwarding would emit a premature done).
+        """
+        scripts = [[
+            _result(),                      # resume handshake, zero content
+            _text("the real answer"),
+            _result(),
+        ]]
+        agent = _make_agent(tmp_path, scripts)
+        state = TurnState(session_id="s", prompt="q")
+
+        seen = [msg async for msg in agent.stream("q", state=state)]
+
+        assert [type(m).__name__ for m in seen] == [
+            "AssistantMessage",
+            "ResultMessage",
+        ]
         assert state.is_finished() is True
 
     async def test_second_turn_does_not_see_first_turns_frames(self, tmp_path):

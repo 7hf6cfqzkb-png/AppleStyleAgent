@@ -1,3 +1,5 @@
+import asyncio
+import sqlite3
 import tempfile
 from pathlib import Path
 
@@ -130,3 +132,36 @@ class TestActiveSession:
 
     async def test_get_active_when_none_set(self, session_manager):
         assert await session_manager.get_active_session_id() is None
+
+
+class TestEnsureDbMigration:
+    async def test_concurrent_first_use_migrates_once(self, db_path):
+        """Two startup requests must not both run ALTER TABLE ... turn_id.
+
+        The installed build logged ``duplicate column name: turn_id`` from
+        ``_ensure_db`` on a startup ``/workspaces`` request.
+        """
+        legacy = sqlite3.connect(db_path)
+        legacy.execute(
+            "CREATE TABLE messages ("
+            "id INTEGER PRIMARY KEY AUTOINCREMENT, "
+            "session_id TEXT NOT NULL, seq INTEGER NOT NULL, "
+            "role TEXT NOT NULL, type TEXT NOT NULL, content TEXT NOT NULL)"
+        )
+        legacy.commit()
+        legacy.close()
+
+        sm = SessionManager(str(db_path))
+        try:
+            conns = await asyncio.gather(*(sm._ensure_db() for _ in range(8)))
+            assert len({id(conn) for conn in conns}) == 1
+
+            cur = await conns[0].execute("PRAGMA table_info(messages)")
+            columns = {row["name"] for row in await cur.fetchall()}
+            assert "turn_id" in columns
+
+            cur = await conns[0].execute("PRAGMA index_list(messages)")
+            indexes = {row["name"] for row in await cur.fetchall()}
+            assert "idx_messages_session_turn" in indexes
+        finally:
+            await sm.close()

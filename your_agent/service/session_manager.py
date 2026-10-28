@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
+import sqlite3
 import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -125,43 +127,64 @@ class SessionManager:
     def __init__(self, db_path: str):
         self._db_path = db_path
         self._db: aiosqlite.Connection | None = None
+        # First use opens the file and runs the migrations.  Without this
+        # lock two concurrent first requests both connect and both issue
+        # ``ALTER TABLE ... ADD COLUMN turn_id``; the loser raises
+        # ``duplicate column name`` (observed as a startup ``/workspaces`` 500).
+        self._init_lock = asyncio.Lock()
 
     async def _ensure_db(self) -> aiosqlite.Connection:
-        if self._db is None:
+        db = self._db
+        if db is not None:
+            return db
+        async with self._init_lock:
+            if self._db is not None:
+                return self._db
             Path(self._db_path).parent.mkdir(parents=True, exist_ok=True)
-            self._db = await aiosqlite.connect(self._db_path)
-            self._db.row_factory = aiosqlite.Row
-            await self._db.executescript(_SCHEMA_SQL)
-            # Migration: add workspace column for existing DBs
+            conn = await aiosqlite.connect(self._db_path)
             try:
-                await self._db.execute(
-                    "ALTER TABLE sessions ADD COLUMN workspace TEXT NOT NULL DEFAULT ''"
+                conn.row_factory = aiosqlite.Row
+                await conn.executescript(_SCHEMA_SQL)
+                # Migration: add workspace column for existing DBs
+                try:
+                    await conn.execute(
+                        "ALTER TABLE sessions ADD COLUMN workspace TEXT NOT NULL DEFAULT ''"
+                    )
+                except Exception:
+                    pass  # column already exists
+                # Migration: add resume_uuid column for session context recovery
+                try:
+                    await conn.execute(
+                        "ALTER TABLE sessions ADD COLUMN resume_uuid TEXT NOT NULL DEFAULT ''"
+                    )
+                except Exception:
+                    pass  # column already exists
+                # Migration: turn identity.  Idempotent and non-destructive: an
+                # old row keeps turn_id NULL and is ordered by seq instead.
+                # Checked explicitly (rather than try/except ALTER) because the
+                # index below must only be created once the column exists.
+                cur = await conn.execute("PRAGMA table_info(messages)")
+                columns = {row["name"] for row in await cur.fetchall()}
+                if "turn_id" not in columns:
+                    try:
+                        await conn.execute(
+                            "ALTER TABLE messages ADD COLUMN turn_id INTEGER"
+                        )
+                    except sqlite3.OperationalError as exc:
+                        # A second process may have won the race; the column
+                        # exists either way.
+                        if "duplicate column name" not in str(exc).lower():
+                            raise
+                await conn.execute(
+                    "CREATE INDEX IF NOT EXISTS idx_messages_session_turn "
+                    "ON messages(session_id, turn_id, seq)"
                 )
-            except Exception:
-                pass  # column already exists
-            # Migration: add resume_uuid column for session context recovery
-            try:
-                await self._db.execute(
-                    "ALTER TABLE sessions ADD COLUMN resume_uuid TEXT NOT NULL DEFAULT ''"
-                )
-            except Exception:
-                pass  # column already exists
-            # Migration: turn identity.  Idempotent and non-destructive: an
-            # old row keeps turn_id NULL and is ordered by seq instead.
-            # Checked explicitly (rather than try/except ALTER) because the
-            # index below must only be created once the column exists.
-            cur = await self._db.execute("PRAGMA table_info(messages)")
-            columns = {row["name"] for row in await cur.fetchall()}
-            if "turn_id" not in columns:
-                await self._db.execute(
-                    "ALTER TABLE messages ADD COLUMN turn_id INTEGER"
-                )
-            await self._db.execute(
-                "CREATE INDEX IF NOT EXISTS idx_messages_session_turn "
-                "ON messages(session_id, turn_id, seq)"
-            )
-            await self._db.commit()
-        return self._db
+                await conn.commit()
+            except BaseException:
+                await conn.close()
+                raise
+            self._db = conn
+            return conn
 
     async def set_resume_uuid(self, session_id: str, resume_uuid: str) -> None:
         """Store the Claude Code conversation UUID for session context recovery."""
