@@ -364,7 +364,8 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                 if _q is not None:
                     _q.put_nowait(None)
 
-        async def _send_ask_user_and_wait(parsed: dict, session_id: str) -> dict | None:
+        async def _send_ask_user_and_wait(parsed: dict, session_id: str,
+                                          turn_id: int | None = None) -> dict | None:
             """Send ask_user to client and wait for response. Returns selected answers or None.
 
             The answer is delivered by the main loop's ``ask_user_response``
@@ -381,6 +382,7 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                 await websocket.send_json({
                     "type": "ask_user",
                     "session_id": session_id,
+                    "turn_id": turn_id,
                     "question": parsed["question"],
                     "options": parsed["options"],
                     "multi_select": parsed.get("multi_select", False),
@@ -432,6 +434,7 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
             Returns ``(accumulated_text, was_stopped)``.
             """
             full_text = ""
+            turn_id = state.turn_id if state is not None else None
             async for sdk_msg in agent.stream(prompt, state=state):
                 if is_stop_requested(session_id):
                     return full_text, True
@@ -472,6 +475,7 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                             StreamMessage(
                                 type="token_usage",
                                 session_id=session_id,
+                                turn_id=turn_id,
                                 text=json.dumps(stats),
                             ).model_dump(exclude_none=True)
                         )
@@ -495,12 +499,16 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                             full_text += ui_msg.text
                         clean = _strip_questions_markers(ui_msg.text)
                         if clean:
-                            clean_msg = StreamMessage(type=ui_msg.type, text=clean, session_id=session_id)
+                            clean_msg = StreamMessage(
+                                type=ui_msg.type, text=clean,
+                                session_id=session_id, turn_id=turn_id,
+                            )
                             await websocket.send_json(
                                 clean_msg.model_dump(exclude_none=True)
                             )
                     else:
                         ui_msg.session_id = session_id
+                        ui_msg.turn_id = turn_id
                         await websocket.send_json(
                             ui_msg.model_dump(exclude_none=True)
                         )
@@ -516,6 +524,7 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                             "assistant",
                             db_type,
                             json.dumps(ui_msg.model_dump(exclude_none=True)),
+                            turn_id=turn_id,
                         )
             # A stop may have arrived after the SDK stream exhausted normally
             # but before the next prompt. The disconnect task scheduled by
@@ -594,7 +603,9 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                     "Asking question %d/%d for session %s",
                     i + 1, len(questions), session_id,
                 )
-                answer = await _send_ask_user_and_wait(q, session_id)
+                answer = await _send_ask_user_and_wait(
+                    q, session_id, state.turn_id if state is not None else None,
+                )
                 if not answer:
                     # None — stop / timeout / protocol error: abort turn.
                     return True
@@ -807,57 +818,41 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                         str(ws) if ws else "",
                     )
 
-                    # If this is the session's first user message, kick off a
-                    # background task to summarize it into a chat title.
+                    # First user message? Decided before the turn is claimed, but the
+                    # title task is only spawned once the prompt is *accepted*.
                     prior_user_count = await session_manager.count_messages(
                         new_session_id, "user"
                     )
-
-                    # Save user message
-                    await session_manager.save_message(
-                        new_session_id, "user", "text", prompt_text
-                    )
-
-                    # Claim the title slot *before* spawning: there is no
-                    # await between the membership test and the insert, so in
-                    # asyncio's single-threaded model the "decide + create"
-                    # pair is atomic, and a second (re)entrant — same window
-                    # or another one — sees the claim and skips.
-                    if prior_user_count == 0 and new_session_id not in _title_tasks:
-                        _title_task = asyncio.create_task(
-                            _auto_title(
-                                session_manager, websocket, new_session_id,
-                                prompt_text, config,
-                            )
-                        )
-                        _title_tasks[new_session_id] = _title_task
-                        _title_task.add_done_callback(
-                            # Bind the id as a default arg — a bare closure
-                            # would late-bind new_session_id to whatever the
-                            # outer loop runs next and evict the wrong entry.
-                            lambda _t, _sid=new_session_id: _title_tasks.pop(_sid, None)
-                        )
 
                     # Same-session serialization (F-2, stop-the-bleeding): a
                     # prompt that lands while this session is already
                     # streaming is *refused*, never killed. Interrupting the
                     # previous stream threw away work the user had already
                     # paid for (prod log: "new prompt while streaming" x13).
-                    # A real queue belongs to the SessionRuntime work, not
-                    # this round; the frontend surfaces the refusal (P3).
+                    #
+                    # P3-A ordering rule: judge first, persist second.  A
+                    # refused prompt is NOT written to the database — the old
+                    # order (save, then reject) produced a history row the
+                    # model never received and the UI still showed as sent,
+                    # and no reload could tell it apart from a real message.
                     #
                     # The guard must sit BEFORE the build/reuse block below:
                     # that block may `__aexit__` the session's current agent
                     # (rebuild path) and would then tear down the very stream
-                    # we are trying not to kill. The prompt is still persisted
-                    # above so the user's text survives a reload.
+                    # we are trying not to kill.
                     if turn_runtimes.is_busy(new_session_id):
                         logger.info(
-                            "new prompt while streaming session=%s — rejecting with busy",
+                            "new prompt while streaming session=%s — rejecting",
                             new_session_id,
                         )
                         await websocket.send_json(
-                            {"type": "busy", "session_id": new_session_id}
+                            StreamMessage(
+                                type="prompt_rejected",
+                                session_id=new_session_id,
+                                reason="busy",
+                                prompt_text=prompt_text,
+                                client_msg_id=raw.get("client_msg_id"),
+                            ).model_dump(exclude_none=True)
                         )
                         continue
 
@@ -945,20 +940,66 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                     # ``is_busy`` check is only an early exit that avoids
                     # tearing down a busy session's agent on the rebuild path.
                     turn_state = TurnState(
-                        session_id=new_session_id, prompt=prompt_text,
+                        session_id=new_session_id,
+                        prompt=prompt_text,
+                        client_msg_id=raw.get("client_msg_id"),
                     )
                     if not turn_runtimes.try_begin(turn_state):
                         logger.info(
-                            "session %s claimed by a concurrent prompt — rejecting with busy",
+                            "session %s claimed by a concurrent prompt — rejecting",
                             new_session_id,
                         )
                         await websocket.send_json(
-                            {"type": "busy", "session_id": new_session_id}
+                            StreamMessage(
+                                type="prompt_rejected",
+                                session_id=new_session_id,
+                                reason="busy",
+                                prompt_text=prompt_text,
+                                client_msg_id=raw.get("client_msg_id"),
+                            ).model_dump(exclude_none=True)
                         )
                         continue
                     _owned_turns[new_session_id] = turn_state
+
+                    # The claim is held now, so persisting is safe.  The
+                    # question's row id *is* the turn id — it exists only
+                    # after this write, which is why the ack comes after it.
+                    turn_state.turn_id = await session_manager.save_user_message(
+                        new_session_id, prompt_text,
+                    )
+                    await websocket.send_json(
+                        StreamMessage(
+                            type="prompt_accepted",
+                            session_id=new_session_id,
+                            turn_id=turn_state.turn_id,
+                            client_msg_id=raw.get("client_msg_id"),
+                        ).model_dump(exclude_none=True)
+                    )
+
+                    # Claim the title slot *before* spawning: there is no
+                    # await between the membership test and the insert, so in
+                    # asyncio's single-threaded model the "decide + create"
+                    # pair is atomic, and a second (re)entrant — same window
+                    # or another one — sees the claim and skips.
+                    if prior_user_count == 0 and new_session_id not in _title_tasks:
+                        _title_task = asyncio.create_task(
+                            _auto_title(
+                                session_manager, websocket, new_session_id,
+                                prompt_text, config,
+                            )
+                        )
+                        _title_tasks[new_session_id] = _title_task
+                        _title_task.add_done_callback(
+                            # Bind the id as a default arg — a bare closure
+                            # would late-bind new_session_id to whatever the
+                            # outer loop runs next and evict the wrong entry.
+                            lambda _t, _sid=new_session_id: _title_tasks.pop(_sid, None)
+                        )
                     await broadcast_ws_json(
-                        {"type": "status", "session_id": new_session_id, "running": True}
+                        {
+                            "type": "status", "session_id": new_session_id,
+                            "running": True, "turn_id": turn_state.turn_id,
+                        }
                     )
                     # NB (P5 · 2.5): no longer the stop target — a WS `stop`
                     # frame now carries its own `session_id`. Kept because the
@@ -1009,12 +1050,16 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                                     type="error",
                                     message=(f"Budget exhausted: ${e.cost_usd:.2f}" if e.cost_usd else str(e)),
                                     cost_usd=e.cost_usd,
+                                    turn_id=state.turn_id,
                                 ).model_dump(exclude_none=True)
                             )
                         except AgentError as e:
                             invalidation_reason = "agent_error"
                             turn["error_sent"] = True
-                            await websocket.send_json(StreamMessage(type="error", message=str(e)).model_dump(exclude_none=True))
+                            await websocket.send_json(StreamMessage(
+                                type="error", message=str(e),
+                                turn_id=state.turn_id,
+                            ).model_dump(exclude_none=True))
                         except Exception as e:
                             if is_stop_requested(session_id):
                                 # A stop is a deliberate abort, not an error:
@@ -1027,14 +1072,21 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                                 turn["error_sent"] = True
                                 logger.exception("Unexpected stream error for session %s: %s", session_id, e)
                                 try:
-                                    await websocket.send_json(StreamMessage(type="error", message=str(e)).model_dump(exclude_none=True))
+                                    await websocket.send_json(StreamMessage(
+                                        type="error", message=str(e),
+                                        turn_id=state.turn_id,
+                                    ).model_dump(exclude_none=True))
                                 except Exception:
                                     pass
                         finally:
                             turn_runtimes.end(session_id, state)
                             _owned_turns.pop(session_id, None)
                             await broadcast_ws_json(
-                                {"type": "status", "session_id": session_id, "running": False}
+                                {
+                                    "type": "status", "session_id": session_id,
+                                    "running": False,
+                                    "turn_id": state.turn_id,
+                                }
                             )
                             if turn["error_sent"]:
                                 # 2.8: the turn already ended with an explicit
@@ -1044,7 +1096,10 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                             else:
                                 try:
                                     await websocket.send_json(
-                                        StreamMessage(type="done", session_id=session_id).model_dump(exclude_none=True)
+                                        StreamMessage(
+                                            type="done", session_id=session_id,
+                                            turn_id=state.turn_id,
+                                        ).model_dump(exclude_none=True)
                                     )
                                     logger.info("WS sent done session=%s", session_id)
                                 except Exception:

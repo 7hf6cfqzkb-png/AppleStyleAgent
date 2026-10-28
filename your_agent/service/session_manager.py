@@ -146,6 +146,20 @@ class SessionManager:
                 )
             except Exception:
                 pass  # column already exists
+            # Migration: turn identity.  Idempotent and non-destructive: an
+            # old row keeps turn_id NULL and is ordered by seq instead.
+            # Checked explicitly (rather than try/except ALTER) because the
+            # index below must only be created once the column exists.
+            cur = await self._db.execute("PRAGMA table_info(messages)")
+            columns = {row["name"] for row in await cur.fetchall()}
+            if "turn_id" not in columns:
+                await self._db.execute(
+                    "ALTER TABLE messages ADD COLUMN turn_id INTEGER"
+                )
+            await self._db.execute(
+                "CREATE INDEX IF NOT EXISTS idx_messages_session_turn "
+                "ON messages(session_id, turn_id, seq)"
+            )
             await self._db.commit()
         return self._db
 
@@ -303,8 +317,18 @@ class SessionManager:
         type: str,
         content: str,
         meta: dict | None = None,
-    ) -> None:
+        turn_id: int | None = None,
+        commit: bool = True,
+    ) -> int | None:
         """Append a message to a session. seq auto-increments per session.
+
+        Returns the new row's ``id``.  The id of the *user* message is what
+        the caller uses as the turn's identity, so it must be known without
+        a second round-trip.
+
+        ``turn_id`` groups every row produced by one user question.
+        ``commit=False`` lets a caller batch several writes into one
+        transaction (see the turn-level thinking aggregation).
 
         seq is allocated *inside* the INSERT (``INSERT ... SELECT MAX(seq)+1``)
         rather than by a preceding ``SELECT``. The old two-statement read-modify-
@@ -319,24 +343,49 @@ class SessionManager:
         try:
             db = await self._ensure_db()
             meta_json = json.dumps(meta) if meta else None
-            await db.execute(
-                "INSERT INTO messages (session_id, seq, role, type, content, meta) "
-                "SELECT ?, COALESCE(MAX(seq), 0) + 1, ?, ?, ?, ? "
+            cur = await db.execute(
+                "INSERT INTO messages (session_id, seq, role, type, content, meta, turn_id) "
+                "SELECT ?, COALESCE(MAX(seq), 0) + 1, ?, ?, ?, ?, ? "
                 "FROM messages WHERE session_id = ?",
-                (session_id, role, type, content, meta_json, session_id),
+                (session_id, role, type, content, meta_json, turn_id, session_id),
             )
+            new_id = cur.lastrowid
             await db.execute(
                 "UPDATE sessions SET updated_at = strftime('%Y-%m-%d %H:%M:%f','now') "
                 "WHERE id = ?",
                 (session_id,),
             )
-            await db.commit()
+            if commit:
+                await db.commit()
+            return new_id
         except Exception:
             logger.exception(
                 "DB op save_message failed session=%s role=%s type=%s",
                 session_id, role, type,
             )
             raise
+
+    async def save_user_message(
+        self,
+        session_id: str,
+        content: str,
+        meta: dict | None = None,
+    ) -> int:
+        """Persist the message that opens a turn and return its id.
+
+        The row's own id is written back as its ``turn_id``: the question is
+        the first row of its turn, so it must sort inside the group.
+        Insert + update share one transaction (``commit=False``).
+        """
+        new_id = await self.save_message(
+            session_id, "user", "text", content, meta, commit=False
+        )
+        db = await self._ensure_db()
+        await db.execute(
+            "UPDATE messages SET turn_id = ? WHERE id = ?", (new_id, new_id)
+        )
+        await db.commit()
+        return new_id
 
     async def list_sessions(self, include_deleted: bool = False) -> list[SessionResponse]:
         """List all sessions, most recent first."""
@@ -374,9 +423,14 @@ class SessionManager:
         session_row = await row.fetchone()
         if session_row is None:
             return None
+        # Order by turn first so a late continuation frame (which shared the
+        # turn but has a higher seq) stays under its own question.  Legacy
+        # rows (turn_id IS NULL) sort by seq and come first; the sort key
+        # is false for them, so they never interleave with turn rows.
         msg_rows = await db.execute(
-            "SELECT id, session_id, seq, role, type, content, meta, created_at "
-            "FROM messages WHERE session_id = ? ORDER BY seq ASC",
+            "SELECT id, session_id, seq, role, type, content, meta, created_at, turn_id "
+            "FROM messages WHERE session_id = ? "
+            "ORDER BY (turn_id IS NOT NULL), turn_id, seq",
             (session_id,),
         )
         messages = []
@@ -392,6 +446,7 @@ class SessionManager:
                     content=m["content"],
                     meta=meta,
                     created_at=m["created_at"],
+                    turn_id=m["turn_id"],
                 )
             )
         return SessionDetailResponse(

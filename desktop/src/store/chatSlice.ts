@@ -20,6 +20,94 @@ interface TokenStats {
   cache_hit_rate: number  // 0.0–1.0
 }
 
+/**
+ * A prompt that has been sent but not yet acknowledged by the backend.
+ *
+ * The user bubble is only rendered on `prompt_accepted` (which carries the
+ * turn_id): rendering it optimistically meant a *rejected* prompt stayed on
+ * screen as if it had been sent, and a reload could not tell it apart from a
+ * real message.  The draft is kept here so `prompt_rejected` can restore it.
+ */
+export interface PendingPrompt {
+  clientMsgId: string
+  /** What the user typed (attachments stripped) — restored on rejection. */
+  text: string
+  /** What actually went over the wire, attachment notes included. */
+  sentText: string
+  attachments: { path: string; name: string }[]
+  timestamp: string
+}
+
+let localIdSeq = 0
+function nextLocalId(prefix: string): string {
+  localIdSeq += 1
+  return `${prefix}-${Date.now().toString(36)}-${localIdSeq}`
+}
+
+/**
+ * Insert a message at the end of its turn's block instead of blindly at the
+ * end of the array.  Frames for an older turn can arrive after a newer turn
+ * was accepted; appending would put them *below* the new question.
+ */
+function insertByTurn(msgs: Message[], msg: Message): Message[] {
+  if (msg.turnId == null) return [...msgs, msg]
+  for (let i = msgs.length - 1; i >= 0; i--) {
+    if (msgs[i].turnId === msg.turnId) {
+      const next = msgs.slice()
+      next.splice(i + 1, 0, msg)
+      return next
+    }
+  }
+  return [...msgs, msg]
+}
+
+/**
+ * Index of the last message belonging to `turnId`.  Turns are contiguous, so
+ * the first message of a *different* turn ends the search.
+ * With `turnId == null` (legacy rows) the caller's last message is the tail.
+ */
+function findTurnTail(msgs: Message[], turnId: number | null): number {
+  if (turnId == null) return msgs.length - 1
+  for (let i = msgs.length - 1; i >= 0; i--) {
+    if (msgs[i].turnId === turnId) return i
+    if (msgs[i].turnId != null) return -1
+  }
+  return -1
+}
+
+/**
+ * Append a reasoning chunk to the turn's trailing thinking message.
+ *
+ * Chunks are kept as an array; joining happens at render time.  Concatenating
+ * into `text` on every frame was O(n²) over a long turn and is what made the
+ * UI crawl late in a conversation.
+ */
+function mergeThinkingInto(
+  msgs: Message[], text: string, turnId: number | null,
+): Message[] {
+  const tail = findTurnTail(msgs, turnId)
+  const last = tail >= 0 ? msgs[tail] : undefined
+  if (last && last.type === 'thinking' && last.role === 'assistant') {
+    const chunks = last.chunks ? [...last.chunks, text] : [last.text || '', text]
+    const next = msgs.slice()
+    // `text` is intentionally not grown: `messageText()` joins the chunks.
+    next[tail] = { ...last, chunks, text: undefined }
+    return next
+  }
+  const fresh: Message = {
+    id: nextLocalId(`thinking-${turnId ?? 'legacy'}`),
+    type: 'thinking',
+    text,
+    role: 'assistant',
+    timestamp: new Date().toISOString(),
+    turnId,
+  }
+  if (tail < 0) return [...msgs, fresh]
+  const next = msgs.slice()
+  next.splice(tail + 1, 0, fresh)
+  return next
+}
+
 interface ChatState {
   messages: Message[]
   messagesBySession: Record<string, Message[]>
@@ -27,6 +115,19 @@ interface ChatState {
   streaming: boolean
   streamingSessionId: string | null
   pendingToolCalls: Map<string, ToolCall>
+  /** One in-flight prompt per session, keyed by session id. */
+  pendingPrompts: Record<string, PendingPrompt>
+  /** Set by `prompt_rejected`; the composer consumes and clears it. */
+  rejectedPrompt: { sessionId: string; prompt: PendingPrompt; reason: string } | null
+  registerPendingPrompt: (sessionId: string, prompt: PendingPrompt) => void
+  acceptPrompt: (sessionId: string, turnId: number, clientMsgId?: string | null) => boolean
+  rejectPrompt: (
+    sessionId: string,
+    clientMsgId?: string | null,
+    promptText?: string | null,
+    reason?: string | null,
+  ) => void
+  clearRejectedPrompt: () => void
   askUserData: AskUserPayload | null
   tokenStats: TokenStats | null
   tokenStatsBySession: Record<string, TokenStats>
@@ -39,8 +140,8 @@ interface ChatState {
   clearPreviewFiles: () => void
   addMessage: (msg: Message) => void
   addMessageToSession: (sessionId: string, msg: Message) => void
-  mergeThinking: (text: string) => void
-  mergeThinkingToSession: (sessionId: string, text: string) => void
+  mergeThinking: (text: string, turnId?: number | null) => void
+  mergeThinkingToSession: (sessionId: string, text: string, turnId?: number | null) => void
   updateLastMessage: (text: string) => void
   setStreaming: (v: boolean) => void
   setStreamingSession: (sessionId: string | null) => void
@@ -62,6 +163,59 @@ export const useChatStore = create<ChatState>((set, get) => ({
   streamingSessionId: null,
   sessionRunning: {} as Record<string, boolean>,
   pendingToolCalls: new Map(),
+  pendingPrompts: {} as Record<string, PendingPrompt>,
+  rejectedPrompt: null,
+  registerPendingPrompt: (sessionId, prompt) =>
+    set((state) => ({
+      pendingPrompts: { ...state.pendingPrompts, [sessionId]: prompt },
+    })),
+  acceptPrompt: (sessionId, turnId, clientMsgId) => {
+    const state = get()
+    const pending = state.pendingPrompts[sessionId]
+    if (!pending) return false
+    if (clientMsgId && pending.clientMsgId !== clientMsgId) return false
+
+    const userMsg: Message = {
+      id: `turn-${turnId}`,
+      type: 'assistant', // user bubbles have always been stored under this type
+      text: pending.sentText,
+      role: 'user',
+      timestamp: pending.timestamp,
+      turnId,
+    }
+    const sessionMsgs = insertByTurn(state.messagesBySession[sessionId] || [], userMsg)
+    const nextPending = { ...state.pendingPrompts }
+    delete nextPending[sessionId]
+    set({
+      pendingPrompts: nextPending,
+      messagesBySession: { ...state.messagesBySession, [sessionId]: sessionMsgs },
+      ...(state.activeSessionId === sessionId ? { messages: sessionMsgs } : {}),
+    })
+    return true
+  },
+  rejectPrompt: (sessionId, clientMsgId, promptText, reason) => {
+    const state = get()
+    const pending = state.pendingPrompts[sessionId]
+    // Tolerate a missing pending entry (e.g. a second window's prompt): fall
+    // back to whatever text the backend echoed back.
+    const prompt: PendingPrompt =
+      pending && (!clientMsgId || pending.clientMsgId === clientMsgId)
+        ? pending
+        : {
+            clientMsgId: clientMsgId || '',
+            text: promptText || '',
+            sentText: promptText || '',
+            attachments: [],
+            timestamp: new Date().toISOString(),
+          }
+    const nextPending = { ...state.pendingPrompts }
+    delete nextPending[sessionId]
+    set({
+      pendingPrompts: nextPending,
+      rejectedPrompt: { sessionId, prompt, reason: reason || 'busy' },
+    })
+  },
+  clearRejectedPrompt: () => set({ rejectedPrompt: null }),
   askUserData: null,
   tokenStats: null as TokenStats | null,
   tokenStatsBySession: {} as Record<string, TokenStats>,
@@ -94,46 +248,20 @@ export const useChatStore = create<ChatState>((set, get) => ({
     set((state) => ({ messages: [...state.messages, msg] })),
   addMessageToSession: (sessionId, msg) => {
     const state = get()
-    const sessionMsgs = state.messagesBySession[sessionId] || []
-    const updated = [...sessionMsgs, msg]
+    const sessionMsgs = insertByTurn(state.messagesBySession[sessionId] || [], msg)
     set({
-      messagesBySession: { ...state.messagesBySession, [sessionId]: updated },
+      messagesBySession: { ...state.messagesBySession, [sessionId]: sessionMsgs },
       // If this session is currently active, update messages too
-      ...(state.activeSessionId === sessionId ? { messages: updated } : {}),
+      ...(state.activeSessionId === sessionId ? { messages: sessionMsgs } : {}),
     })
   },
-  mergeThinking: (text) =>
-    set((state) => {
-      const msgs = [...state.messages]
-      const last = msgs[msgs.length - 1]
-      if (last && last.type === 'thinking' && last.role === 'assistant') {
-        msgs[msgs.length - 1] = { ...last, text: (last.text || '') + text }
-      } else {
-        msgs.push({
-          id: Date.now().toString() + Math.random().toString(36).slice(2),
-          type: 'thinking',
-          text,
-          role: 'assistant',
-          timestamp: new Date().toISOString(),
-        })
-      }
-      return { messages: msgs }
-    }),
-  mergeThinkingToSession: (sessionId, text) => {
+  mergeThinking: (text, turnId = null) =>
+    set((state) => ({ messages: mergeThinkingInto(state.messages, text, turnId) })),
+  mergeThinkingToSession: (sessionId, text, turnId = null) => {
     const state = get()
-    const sessionMsgs = [...(state.messagesBySession[sessionId] || [])]
-    const last = sessionMsgs[sessionMsgs.length - 1]
-    if (last && last.type === 'thinking' && last.role === 'assistant') {
-      sessionMsgs[sessionMsgs.length - 1] = { ...last, text: (last.text || '') + text }
-    } else {
-      sessionMsgs.push({
-        id: Date.now().toString() + Math.random().toString(36).slice(2),
-        type: 'thinking',
-        text,
-        role: 'assistant',
-        timestamp: new Date().toISOString(),
-      })
-    }
+    const sessionMsgs = mergeThinkingInto(
+      state.messagesBySession[sessionId] || [], text, turnId ?? null,
+    )
     set({
       messagesBySession: { ...state.messagesBySession, [sessionId]: sessionMsgs },
       ...(state.activeSessionId === sessionId ? { messages: sessionMsgs } : {}),
@@ -275,6 +403,11 @@ export const useChatStore = create<ChatState>((set, get) => ({
           role,
           timestamp: (m.created_at as string) || new Date().toISOString(),
           costUsd,
+          // The backend already orders by (turn_id, seq) with legacy NULL
+          // rows first; carry both so the list can re-order live inserts
+          // without guessing.
+          turnId: (m.turn_id as number | null | undefined) ?? null,
+          seq: m.seq as number | undefined,
         }
       })
 

@@ -1,26 +1,27 @@
 # -*- coding: utf-8 -*-
-"""问题三复现：长任务期间追问 → 回复错位 / 界面看起来"总对上一问"。
+"""问题三回归验证：长任务期间追问 → 拒绝可见 + 回合归属。
 
-复现方式
---------
-用**产品真实代码**（your_agent.service.ws.create_ws_router + 真实
-SessionManager <-> 真实 SQLite 表结构 + 真实 _stream_and_forward/_drain_stream）
-起一个 WS 端点，只在 SDK 边界（Agent 类）打桩，模拟一个"很慢的子智能体"回合：
+整改前的缺陷（由本脚本的上一版 4/4 判据证实）：追问 Q2 在流式期间被拒绝，
+但 Q2 **先落库后拒绝**，前端乐观回显也不回滚；因此数据库里有 Q2、模型从未收到、
+界面显示为已发送，且没有任何回合归属，刷新后错位依旧。
 
-  回合 1（Q1）：先吐 thinking 块 → 睡 1.2 秒（模拟子智能体耗时）→ 吐最终正文 → ResultMessage
-  回合 2（Q2）：立即吐正文 → ResultMessage
+本脚本用**产品真实代码**（your_agent.service.ws.create_ws_router + 真实
+SessionManager + 真实 _stream_and_forward/_drain_stream）起一个 WS 端点，
+只在 SDK 边界（Agent 类）打桩，模拟一个"很慢的子智能体"回合：
 
-测试脚本在收到 Q1 的第一个 thinking 帧后立刻发 Q2（模拟"等了一会儿去问进度"），
-然后记录**全部出站帧的到达顺序与时刻**，并回读数据库。
+  回合 1（Q1）：thinking 块 → 睡 1.2 秒（模拟子智能体耗时）→ 正文 → ResultMessage
+  回合 2（Q2）：流式期间发出，应被拒绝
+  回合 3（Q3）：Q1 的 done 之后发出，应被接受并带自己的 turn_id
 
-判据（三条，全部来自代码事实，不依赖主观判断）
-  C1. Q2 收到 `busy` 帧 —— ws.py 的会话串行化守卫（拒绝，不排队）
-  C2. Q2 的用户文本**仍然被写进 messages 表** —— busy 守卫在持久化之后
-  C3. 桩 Agent 收到的 prompt 列表里**没有 Q2** —— 模型上下文与界面内容永久分叉
-  C4. 帧顺序：Q1 的正文帧在 Q2 之后才到达 —— 前端只有"追加到数组末尾"，
-      因此这条正文在界面上必然渲染在 Q2 下方
-
-附加：回读数据库的 seq 顺序，证明**刷新页面后错位依然存在**（不是纯前端现象）。
+判据（全部来自代码事实，不依赖主观判断）
+  R1. Q2 收到 `prompt_rejected`，reason=busy，且原样带回 prompt_text
+      （前端据此把文本恢复到输入框）
+  R2. Q2 **没有**写进 messages 表：user 行只有 Q1、Q3 两条
+  R3. 桩 Agent 收到的 prompt 列表里没有 Q2
+  R4. Q1 的每个 assistant 帧都带同一个非空 turn_id，且等于 Q1 用户行的 id
+  R5. Q3 的 prompt_accepted 带一个新的 turn_id（不等于 Q1 的），
+      且 Q3 的回答帧挂在该 turn_id 下
+  R6. 回读顺序按 (turn_id, seq) 分组：Q1 → A1 → Q3 → A3
 
 运行
 ----
@@ -138,13 +139,24 @@ def main() -> int:
     session_id = "sess_desync_" + uuid.uuid4().hex[:8]
     q1 = "Q1：启动一个很长的子智能体任务"
     q2 = "Q2：子智能体跑完了吗？进度如何？"
+    q3 = "Q3：那继续下一步"
 
     frames: list[tuple[float, dict]] = []
     t0 = time.perf_counter()
 
+    def read_until_done(ws) -> None:
+        while True:
+            f = ws.receive_json()
+            frames.append((time.perf_counter() - t0, f))
+            if f.get("type") == "done":
+                return
+
     with TestClient(app) as client:
         with client.websocket_connect("/ws/chat") as ws:
-            ws.send_json({"type": "prompt", "session_id": session_id, "text": q1})
+            ws.send_json({
+                "type": "prompt", "session_id": session_id,
+                "text": q1, "client_msg_id": "c-1",
+            })
             # 等到第一个 thinking 帧 = 回合 1 已经开始流式输出
             while True:
                 f = ws.receive_json()
@@ -153,84 +165,128 @@ def main() -> int:
                     break
             # 用户在"感觉子智能体该跑完了"的时刻追问
             t_q2 = time.perf_counter() - t0
-            ws.send_json({"type": "prompt", "session_id": session_id, "text": q2})
-            # 继续收到 done 为止
-            while True:
-                f = ws.receive_json()
-                frames.append((time.perf_counter() - t0, f))
-                if f.get("type") == "done":
-                    break
+            ws.send_json({
+                "type": "prompt", "session_id": session_id,
+                "text": q2, "client_msg_id": "c-2",
+            })
+            read_until_done(ws)
+            t_q1_done = time.perf_counter() - t0
+
+            # 回合 1 结束后再提问：应被接受，并拿到自己的 turn_id
+            t_q3 = time.perf_counter() - t0
+            ws.send_json({
+                "type": "prompt", "session_id": session_id,
+                "text": q3, "client_msg_id": "c-3",
+            })
+            read_until_done(ws)
 
     print("=" * 78)
     print("出站帧时间线（t = 相对 Q1 发出的秒数）")
     print("=" * 78)
     for t, f in frames:
         typ = f.get("type")
+        tid = f.get("turn_id")
         if typ in ("thinking", "assistant"):
             body = (f.get("text") or "").replace("\n", " ")
-            body = body if len(body) <= 46 else body[:46] + "…"
-            print(f"  t={t:6.3f}s  {typ:<12} {body}")
+            body = body if len(body) <= 40 else body[:40] + "…"
+            print(f"  t={t:6.3f}s  {typ:<12} turn={str(tid):<5} {body}")
         elif typ == "status":
-            print(f"  t={t:6.3f}s  {'status':<12} running={f.get('running')}")
+            print(f"  t={t:6.3f}s  {'status':<12} turn={str(tid):<5} running={f.get('running')}")
         else:
-            print(f"  t={t:6.3f}s  {typ:<12} {json.dumps(f, ensure_ascii=False)[:110]}")
-    print(f"\n  ★ Q2 发出于 t={t_q2:.3f}s")
+            print(
+                f"  t={t:6.3f}s  {typ:<12} turn={str(tid):<5} "
+                f"{json.dumps(f, ensure_ascii=False)[:96]}"
+            )
+    print(f"\n  ★ Q2 发出于 t={t_q2:.3f}s · Q1 done @ t={t_q1_done:.3f}s · Q3 发出于 t={t_q3:.3f}s")
 
-    busy = [t for t, f in frames if f.get("type") == "busy"]
-    a1 = [(t, f) for t, f in frames if f.get("type") == "assistant" and "[A1]" in (f.get("text") or "")]
+    rejected = [(t, f) for t, f in frames if f.get("type") == "prompt_rejected"]
+    accepted = [(t, f) for t, f in frames if f.get("type") == "prompt_accepted"]
+    accepted_q1 = next((f for _, f in accepted if f.get("client_msg_id") == "c-1"), None)
+    accepted_q3 = next((f for _, f in accepted if f.get("client_msg_id") == "c-3"), None)
 
     # ------------------------------------------------------------ 回读数据库
     async def read_db():
         mgr = SessionManager(db_path)
-        db = await mgr._ensure_db()
-        cur = await db.execute(
-            "SELECT seq, role, type, content FROM messages WHERE session_id=? ORDER BY seq",
-            (session_id,),
-        )
-        rows = [dict(r) for r in await cur.fetchall()]
-        await db.close()
-        return rows
+        detail = await mgr.get_session(session_id)
+        await mgr.close()
+        return detail.messages if detail else []
 
     rows = asyncio.run(read_db())
 
     print("\n" + "=" * 78)
-    print("数据库回读（刷新页面时前端拿到的顺序）")
+    print("数据库回读（真实 get_session 的排序：turn_id, seq）")
     print("=" * 78)
     for r in rows:
-        c = r["content"]
-        if r["type"] == "text":
-            try:
-                c = json.loads(c).get("text", c)
-            except Exception:
-                pass
-        elif r["type"] in ("thinking",):
+        c = r.content
+        if r.type in ("text", "thinking"):
             try:
                 c = json.loads(c).get("text", c)
             except Exception:
                 pass
         c = str(c).replace("\n", " ")
-        c = c if len(c) <= 52 else c[:52] + "…"
-        print(f"  seq={r['seq']:<3} {r['role']:<9} {r['type']:<9} {c}")
+        c = c if len(c) <= 46 else c[:46] + "…"
+        print(
+            f"  seq={r.seq:<3} turn={str(r.turn_id):<5} "
+            f"{r.role:<9} {r.type:<9} {c}"
+        )
 
-    user_texts = [r["content"] for r in rows if r["role"] == "user"]
+    user_rows = [r for r in rows if r.role == "user"]
+    q1_tid = accepted_q1.get("turn_id") if accepted_q1 else None
+    q3_tid = accepted_q3.get("turn_id") if accepted_q3 else None
+
+    r1 = bool(rejected) and (
+        rejected[0][1].get("reason") == "busy"
+        and rejected[0][1].get("prompt_text") == q2
+        and rejected[0][1].get("client_msg_id") == "c-2"
+    )
+    r2 = [r.content for r in user_rows] == [q1, q3]
+    r3 = q2 not in RECEIVED_PROMPTS and q3 in RECEIVED_PROMPTS
+
+    turn1_frames = [
+        f for t, f in frames
+        if t_q2 <= t <= t_q1_done
+        and f.get("type") in ("thinking", "assistant", "tool_call", "tool_result")
+    ]
+    r4 = (
+        q1_tid is not None
+        and q1_tid == (row_tid := next(
+            (r.turn_id for r in user_rows if r.content == q1), None
+        ))
+        and bool(turn1_frames)
+        and all(f.get("turn_id") == q1_tid for f in turn1_frames)
+    )
+
+    turn3_frames = [
+        f for t, f in frames
+        if t >= t_q3 and f.get("type") in ("assistant", "thinking")
+    ]
+    r5 = (
+        q1_tid is not None and q3_tid is not None and q3_tid != q1_tid
+        and bool(turn3_frames)
+        and all(f.get("turn_id") == q3_tid for f in turn3_frames)
+    )
+
+    row_turns = [r.turn_id for r in rows]
+    r6 = (
+        q1_tid in row_turns and q3_tid in row_turns
+        and max(i for i, v in enumerate(row_turns) if v == q1_tid)
+        < min(i for i, v in enumerate(row_turns) if v == q3_tid)
+        and [r.role for r in rows if r.role == "user"] == ["user", "user"]
+    )
 
     print("\n" + "=" * 78)
     print("判据")
     print("=" * 78)
-    c1 = bool(busy)
-    c2 = q2 in user_texts
-    c3 = q2 not in RECEIVED_PROMPTS
-    c4 = bool(a1) and busy and a1[0][0] > busy[0]
-    print(f"  C1 Q2 收到 busy 帧            : {'PASS' if c1 else 'FAIL'}  (busy @ t={busy[0]:.3f}s)" if c1 else "  C1 Q2 收到 busy 帧            : FAIL")
-    print(f"  C2 Q2 仍写入数据库            : {'PASS' if c2 else 'FAIL'}  (user 行={len(user_texts)} 条)")
-    print(f"  C3 模型从未收到 Q2            : {'PASS' if c3 else 'FAIL'}  (Agent 实收 prompt={len(RECEIVED_PROMPTS)} 条)")
-    if a1 and busy:
-        print(f"  C4 A1 正文晚于 busy 到达      : {'PASS' if c4 else 'FAIL'}  (A1 @ t={a1[0][0]:.3f}s > busy @ t={busy[0]:.3f}s)")
-    else:
-        print("  C4 A1 正文晚于 busy 到达      : FAIL  (缺少 A1 或 busy)")
+    print(f"  R1 Q2 收到 prompt_rejected    : {'PASS' if r1 else 'FAIL'}"
+          + (f"  (reason={rejected[0][1].get('reason')}, 原文本已带回)" if rejected else ""))
+    print(f"  R2 Q2 未写库                  : {'PASS' if r2 else 'FAIL'}  (user 行={len(user_rows)} 条)")
+    print(f"  R3 模型从未收到 Q2            : {'PASS' if r3 else 'FAIL'}  (Agent 实收 prompt={len(RECEIVED_PROMPTS)} 条)")
+    print(f"  R4 Q1 全部帧挂在 turn_id={q1_tid} : {'PASS' if r4 else 'FAIL'}")
+    print(f"  R5 Q3 获得新 turn_id={q3_tid}     : {'PASS' if r5 else 'FAIL'}")
+    print(f"  R6 回读按 turn 分组           : {'PASS' if r6 else 'FAIL'}")
 
-    ok = all([c1, c2, c3, c4])
-    print("\n  结论：" + ("四条判据全部成立 —— 缺陷可复现。" if ok else "存在判据不成立，需复核。"))
+    ok = all([r1, r2, r3, r4, r5, r6])
+    print("\n  结论：" + ("六条判据全部成立 —— 拒绝可见、无幻影消息、回合归属正确。" if ok else "存在判据不成立，需复核。"))
 
     if not os.environ.get("AG_KEEP_TMP"):
         shutil.rmtree(tmpdir, ignore_errors=True)

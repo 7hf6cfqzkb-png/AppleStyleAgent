@@ -163,8 +163,13 @@ class TestWebSocketIntegration:
             with TestClient(app) as client:
                 with client.websocket_connect("/ws/chat") as ws:
                     ws.send_json({"type": "prompt", "text": "Count from 1 to 1000 slowly"})
-                    # Let the stream start
+                    # Let the stream start. The first frames of a turn are
+                    # bookkeeping (`prompt_accepted`, then a `status`
+                    # broadcast) — the turn contract says the user row is
+                    # persisted before the first content frame.
                     data = ws.receive_json()
+                    while data["type"] in ("prompt_accepted", "status"):
+                        data = ws.receive_json()
                     assert data["type"] == "assistant"
                     # Stop interrupts the stream loop; connection closes cleanly
                     ws.send_json({"type": "stop"})

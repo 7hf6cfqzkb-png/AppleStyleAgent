@@ -63,7 +63,8 @@
 ### T2.1 持久化
 
 - `SessionManager._ensure_db`：`PRAGMA table_info(messages)` 缺 `turn_id` 时 `ALTER TABLE messages ADD COLUMN turn_id INTEGER`；`CREATE INDEX IF NOT EXISTS idx_messages_session_turn`。
-- `save_message(..., turn_id=None)` → 返回 `(id, seq)`（用 `cursor.lastrowid` + `SELECT`，或 `RETURNING`）。
+- `save_message(..., turn_id=None, commit=True)` → 返回新行 `id`（`cursor.lastrowid`；`seq` 不需要回传，调用方从不使用，读回按 `(turn_id, seq)` 排序）。
+- 新增 `save_user_message(session_id, content)`：用户行的 `id` 就是 `turn_id`，插入时不知道 id，因此 `INSERT(commit=False)` → `UPDATE messages SET turn_id = id` → `commit()`，三步同一事务。
 - `get_session` 查询带 `turn_id`，`ORDER BY turn_id IS NOT NULL, turn_id, seq`。
 - `MessageResponse.turn_id: int | None`。
 
@@ -81,24 +82,26 @@
 
 ### T2.4 前端
 
-- `types.ts`：`Message.turnId`、`seq`；`StreamPayload.turn_id/client_msg_id`。
+- `types.ts`：`Message.turnId/seq/chunks`；`StreamPayload.turn_id/client_msg_id/reason/prompt_text`。
 - `chatSlice.ts`：
-  - `addMessageToSession` 按 `turnId` 归组插入；
-  - 新增 `acceptPrompt(sessionId, turnId, clientMsgId, text)` 与 `rejectPrompt(...)`；
-  - `openSession` 映射 `turn_id`，按服务端顺序直接渲染。
+  - `addMessageToSession` 按 `turnId` 归组插入（`insertByTurn`），晚到的旧回合帧不会落到新问题下面；
+  - 新增 `pendingPrompts`（按 session）、`acceptPrompt`（校验 `client_msg_id`，用 pending 的草稿插入用户行）、`rejectPrompt`（**不插气泡**，写入 `rejectedPrompt` 供输入框消费）、`clearRejectedPrompt`；
+  - `mergeThinking*` 改为 `chunks: string[]`，按 `(turnId, 回合尾部)` 归并；不再字符串线性累加；
+  - `openSession` 映射 `turn_id`/`seq`。
 - `InputArea.tsx`：
-  - 发送时不再立即插入用户气泡；记录 `pendingPrompt`；等 `prompt_accepted` 插入，`prompt_rejected` 恢复文本 + toast；
-  - 删除"backend queues"注释与 `busy` 分支，改 `prompt_rejected`；
-  - 历史导航改为事件时 `useChatStore.getState()` 读取，不订阅 `messages`。
-- `MessageList.tsx`：按 `turnId` 分组；legacy `null` 按 `seq`。
+  - 发送时不再立即插入用户气泡；登记 `pendingPrompt {clientMsgId, text, sentText, attachments}`；等 `prompt_accepted` 插入，`prompt_rejected` 恢复草稿 + 附件 + toast；
+  - 发送帧带 `client_msg_id`；旧 `busy` 帧归一化为 `prompt_rejected`；
+  - 历史导航改为订阅回调写 `ref`（发送时读取），不再订阅整个 `messages` 数组。
+- `MessageList.tsx`：`orderMessages` 先按 `turnId` 稳定分组（legacy `null` 在前、保持到达顺序），再对**全为回读行**的回合按 `seq` 排序；thinking 预览只取前 60 字符，不再 join 全文。
 
 ### T2.5 验收
 
-- 改造 `repro/test_turn_desync.py`：busy 时无 Q2 行、收到 `prompt_rejected`。
-- 新增 WS 双连接测试（TestClient/httpx 或直接调用 router 依赖）：第二个连接被拒。
-- 构造 Q1/A1/Q2/A2 回读顺序断言。
-- 旧库兼容：临时库 + 无 `turn_id` 的旧行。
-- `cd desktop && npm run build`。
+- 改造 `repro/test_turn_desync.py`：busy 时无 Q2 行、收到 `prompt_rejected`（**R1–R6 全 PASS**）。
+- 新增 `tests/test_turn_contract.py`：
+  - `test_second_connection_is_rejected_while_session_busy` — 两个 WS 连接同一 session，第二个收到 `prompt_rejected{busy}`，且 DB 中 user 行只有 Q1；
+  - `test_history_orders_legacy_rows_before_turns` — 临时库 + 无 `turn_id` 的旧行，回读顺序 = legacy → legacy → 回合内按 seq。
+- 新增 `desktop/src/__tests__/turnStore.test.ts`（8 例）：ack 才插气泡、拒绝不落消息并回填草稿、`client_msg_id` 不匹配忽略、晚到帧回到本回合、thinking 按回合分块合并、`orderMessages` 排序。
+- `cd desktop && npm run build` 通过；`npx vitest run` 30/30。
 
 ---
 

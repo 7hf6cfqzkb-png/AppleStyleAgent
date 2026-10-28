@@ -1,6 +1,7 @@
 import { useState, useCallback, useEffect, useRef } from 'react'
 import { ArrowUp, Brain, Zap, Mic, CircleStop, Paperclip, X, FileText, Sparkles, EyeOff, Wand2, Image } from 'lucide-react'
 import { useChatStore, useConnectionStore, useConfigStore, useSessionStore } from '../store'
+import type { Message } from '../types'
 import { showToast } from './Toast'
 import { useWebSocket } from '../hooks/useWebSocket'
 import { useGlassShine } from '../hooks/useGlassShine'
@@ -33,6 +34,45 @@ function handleIncomingMessage(data: Record<string, unknown>) {
     console.debug('[WS route] type=%s msg.sid=%s fallback=%s → routed to=%s', msg.type, msg.session_id, state.streamingSessionId, msgSessionId)
   }
 
+  // The prompt was accepted: the user row now exists and its id is the turn
+  // id.  Only now may the user bubble be rendered — the previous optimistic
+  // insert left rejected prompts on screen as if they had been sent.
+  if (msg.type === 'prompt_accepted') {
+    const sid = (msg.session_id as string) || ''
+    const turnId = typeof msg.turn_id === 'number' ? msg.turn_id : null
+    if (sid && turnId != null) {
+      state.acceptPrompt(sid, turnId, msg.client_msg_id as string | undefined)
+      state.setSessionRunning(sid, true)
+    }
+    return
+  }
+
+  // The prompt was refused (session busy / stopped).  Nothing was written to
+  // the database; hand the draft back to the composer so the user can resend.
+  if (msg.type === 'prompt_rejected' || msg.type === 'busy') {
+    const sid = (msg.session_id as string) || state.activeSessionId
+      || state.streamingSessionId || ''
+    const reason = msg.type === 'busy' ? 'busy' : ((msg.reason as string) || 'busy')
+    state.rejectPrompt(
+      sid,
+      (msg.client_msg_id as string) || null,
+      (msg.prompt_text as string) || null,
+      reason,
+    )
+    if (sid) state.setSessionRunning(sid, false)
+    if (!state.streamingSessionId || state.streamingSessionId === sid) {
+      state.setStreaming(false)
+      state.setStreamingSession(null)
+    }
+    showToast(
+      reason === 'busy'
+        ? '该会话仍在生成，消息未发送，已恢复到输入框'
+        : '消息未发送，已恢复到输入框',
+      'info',
+    )
+    return
+  }
+
   if (msg.type === 'done') {
     console.debug('[WS] received done session=%s active=%s streaming=%s', msg.session_id, state.activeSessionId, state.streamingSessionId)
     const finishedId = (msg.session_id as string) || state.streamingSessionId
@@ -52,17 +92,6 @@ function handleIncomingMessage(data: Record<string, unknown>) {
     if (sid && typeof msg.running === 'boolean') {
       useChatStore.getState().setSessionRunning(sid, Boolean(msg.running))
     }
-    return
-  }
-
-  // Backend refused a prompt because that session is still streaming (the
-  // in-flight turn is *not* killed — P2 sends `busy` instead). Give an
-  // explicit signal so the user is never left wondering: this branch must
-  // exist, otherwise the frame falls through to the generic message branch
-  // and produces an empty junk bubble.
-  if (msg.type === 'busy') {
-    console.debug('[WS] busy session=%s — prompt refused while streaming', msg.session_id)
-    showToast('当前正在生成，请稍候或点停止', 'info')
     return
   }
 
@@ -125,6 +154,7 @@ function handleIncomingMessage(data: Record<string, unknown>) {
       costUsd: msg.cost_usd as number | undefined,
       role: 'assistant' as const,
       timestamp: new Date().toISOString(),
+      turnId: typeof msg.turn_id === 'number' ? msg.turn_id : null,
     }
     if (msgSessionId) {
       state.addMessageToSession(msgSessionId, errorMsg)
@@ -137,10 +167,11 @@ function handleIncomingMessage(data: Record<string, unknown>) {
 
   if (msg.type === 'thinking') {
     const thinkingText = (msg.text as string) || ''
+    const thinkingTurn = typeof msg.turn_id === 'number' ? msg.turn_id : null
     if (msgSessionId) {
-      state.mergeThinkingToSession(msgSessionId, thinkingText)
+      state.mergeThinkingToSession(msgSessionId, thinkingText, thinkingTurn)
     } else {
-      state.mergeThinking(thinkingText)
+      state.mergeThinking(thinkingText, thinkingTurn)
     }
     return
   }
@@ -155,6 +186,7 @@ function handleIncomingMessage(data: Record<string, unknown>) {
     toolUseId: msg.tool_use_id as string | undefined,
     role: 'assistant' as const,
     timestamp: new Date().toISOString(),
+    turnId: typeof msg.turn_id === 'number' ? msg.turn_id : null,
   }
 
   if (msgSessionId) {
@@ -179,19 +211,31 @@ export default function InputArea() {
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const imageInputRef = useRef<HTMLInputElement | null>(null)
   // History navigation: up/down arrow fills previous user messages.
-  const messages = useChatStore((s) => s.messages)
+  // Read through a ref instead of subscribing to `messages`: every reasoning
+  // chunk replaces that array, and re-rendering the whole composer per chunk
+  // made typing stutter mid-stream.
+  const messagesRef = useRef<Message[]>(useChatStore.getState().messages)
+  useEffect(
+    () => useChatStore.subscribe((s) => { messagesRef.current = s.messages }),
+    [],
+  )
   const [historyIdx, setHistoryIdx] = useState(-1)
   const historyDraft = useRef('')
-  const userMessages = messages.filter((m) => m.role === 'user' && m.text)
+  const historyEntries = useCallback(
+    () => messagesRef.current.filter((m) => m.role === 'user' && m.text),
+    [],
+  )
   const onUp = useCallback(() => {
+    const userMessages = historyEntries()
     if (userMessages.length === 0) return
     const next = historyIdx === -1 ? userMessages.length - 1 : Math.max(0, historyIdx - 1)
     if (historyIdx === -1) historyDraft.current = value
     setHistoryIdx(next)
     setValue(userMessages[next].text || '')
-  }, [userMessages, historyIdx, value])
+  }, [historyEntries, historyIdx, value])
   const onDown = useCallback(() => {
     if (historyIdx === -1) return
+    const userMessages = historyEntries()
     const next = historyIdx + 1
     if (next >= userMessages.length) {
       setHistoryIdx(-1)
@@ -200,7 +244,7 @@ export default function InputArea() {
       setHistoryIdx(next)
       setValue(userMessages[next].text || '')
     }
-  }, [userMessages, historyIdx])
+  }, [historyEntries, historyIdx])
 
   const pickFiles = () => fileInputRef.current?.click()
 
@@ -300,7 +344,9 @@ export default function InputArea() {
   const tokenStats = useChatStore((s) => s.tokenStats)
   const activeSessionId = useChatStore((s) => s.activeSessionId)
   const streamingSessionId = useChatStore((s) => s.streamingSessionId)
-  const addMessage = useChatStore((s) => s.addMessageToSession)
+  const registerPendingPrompt = useChatStore((s) => s.registerPendingPrompt)
+  const rejectedPrompt = useChatStore((s) => s.rejectedPrompt)
+  const clearRejectedPrompt = useChatStore((s) => s.clearRejectedPrompt)
   const switchSession = useChatStore((s) => s.switchSession)
   const setStreaming = useChatStore((s) => s.setStreaming)
   const setStreamingSession = useChatStore((s) => s.setStreamingSession)
@@ -335,6 +381,26 @@ export default function InputArea() {
   sendRef.current = send
   const askUserData = useChatStore((s) => s.askUserData)
   const setAskUserData = useChatStore((s) => s.setAskUserData)
+
+  // A rejected prompt was never persisted and its bubble was never rendered.
+  // Put the draft back where the user can resend it — without clobbering text
+  // they may have typed while the rejection was in flight.
+  useEffect(() => {
+    if (!rejectedPrompt) return
+    const { prompt } = rejectedPrompt
+    setValue((cur) => (cur.trim() ? `${prompt.text}\n${cur}` : prompt.text))
+    if (prompt.attachments.length > 0) {
+      setAttachments((cur) => {
+        const merged = [...cur]
+        for (const a of prompt.attachments) {
+          if (!merged.some((x) => x.path === a.path)) merged.push(a)
+        }
+        return merged
+      })
+    }
+    setHistoryIdx(-1)
+    clearRejectedPrompt()
+  }, [rejectedPrompt, clearRejectedPrompt])
   const shineRef = useGlassShine()
   const { recording: sttRecording, partialText: sttText, error: sttError, start: sttStart, stop: sttStop, resetBuffer: sttResetBuffer } = useStt()
   // Live-paint STT partial/final into the input box so the user sees
@@ -405,9 +471,10 @@ export default function InputArea() {
       return
     }
 
-    // If the agent is still streaming from a previous message, allow
-    // sending — the backend queues prompts per session. Cancel the
-    // stale streaming state so the UI never looks stuck.
+    // Sending while *another* session is streaming is fine — turn state is
+    // per session. Clear the stale single-active streaming lock so the UI
+    // never looks stuck. Sending while *this* session is streaming is judged
+    // by the backend and answered with `prompt_rejected` (nothing is queued).
     if (streamingSessionId && streamingSessionId !== useChatStore.getState().activeSessionId) {
       useChatStore.getState().setStreaming(false)
       useChatStore.getState().setStreamingSession(null)
@@ -459,11 +526,16 @@ export default function InputArea() {
       persistSession(sid, title, currentModel, defaultWs)
     }
 
-    addMessage(sid, {
-      id: Date.now().toString() + Math.random().toString(36).slice(2),
-      type: 'assistant',
-      text: sentText,
-      role: 'user',
+    // Do NOT render the bubble yet: the user row is written by the backend
+    // (its id becomes the turn id) and acknowledged with `prompt_accepted`.
+    // Rendering optimistically is what left *rejected* prompts on screen as
+    // if they had been sent.  The draft is kept so a rejection can restore it.
+    const clientMsgId = `c-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
+    registerPendingPrompt(sid, {
+      clientMsgId,
+      text,
+      sentText,
+      attachments: [...attachments],
       timestamp: new Date().toISOString(),
     })
     setValue('')
@@ -501,6 +573,7 @@ export default function InputArea() {
     send({
       type: 'prompt',
       text: sentText,
+      client_msg_id: clientMsgId,
       model: currentModel,
       session_id: sid,
       base_url: currentBaseUrl,
@@ -523,7 +596,7 @@ export default function InputArea() {
     // can retry.  The useWebSocket hook logs readyState for diagnosis.
     if (!streaming) setStreaming(true)
     setStreamingSession(sid)
-  }, [value, attachments, activeFile, activeFileIncluded, activeLine, activeLineIncluded, streaming, addMessage, send, setStreaming, setStreamingSession, currentModel, currentBaseUrl, currentAuthToken, currentHaikuModel, currentSonnetModel, currentOpusModel, currentSubagentModel, currentMaxContextTokens, permissionMode, thinkingMode, browserEnabled, gitlabEnabled, trace32Enabled, addSession, setActive, switchSession, persistSession, sttResetBuffer])
+  }, [value, attachments, activeFile, activeFileIncluded, activeLine, activeLineIncluded, streaming, registerPendingPrompt, send, setStreaming, setStreamingSession, currentModel, currentBaseUrl, currentAuthToken, currentHaikuModel, currentSonnetModel, currentOpusModel, currentSubagentModel, currentMaxContextTokens, permissionMode, thinkingMode, browserEnabled, gitlabEnabled, trace32Enabled, addSession, setActive, switchSession, persistSession, sttResetBuffer])
 
   const handleStop = useCallback(() => {
     // P5 · 2.7: ONE channel only. This used to fire a WS `stop` *and* a

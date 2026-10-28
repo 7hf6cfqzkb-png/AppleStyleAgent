@@ -11,6 +11,20 @@ export interface Message {
   costUsd?: number
   role: 'user' | 'assistant'
   timestamp: string
+  /**
+   * Turn identity: the id of the user row that opened the turn.
+   * `null`/absent for rows written before turn identity existed — those must
+   * keep arrival order and are never reordered or backfilled.
+   */
+  turnId?: number | null
+  /** Backend row sequence; only present on history read-back. */
+  seq?: number
+  /**
+   * Reasoning arrives in many small chunks. They are appended here instead of
+   * being concatenated into `text` on every frame (that was O(n²) per turn).
+   * Render via `messageText()`.
+   */
+  chunks?: string[]
 }
 
 export interface ToolCall {
@@ -126,4 +140,13 @@ export interface StreamPayload {
   text?: string
   session_id?: string
   permission_mode?: string
+  /** Turn identity echoed on every frame produced by a turn. */
+  turn_id?: number | null
+  client_msg_id?: string | null
+  /** prompt_rejected */
+  reason?: string | null
+  prompt_text?: string | null
+  /** reasoning_delta */
+  chars?: number
+  preview?: string
 }

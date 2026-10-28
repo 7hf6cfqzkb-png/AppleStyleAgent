@@ -26,7 +26,16 @@ class TestPromptRequest:
     def test_serialize_to_json(self):
         msg = PromptRequest(type="prompt", text="hello", session_id="sess_123")
         data = json.loads(msg.model_dump_json())
-        assert data == {"type": "prompt", "text": "hello", "session_id": "sess_123"}
+        assert data == {
+            "type": "prompt",
+            "text": "hello",
+            "session_id": "sess_123",
+            "workspace": "",
+            # Turn contract: the client tags its prompt so the server's
+            # `prompt_accepted` / `prompt_rejected` can be matched to it.
+            "client_msg_id": None,
+            "include_reasoning": False,
+        }
 
     def test_deserialize_from_json(self):
         raw = '{"type": "prompt", "text": "hello"}'
@@ -77,7 +86,11 @@ class TestStreamMessage:
     def test_serialize_to_json_minimal(self):
         msg = StreamMessage(type="assistant", text="ok")
         data = json.loads(msg.model_dump_json(exclude_none=True))
-        assert data == {"type": "assistant", "text": "ok"}
+        # `multi_select` is a non-optional bool (ask_user field) so it is
+        # always present; every turn-scoped field is None and must be omitted.
+        assert data == {"type": "assistant", "text": "ok", "multi_select": False}
+        assert "turn_id" not in data
+        assert "client_msg_id" not in data
 
     def test_deserialize_from_json(self):
         raw = '{"type": "thinking", "text": "Let me see..."}'

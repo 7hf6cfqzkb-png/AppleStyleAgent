@@ -2,8 +2,50 @@ import { useEffect, useRef, useState, useMemo } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { useChatStore } from '../store'
 import type { Message } from '../types'
+import { messagePreview } from '../utils/messageText'
 import UserMessage from './UserMessage'
 import AssistantMessage from './AssistantMessage'
+
+/**
+ * Order by turn identity, then by backend sequence within the turn.
+ *
+ * Legacy rows (written before turn identity existed) keep their arrival order
+ * and stay ahead of every turn — they are never reordered or backfilled.
+ * A frame for an older turn can arrive after a newer question was accepted;
+ * without this the previous turn's tail would render *below* the new question.
+ */
+export function orderMessages(messages: Message[]): Message[] {
+  if (messages.length < 2) return messages
+
+  // Phase 1: stable sort by turn, legacy (null) rows first in arrival order.
+  // Live frames are appended in arrival order, so within a turn this is
+  // already the truth.
+  const ordered = messages
+    .map((m, i) => ({ m, i }))
+    .sort((a, b) => {
+      const at = a.m.turnId ?? -1
+      const bt = b.m.turnId ?? -1
+      return at === bt ? a.i - b.i : at - bt
+    })
+    .map(({ m }) => m)
+
+  // Phase 2: a turn read back from the backend carries `seq`; honour it for
+  // that run only. Runs with any live (seq-less) message keep arrival order —
+  // mixing the two keys is not a consistent ordering.
+  let start = 0
+  for (let end = 1; end <= ordered.length; end++) {
+    const boundary = end === ordered.length
+      || ordered[end].turnId !== ordered[start].turnId
+    if (!boundary) continue
+    const run = ordered.slice(start, end)
+    if (run.length > 1 && run.every((m) => m.seq != null)) {
+      run.sort((a, b) => (a.seq as number) - (b.seq as number))
+      for (let k = 0; k < run.length; k++) ordered[start + k] = run[k]
+    }
+    start = end
+  }
+  return ordered
+}
 
 /** Group consecutive thinking messages so they render as one foldable block. */
 function groupMessages(messages: Message[]): (Message | Message[])[] {
@@ -34,8 +76,10 @@ export default function MessageList() {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
   }, [messages])
 
-  // Collapse consecutive thinking lines into foldable groups
-  const grouped = useMemo(() => groupMessages(messages), [messages])
+  // Turner ordering first, then collapse consecutive thinking lines into
+  // foldable groups.
+  const ordered = useMemo(() => orderMessages(messages), [messages])
+  const grouped = useMemo(() => groupMessages(ordered), [ordered])
 
   return (
     <div className="flex-1 overflow-y-auto py-4 px-2 space-y-0 min-w-0 message-list-container">
@@ -77,7 +121,7 @@ export default function MessageList() {
       {/* Show a thinking indicator immediately when streaming starts,
           before the first thinking block arrives from the backend.
           Bridges the 2s agent-creation gap so the UI never looks frozen. */}
-      {streaming && messages.length > 0 && messages[messages.length - 1].role === 'user' && (
+      {streaming && ordered.length > 0 && ordered[ordered.length - 1].role === 'user' && (
         <div className="px-4 py-0.5">
           <span className="text-[10px] italic text-ios-text-secondary opacity-40">thinking…</span>
         </div>
@@ -89,8 +133,11 @@ export default function MessageList() {
 /** Foldable wrapper for 2+ consecutive thinking messages. */
 function ThinkingGroup({ group }: { group: Message[] }) {
   const [expanded, setExpanded] = useState(false)
-  // Keep the last thinking content visible as a preview
-  const lastThinking = group[group.length - 1]?.text || ''
+  // Keep the last thinking content visible as a preview (prefix only — the
+  // full chunk list is not joined while collapsed)
+  const lastThinking = group.length > 0
+    ? messagePreview(group[group.length - 1], 61)
+    : ''
 
   return (
     <div className="px-4 py-0.5">

@@ -1,13 +1,19 @@
 import { useState } from 'react'
 
 interface Props {
-  text: string
+  text?: string
+  /**
+   * Reasoning arrives as many small chunks. They are joined only when the
+   * block is expanded — joining on every frame was the O(n²) hot path.
+   */
+  chunks?: string[]
 }
 
-export default function ThinkingBlock({ text }: Props) {
+export default function ThinkingBlock({ text, chunks }: Props) {
   const [expanded, setExpanded] = useState(false)
 
-  if (!text) return null
+  const hasContent = Boolean(text) || Boolean(chunks && chunks.length > 0)
+  if (!hasContent) return null
 
   return (
     <span className="inline">
@@ -19,7 +25,7 @@ export default function ThinkingBlock({ text }: Props) {
       </button>
       {expanded && (
         <span className="text-[10px] text-ios-text-secondary opacity-50 italic ml-1">
-          {text}
+          {chunks && chunks.length > 0 ? chunks.join('') : text}
         </span>
       )}
     </span>

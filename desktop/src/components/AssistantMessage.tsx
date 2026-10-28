@@ -11,7 +11,7 @@ export default function AssistantMessage({ message }: Props) {
   const isThinking = message.type === 'thinking'
 
   if (isThinking) {
-    return <ThinkingBlock text={message.text || ''} />
+    return <ThinkingBlock text={message.text} chunks={message.chunks} />
   }
 
   return (
