@@ -67,14 +67,46 @@ function groupMessages(messages: Message[]): (Message | Message[])[] {
   return result
 }
 
+/** Distance from the bottom (px) that still counts as "following the tail". */
+const STICK_BOTTOM_PX = 80
+
 export default function MessageList() {
   const messages = useChatStore((s) => s.messages)
   const streaming = useChatStore((s) => s.streaming)
+  const containerRef = useRef<HTMLDivElement>(null)
   const bottomRef = useRef<HTMLDivElement>(null)
+  // Kept in a ref so the "new message" effect does not depend on scroll
+  // state (a dependency would mark every scroll-up as new content).
+  const atBottomRef = useRef(true)
+  const [hasNew, setHasNew] = useState(false)
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
+    const el = containerRef.current
+    if (!el) return
+    const onScroll = () => {
+      const near =
+        el.scrollHeight - el.scrollTop - el.clientHeight < STICK_BOTTOM_PX
+      atBottomRef.current = near
+      if (near) setHasNew(false)
+    }
+    el.addEventListener('scroll', onScroll, { passive: true })
+    return () => el.removeEventListener('scroll', onScroll)
+  }, [])
+
+  useEffect(() => {
+    if (atBottomRef.current) {
+      bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
+    } else {
+      // The user is reading earlier output — never yank the viewport.
+      setHasNew(true)
+    }
   }, [messages])
+
+  const scrollToBottom = () => {
+    atBottomRef.current = true
+    setHasNew(false)
+    bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
+  }
 
   // Turner ordering first, then collapse consecutive thinking lines into
   // foldable groups.
@@ -82,7 +114,10 @@ export default function MessageList() {
   const grouped = useMemo(() => groupMessages(ordered), [ordered])
 
   return (
-    <div className="flex-1 overflow-y-auto py-4 px-2 space-y-0 min-w-0 message-list-container">
+    <div
+      ref={containerRef}
+      className="flex-1 overflow-y-auto py-4 px-2 space-y-0 min-w-0 message-list-container"
+    >
       <AnimatePresence initial={false}>
         {grouped.map((item) => {
           if (Array.isArray(item)) {
@@ -117,6 +152,18 @@ export default function MessageList() {
           )
         })}
       </AnimatePresence>
+      {/* Float above the tail when output arrived while the user was
+          reading earlier messages; the viewport is never yanked back. */}
+      {hasNew && (
+        <div className="sticky bottom-2 z-10 flex justify-center pointer-events-none">
+          <button
+            onClick={scrollToBottom}
+            className="pointer-events-auto px-3 py-1 rounded-full text-[11px] glass-item text-ios-text-primary shadow"
+          >
+            ↓ 新消息
+          </button>
+        </div>
+      )}
       <div ref={bottomRef} className="h-4" />
       {/* Show a thinking indicator immediately when streaming starts,
           before the first thinking block arrives from the backend.

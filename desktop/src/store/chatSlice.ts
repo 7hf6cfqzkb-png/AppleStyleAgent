@@ -76,6 +76,25 @@ function findTurnTail(msgs: Message[], turnId: number | null): number {
 }
 
 /**
+ * Place a message inside its turn even when that turn is no longer the last
+ * one (a late frame for an older turn).  `findTurnTail` returns -1 in that
+ * case — appending there would drop the frame below a newer question.
+ */
+function appendToTurn(
+  msgs: Message[], msg: Message, turnId: number | null,
+): Message[] {
+  if (turnId == null) return [...msgs, msg]
+  for (let i = msgs.length - 1; i >= 0; i--) {
+    if (msgs[i].turnId === turnId) {
+      const next = msgs.slice()
+      next.splice(i + 1, 0, msg)
+      return next
+    }
+  }
+  return [...msgs, msg]
+}
+
+/**
  * Append a reasoning chunk to the turn's trailing thinking message.
  *
  * Chunks are kept as an array; joining happens at render time.  Concatenating
@@ -102,7 +121,62 @@ function mergeThinkingInto(
     timestamp: new Date().toISOString(),
     turnId,
   }
-  if (tail < 0) return [...msgs, fresh]
+  if (tail < 0) return appendToTurn(msgs, fresh, turnId)
+  const next = msgs.slice()
+  next.splice(tail + 1, 0, fresh)
+  return next
+}
+
+/**
+ * One coalesced reasoning frame.  `text` is only present when the client
+ * opted into full reasoning; otherwise the frame is `chars` + `preview`.
+ */
+export interface ReasoningDelta {
+  text?: string
+  chars?: number
+  preview?: string
+}
+
+/**
+ * Merge a reasoning delta into the turn's trailing thinking message.
+ *
+ * Meta-only deltas (the default) update the length/preview in place without
+ * ever growing an array — the reasoning itself stays on the server.  Text
+ * deltas append to `chunks`, which is joined only at render time.
+ */
+function mergeReasoningInto(
+  msgs: Message[], delta: ReasoningDelta, turnId: number | null,
+): Message[] {
+  const tail = findTurnTail(msgs, turnId)
+  const last = tail >= 0 ? msgs[tail] : undefined
+  if (last && last.type === 'thinking' && last.role === 'assistant') {
+    const chunks = delta.text
+      ? (last.chunks ? [...last.chunks, delta.text] : [last.text || '', delta.text])
+      : last.chunks
+    const next = msgs.slice()
+    next[tail] = {
+      ...last,
+      chunks,
+      // Chunks are the single source of truth for reasoning text; once a
+      // text delta lands, `text` stays undefined so nothing joins twice.
+      // A meta-only delta must not discard text already held (history row).
+      text: delta.text ? undefined : last.text,
+      chars: delta.chars ?? last.chars,
+      preview: delta.text ? last.preview : (delta.preview ?? last.preview),
+    }
+    return next
+  }
+  const fresh: Message = {
+    id: nextLocalId(`thinking-${turnId ?? 'legacy'}`),
+    type: 'thinking',
+    text: delta.text,
+    chars: delta.chars,
+    preview: delta.preview,
+    role: 'assistant',
+    timestamp: new Date().toISOString(),
+    turnId,
+  }
+  if (tail < 0) return appendToTurn(msgs, fresh, turnId)
   const next = msgs.slice()
   next.splice(tail + 1, 0, fresh)
   return next
@@ -142,6 +216,10 @@ interface ChatState {
   addMessageToSession: (sessionId: string, msg: Message) => void
   mergeThinking: (text: string, turnId?: number | null) => void
   mergeThinkingToSession: (sessionId: string, text: string, turnId?: number | null) => void
+  /** Coalesced reasoning frame (default: length + preview only). */
+  applyReasoningDelta: (
+    sessionId: string, delta: ReasoningDelta, turnId?: number | null,
+  ) => void
   updateLastMessage: (text: string) => void
   setStreaming: (v: boolean) => void
   setStreamingSession: (sessionId: string | null) => void
@@ -267,6 +345,16 @@ export const useChatStore = create<ChatState>((set, get) => ({
       ...(state.activeSessionId === sessionId ? { messages: sessionMsgs } : {}),
     })
   },
+  applyReasoningDelta: (sessionId, delta, turnId = null) => {
+    const state = get()
+    const sessionMsgs = mergeReasoningInto(
+      state.messagesBySession[sessionId] || [], delta, turnId ?? null,
+    )
+    set({
+      messagesBySession: { ...state.messagesBySession, [sessionId]: sessionMsgs },
+      ...(state.activeSessionId === sessionId ? { messages: sessionMsgs } : {}),
+    })
+  },
   updateLastMessage: (text) =>
     set((state) => {
       const msgs = [...state.messages]
@@ -350,6 +438,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
         let output: string | undefined
         let costUsd: number | undefined
         let toolUseId: string | undefined
+        let chars: number | undefined
 
         // The backend stores tool_call / tool_result / assistant / thinking
         // messages as JSON-encoded strings in the `content` column
@@ -387,6 +476,9 @@ export const useChatStore = create<ChatState>((set, get) => ({
             output = parsed.output as string | undefined
             costUsd = parsed.cost_usd as number | undefined
             toolUseId = parsed.tool_use_id as string | undefined
+            // Aggregated reasoning rows carry the true length; the stored
+            // text may be capped well below it.
+            chars = typeof parsed.chars === 'number' ? parsed.chars : undefined
           } catch {
             // Not JSON — fall back to raw content
           }
@@ -403,6 +495,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
           role,
           timestamp: (m.created_at as string) || new Date().toISOString(),
           costUsd,
+          chars,
           // The backend already orders by (turn_id, seq) with legacy NULL
           // rows first; carry both so the list can re-order live inserts
           // without guessing.

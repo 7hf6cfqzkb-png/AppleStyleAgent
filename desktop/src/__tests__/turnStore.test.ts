@@ -105,6 +105,65 @@ describe('turn attribution', () => {
     expect(messageText(thinking[1])).toBe('c')
     expect(thinking.every((m) => m.turnId === 1)).toBe(true)
   })
+
+  it('stores meta-only reasoning deltas without growing a text buffer', () => {
+    useChatStore.setState({
+      messagesBySession: { [SID]: [userMsg(1, 'q1')] },
+      messages: [userMsg(1, 'q1')],
+    })
+    useChatStore.getState().applyReasoningDelta(
+      SID, { chars: 120, preview: 'tail-120' }, 1,
+    )
+    useChatStore.getState().applyReasoningDelta(
+      SID, { chars: 480, preview: 'tail-480' }, 1,
+    )
+
+    const msgs = useChatStore.getState().messages
+    const thinking = msgs.filter((m) => m.type === 'thinking')
+    // One block for the whole turn, not one per delta.
+    expect(thinking).toHaveLength(1)
+    expect(thinking[0].chars).toBe(480)
+    expect(thinking[0].preview).toBe('tail-480')
+    // Nothing to join: the reasoning itself stayed on the server.
+    expect(messageText(thinking[0])).toBe('')
+  })
+
+  it('appends full-text reasoning deltas to chunks when opted in', () => {
+    useChatStore.setState({
+      messagesBySession: { [SID]: [userMsg(1, 'q1')] },
+      messages: [userMsg(1, 'q1')],
+    })
+    useChatStore.getState().applyReasoningDelta(
+      SID, { text: 'alpha', chars: 5 }, 1,
+    )
+    useChatStore.getState().applyReasoningDelta(
+      SID, { text: 'beta', chars: 9 }, 1,
+    )
+
+    const thinking = useChatStore.getState().messages
+      .filter((m) => m.type === 'thinking')
+    expect(thinking).toHaveLength(1)
+    expect(messageText(thinking[0])).toBe('alphabeta')
+    expect(thinking[0].chars).toBe(9)
+  })
+
+  it('does not touch a later turn when a delta for an older turn arrives', () => {
+    useChatStore.setState({
+      messagesBySession: {
+        [SID]: [userMsg(1, 'q1'), botMsg(2, 'a2', 'answer-2')],
+      },
+      messages: [userMsg(1, 'q1'), botMsg(2, 'a2', 'answer-2')],
+    })
+    useChatStore.getState().applyReasoningDelta(
+      SID, { chars: 10, preview: 'p' }, 1,
+    )
+    const msgs = useChatStore.getState().messages
+    // Reasoning for turn 1 lands inside turn 1, before turn 2's answer.
+    expect(msgs.map((m) => m.id).slice(0, 2)).toEqual(['turn-1', msgs[1].id])
+    expect(msgs[1].type).toBe('thinking')
+    expect(msgs[1].turnId).toBe(1)
+    expect(msgs[2].id).toBe('a2')
+  })
 })
 
 describe('orderMessages', () => {

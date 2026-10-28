@@ -30,7 +30,7 @@ function handleIncomingMessage(data: Record<string, unknown>) {
   const msg = data
   const msgSessionId = (msg.session_id as string) || state.streamingSessionId
   // Diagnostic: log every incoming frame's session_id to trace routing
-  if (msg.type !== 'thinking' && msg.type !== 'done') {
+  if (msg.type !== 'thinking' && msg.type !== 'reasoning_delta' && msg.type !== 'done') {
     console.debug('[WS route] type=%s msg.sid=%s fallback=%s → routed to=%s', msg.type, msg.session_id, state.streamingSessionId, msgSessionId)
   }
 
@@ -162,6 +162,21 @@ function handleIncomingMessage(data: Record<string, unknown>) {
       state.addMessage(errorMsg)
     }
     showToast((msg.message as string) || 'Error', 'error')
+    return
+  }
+
+  // Coalesced reasoning.  The frame is either full text (client opted in) or
+// just `chars` + `preview`; both land in the turn's trailing thinking block.
+if (msg.type === 'reasoning_delta') {
+    const sid = (msg.session_id as string) || state.streamingSessionId || ''
+    const turnId = typeof msg.turn_id === 'number' ? msg.turn_id : null
+    if (sid) {
+      state.applyReasoningDelta(sid, {
+        text: (msg.text as string) || undefined,
+        chars: typeof msg.chars === 'number' ? msg.chars : undefined,
+        preview: (msg.preview as string) || undefined,
+      }, turnId)
+    }
     return
   }
 

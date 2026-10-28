@@ -1,3 +1,4 @@
+import { memo } from 'react'
 import { motion } from 'framer-motion'
 import type { Message } from '../types'
 import ThinkingBlock from './ThinkingBlock'
@@ -7,11 +8,21 @@ interface Props {
   message: Message
 }
 
-export default function AssistantMessage({ message }: Props) {
+// Memoised: a streaming turn replaces one message object per frame, but the
+// rest of the transcript keeps its identity.  Without this every reasoning
+// frame re-rendered the entire conversation.
+function AssistantMessage({ message }: Props) {
   const isThinking = message.type === 'thinking'
 
   if (isThinking) {
-    return <ThinkingBlock text={message.text} chunks={message.chunks} />
+    return (
+      <ThinkingBlock
+        text={message.text}
+        chunks={message.chunks}
+        chars={message.chars}
+        preview={message.preview}
+      />
+    )
   }
 
   return (
@@ -34,3 +45,5 @@ export default function AssistantMessage({ message }: Props) {
     </motion.div>
   )
 }
+
+export default memo(AssistantMessage)

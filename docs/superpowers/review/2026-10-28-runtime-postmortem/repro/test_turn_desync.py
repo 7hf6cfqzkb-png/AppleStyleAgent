@@ -161,7 +161,7 @@ def main() -> int:
             while True:
                 f = ws.receive_json()
                 frames.append((time.perf_counter() - t0, f))
-                if f.get("type") == "thinking":
+                if f.get("type") in ("reasoning_delta", "thinking"):
                     break
             # 用户在"感觉子智能体该跑完了"的时刻追问
             t_q2 = time.perf_counter() - t0
@@ -245,7 +245,7 @@ def main() -> int:
     turn1_frames = [
         f for t, f in frames
         if t_q2 <= t <= t_q1_done
-        and f.get("type") in ("thinking", "assistant", "tool_call", "tool_result")
+        and f.get("type") in ("reasoning_delta", "thinking", "assistant", "tool_call", "tool_result")
     ]
     r4 = (
         q1_tid is not None
@@ -258,7 +258,7 @@ def main() -> int:
 
     turn3_frames = [
         f for t, f in frames
-        if t >= t_q3 and f.get("type") in ("assistant", "thinking")
+        if t >= t_q3 and f.get("type") in ("assistant", "reasoning_delta", "thinking")
     ]
     r5 = (
         q1_tid is not None and q3_tid is not None and q3_tid != q1_tid

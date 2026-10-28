@@ -59,6 +59,41 @@ QUESTIONS_RE = re.compile(
     r'\[QUESTIONS\]\s*(.*?)\s*\[/QUESTIONS\]', re.DOTALL
 )
 
+# ── Reasoning (thinking) delivery budget ───────────────────────────────
+# Production data: 723 thinking rows / 1.26 M chars / one row per block. Each
+# block was an INSERT + UPDATE sessions + COMMIT (1,446 transactions) and a
+# WebSocket frame. Reasoning is now coalesced on the wire every 100 ms and
+# written to the database as ONE row per turn.
+REASONING_FLUSH_SECS = 0.1
+REASONING_PREVIEW_CHARS = 200
+# Aggregate row cap. Beyond this, keep the head and the (larger) tail and
+# record the real size in the frame meta.
+THINKING_ROW_LIMIT = 64_000
+THINKING_ROW_HEAD_CHARS = 2_000
+
+
+def _thinking_row_content(chunks: list[str]) -> str:
+    """Serialise one turn's reasoning into a single message row.
+
+    The stored ``text`` is capped so a runaway reasoning stream cannot bloat
+    the row (production maximum before this change: 45,138 chars in one
+    block).  ``chars`` always carries the true size, so the UI can say how
+    much was elided instead of silently lying about the length.
+    """
+    text = "".join(chunks)
+    total = len(text)
+    if total > THINKING_ROW_LIMIT:
+        head = text[:THINKING_ROW_HEAD_CHARS]
+        tail = text[-(THINKING_ROW_LIMIT - THINKING_ROW_HEAD_CHARS):]
+        omitted = total - THINKING_ROW_LIMIT
+        body = f"{head}\n\n[... {omitted} chars elided ...]\n\n{tail}"
+    else:
+        body = text
+    return json.dumps(
+        {"type": "thinking", "text": body, "chars": total},
+        ensure_ascii=False,
+    )
+
 
 def _block_content_to_text(block) -> str:
     """Extract text content from an SDK content block."""
@@ -420,7 +455,9 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
 
         async def _drain_stream(agent: Agent, prompt: str, session_id: str,
                                 turn: dict | None = None,
-                                state: TurnState | None = None) -> tuple[str, bool]:
+                                state: TurnState | None = None,
+                                include_reasoning: bool = False
+                                ) -> tuple[str, bool]:
             """Stream *prompt* through *agent* to completion.
 
             Forwards every message to the WebSocket client and persists to the
@@ -431,12 +468,59 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
             (see 2.8): an ``error`` frame emitted here is terminal, so the
             caller must not also emit a ``done`` for the same turn.
 
+            Reasoning (``thinking``) is *not* a chat row any more.  Blocks are
+            accumulated in ``state.thinking_chunks`` and persisted once, as a
+            single row, when the turn ends (``_run_stream``).  On the wire
+            they are coalesced: at most one ``reasoning_delta`` every
+            ``REASONING_FLUSH_SECS``.  The frame carries the full text only
+            when the client opted in via ``include_reasoning``; otherwise the
+            client gets ``chars`` plus a short ``preview``.
+
             Returns ``(accumulated_text, was_stopped)``.
             """
             full_text = ""
             turn_id = state.turn_id if state is not None else None
+            # Owned by the turn, so the aggregate row covers every segment
+            # ([QUESTIONS] continuations included) and survives this frame's
+            # cancellation.
+            thinking_chunks = state.thinking_chunks if state is not None else []
+            thinking_chars = sum(len(c) for c in thinking_chunks)
+            pending_delta: list[str] = []
+            last_flush = 0.0
+
+            async def _flush_reasoning(force: bool = False) -> None:
+                """Send accumulated reasoning, throttled to one frame/100 ms."""
+                nonlocal pending_delta, last_flush
+                if not pending_delta:
+                    return
+                now = time.monotonic()
+                if not force and now - last_flush < REASONING_FLUSH_SECS:
+                    return
+                delta = "".join(pending_delta)
+                pending_delta = []
+                last_flush = now
+                try:
+                    await websocket.send_json(
+                        StreamMessage(
+                            type="reasoning_delta",
+                            session_id=session_id,
+                            turn_id=turn_id,
+                            text=delta if include_reasoning else None,
+                            chars=thinking_chars,
+                            preview=delta[-REASONING_PREVIEW_CHARS:],
+                        ).model_dump(exclude_none=True)
+                    )
+                except Exception:
+                    # A dropped delta must not abort the turn: the aggregate
+                    # row is written from `thinking_chunks` regardless.
+                    logger.debug(
+                        "reasoning_delta send failed (session %s)", session_id,
+                        exc_info=True,
+                    )
+
             async for sdk_msg in agent.stream(prompt, state=state):
                 if is_stop_requested(session_id):
+                    await _flush_reasoning(force=True)
                     return full_text, True
                 # Capture token usage from ResultMessage for stats
                 if isinstance(sdk_msg, ResultMessage) and sdk_msg.usage:
@@ -494,9 +578,19 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                     ui_msg = format_sdk_message(sdk_msg)
                     if ui_msg is None:
                         break
-                    if ui_msg.type in ("assistant", "thinking") and ui_msg.text:
-                        if ui_msg.type == "assistant":
-                            full_text += ui_msg.text
+                    if ui_msg.type == "thinking":
+                        if ui_msg.text:
+                            # Accumulate for the single aggregate row; the
+                            # live frame is a coalesced reasoning_delta.
+                            thinking_chars += len(ui_msg.text)
+                            thinking_chunks.append(ui_msg.text)
+                            pending_delta.append(ui_msg.text)
+                            await _flush_reasoning()
+                        # An empty reasoning block has nothing to show and
+                        # nothing to store — never emit a blank frame/row.
+                        continue
+                    if ui_msg.type == "assistant" and ui_msg.text:
+                        full_text += ui_msg.text
                         clean = _strip_questions_markers(ui_msg.text)
                         if clean:
                             clean_msg = StreamMessage(
@@ -526,6 +620,7 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                             json.dumps(ui_msg.model_dump(exclude_none=True)),
                             turn_id=turn_id,
                         )
+            await _flush_reasoning(force=True)
             # A stop may have arrived after the SDK stream exhausted normally
             # but before the next prompt. The disconnect task scheduled by
             # request_stop fires asynchronously and leaves the agent in a
@@ -538,7 +633,8 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
 
         async def _stream_and_forward(agent: Agent, prompt_text: str, session_id: str,
                                       turn: dict | None = None,
-                                      state: TurnState | None = None):
+                                      state: TurnState | None = None,
+                                      include_reasoning: bool = False):
             """Stream agent response, collecting any [QUESTIONS] upfront.
 
             1. Append a short instruction to the user prompt asking the model
@@ -567,7 +663,10 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                 )
 
             # ── Phase 1: stream, looking for [QUESTIONS] ─────────────
-            full_text, stopped = await _drain_stream(agent, augmented_prompt, session_id, turn, state)
+            full_text, stopped = await _drain_stream(
+                agent, augmented_prompt, session_id, turn, state,
+                include_reasoning,
+            )
             if stopped:
                 return False
 
@@ -638,7 +737,10 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                 sum(1 for a in answers if a["answer"] is None),
                 session_id,
             )
-            _, stopped = await _drain_stream(agent, continuation_prompt, session_id, turn, state)
+            _, stopped = await _drain_stream(
+                agent, continuation_prompt, session_id, turn, state,
+                include_reasoning,
+            )
             return not stopped
 
         try:
@@ -1017,7 +1119,8 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                     # teardown — and, since 2.2 deregistered that innocent
                     # session from _active_agents as well.
                     async def _run_stream(session_id: str, prompt_text: str,
-                                          state: TurnState):
+                                          state: TurnState,
+                                          include_reasoning: bool = False):
                         turn_runtimes.bind_task(
                             session_id, asyncio.current_task()
                         )
@@ -1037,7 +1140,8 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                             return
                         try:
                             ok = await _stream_and_forward(
-                                _agent, prompt_text, session_id, turn, state
+                                _agent, prompt_text, session_id, turn, state,
+                                include_reasoning,
                             )
                             if not ok:
                                 invalidate_agent = True
@@ -1081,6 +1185,21 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                         finally:
                             turn_runtimes.end(session_id, state)
                             _owned_turns.pop(session_id, None)
+                            # Reasoning: ONE row per turn (cap + true char
+                            # count inside), written even when the turn was
+                            # stopped or failed — the tokens were paid for.
+                            if state.thinking_chunks:
+                                try:
+                                    await session_manager.save_message(
+                                        session_id, "assistant", "thinking",
+                                        _thinking_row_content(state.thinking_chunks),
+                                        turn_id=state.turn_id,
+                                    )
+                                except Exception:
+                                    logger.exception(
+                                        "failed to persist reasoning for session %s",
+                                        session_id,
+                                    )
                             await broadcast_ws_json(
                                 {
                                     "type": "status", "session_id": session_id,
@@ -1120,7 +1239,13 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                                 logger.info("agent destroy session=%s reason=%s", session_id, invalidation_reason)
                             logger.info("stream done session=%s success=%s", session_id, not invalidate_agent)
 
-                    asyncio.create_task(_run_stream(new_session_id, prompt_text, turn_state))
+                    # Read `raw` here, not inside the task: the task body runs
+                    # after the `async for` advanced, so a late-bound `raw`
+                    # would hand this turn the *next* prompt's flag.
+                    _include_reasoning = bool(raw.get("include_reasoning"))
+                    asyncio.create_task(_run_stream(
+                        new_session_id, prompt_text, turn_state, _include_reasoning
+                    ))
                     continue
 
                 elif msg_type == "stop":

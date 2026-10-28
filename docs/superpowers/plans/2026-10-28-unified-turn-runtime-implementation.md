@@ -114,17 +114,46 @@
 - 回合结束写一行聚合 thinking（上限 64k，截断首尾 + 字符数）。
 - `save_message` 增加 `commit` 控制；`UPDATE sessions` 每回合最多一次（批量写）。
 
+**实现注记（实际落地）**
+
+- 聚合行在 `_run_stream` 的 `finally` 写入，stop / error 回合同样保留（token 已花费）；
+  `_thinking_row_content` 超过 `THINKING_ROW_LIMIT` 时保留 head 2k + tail，`chars` 记真实长度。
+- `reasoning_delta` 只在 flush 时发送；首个块立即发（`last_flush = 0`），其余按 100 ms 合并，
+  段末 / stop 强制 flush。发送失败只记 debug，不中断回合（聚合行仍会写）。
+- **取舍**：assistant / tool 消息行仍逐行事务。逐行落库保留崩溃可恢复性，而生产噪声源
+  是 723 块 thinking（1,446 事务）；把 thinking 收敛为「每回合一行、单事务」即消除 99% 的
+  写放大。验收因此以「300 块 thinking → thinking 行 = 1」为准，而非全表事务计数。
+
 ### T3.2 前端
 
 - `MessageList`：粘底判断（80px）+ "新消息"按钮；`React.memo` 消息组件。
 - `chatSlice`：thinking 用 `chunks: string[]` + `join('')`；稳定 key（`turnId:kind:n`）。
 - `InputArea`：不订阅 `messages`（T2.4 已完成）。
 
+**实现注记（实际落地）**
+
+- `applyReasoningDelta`：meta-only 帧只更新回合尾部 thinking 的 `chars` / `preview`，
+  不复制文本；`include_reasoning` 帧才追加 `chunks`。**晚到的旧回合 delta** 走
+  `appendToTurn`（与 `insertByTurn` 同策略），不会落到新问题下面。
+- `ThinkingBlock`：折叠态显示 `thinking… · N 字符` + 尾部 60 字符；展开才 `join('')`。
+- `MessageList`：`scrollHeight - scrollTop - clientHeight < 80` 才跟随；离开底部时
+  只显示「↓ 新消息」，绝不回拽视口。
+- `UserMessage` / `AssistantMessage` 使用 `React.memo`（store 每次只替换被更新的那一条）。
+
 ### T3.3 验收
 
 - 300 块 thinking → thinking 写入事务 ≤2。
 - 上滚 >80px 不被拽回。
 - `npm run build`。
+
+**验收记录（2026-10-28）**
+
+- `tests/test_reasoning_budget.py`：300 块 thinking → **1 行聚合**、切片帧 ≤3、
+  `include_reasoning` 两态（无 `text` / 全文可拼回）、超长行截断且 `chars` 为真实值。
+- `repro/test_turn_desync.py` 适配 `reasoning_delta` 后 **R1–R6 全 PASS**。
+- `npx vitest run` **33/33**；`npx tsc --noEmit` 通过；`npm run build` 通过。
+- 全量 pytest：**215 passed** / 13 既有环境性失败（配置/.env、chmod、真实用户库、
+  `/sessions/{id}/stop` 405、标题截断），与基线同类，非本次引入。
 
 ---
 

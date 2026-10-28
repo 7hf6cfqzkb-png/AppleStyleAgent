@@ -25,6 +25,14 @@ export interface Message {
    * Render via `messageText()`.
    */
   chunks?: string[]
+  /**
+   * True reasoning length, in characters. Reasoning is written to the
+   * database as ONE capped row per turn, so `chars` may exceed the text the
+   * client actually holds (or received).
+   */
+  chars?: number
+  /** Tail preview of the latest reasoning delta (≥ the last 200 chars). */
+  preview?: string
 }
 
 export interface ToolCall {
