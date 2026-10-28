@@ -193,17 +193,28 @@ interface WSMessage { type: string; session_id: string; turn_id: TurnId; /* ... 
 ### 6.2 回合边界
 
 ```
-收到 ResultMessage.success:
-    result_seen = True
-    若 subagents 中存在 running: 进入 DRAINING，继续消费（不返回）
-    否则: 进入 FINALIZING
-收到 ResultMessage.error / 异常:
-    error_seen = True → FINALIZING
+收到 ResultMessage（任何 subtype）:
+    若 subagents 中存在 running:
+        result_seen = False        # 这是片段边界，不是回合边界
+        进入 DRAINING，继续消费（不返回）
+    否则:
+        result_seen = True
+        进入 FINALIZING
+收到 ResultMessage.is_error:
+    error_seen = True
+新登记一个子智能体:
+    result_seen = False            # 新工作使先前的完成信号失效
 ```
 
+**`result_seen` 的语义是「在没有在途任务时收到了结果帧」，不是「曾经收到过结果帧」。**
+这一点必须写死：若把早到的结果帧记成 `True`，那么最后一个子智能体通过
+`task_notification` 注销的瞬间，`result_seen and not running` 会立刻成立，
+回合会在续接正文与续接结果帧到达之前收尾 —— 这正是要修的缺陷换了个位置复现。
+
 **边界在每个事件后重新求值**：`result_seen and not any(running)`。
-因此即使 `task_notification` 晚于最后一个结果帧到达，最后一个子智能体注销时
-也会立即收尾，而不是一直等到超时。
+`task_notification` 本身**不**结束回合：它只注销登记；回合并未完成，
+必须等到 CLI 为唤醒父回合而生成的续接结果帧。若续接帧始终不来，
+由空闲超时兜底（报错文案带登记表），而不是把「通知已到」当成「回合已完」。
 
 DRAINING 期间到达的续接片段（正文、工具、结果）继续标注同一 `turn_id`。
 

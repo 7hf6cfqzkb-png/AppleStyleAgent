@@ -92,7 +92,9 @@ class _FakeAgent:
     async def __aexit__(self, *exc):
         return None
 
-    async def stream(self, prompt_text):
+    async def stream(self, prompt_text, state=None):
+        if state is not None:
+            state.begin_segment()
         yield AssistantMessage(
             content=[TextBlock(text="Hello world")], model="claude-fable-5"
         )

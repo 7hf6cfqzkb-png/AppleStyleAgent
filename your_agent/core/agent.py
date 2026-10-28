@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import logging
 import os
 from collections.abc import AsyncIterator
@@ -10,13 +11,9 @@ from claude_agent_sdk import (
     InMemorySessionStore,
     ResultMessage,
 )
-from claude_agent_sdk.types import (
-    AssistantMessage,
-    ToolResultBlock,
-    ToolUseBlock,
-)
 
 from your_agent.core.config import AgentConfig
+from your_agent.core.turn_runtime import TurnState
 from your_agent.tools.registry import build_options
 
 logger = logging.getLogger(__name__)
@@ -25,6 +22,21 @@ logger = logging.getLogger(__name__)
 # does not declare one. Kept as a named constant so the effective value is
 # discoverable and is not hard-coded at the `wait_for` call site.
 _DEFAULT_STREAM_IDLE_TIMEOUT_SECS: float = 300.0
+
+# Pump sentinels.  The long-lived pump is the *only* consumer of
+# ``client.receive_messages()``; every turn reads from this queue instead.
+# Two concurrent generators over the same SDK stream would split the frames
+# between them (the second one would keep the first turn's leftovers).
+_PUMP_END = object()
+
+
+class _PumpFailure:
+    """Terminal item the pump queues when the SDK stream raises."""
+
+    __slots__ = ("error",)
+
+    def __init__(self, error: BaseException):
+        self.error = error
 
 
 class AgentError(Exception):
@@ -47,12 +59,14 @@ class StreamIdleTimeoutError(AgentError):
     turn indistinguishable from a completed one.
     """
 
-    def __init__(self, timeout_secs: float):
+    def __init__(self, timeout_secs: float, running: str = ""):
+        detail = f" Still registered: {running}." if running else ""
         super().__init__(
             "Agent stream idle for more than "
-            f"{timeout_secs:g}s — turn aborted, response is incomplete."
+            f"{timeout_secs:g}s — turn aborted, response is incomplete.{detail}"
         )
         self.timeout_secs = timeout_secs
+        self.running = running
 
 
 class Agent:
@@ -69,6 +83,13 @@ class Agent:
     def __init__(self, config: AgentConfig):
         self.config = config
         self._client: ClaudeSDKClient | None = None
+        # Single long-lived reader over the SDK stream.  Started lazily so
+        # callers that only use ``context_usage`` / ``set_model`` never spawn
+        # a consumer, and so an Agent built against a stub client in tests is
+        # unaffected until it actually streams.
+        self._queue: asyncio.Queue[object] | None = None
+        self._pump_task: asyncio.Task | None = None
+        self._pump_error: BaseException | None = None
 
         # Validate memory directory is writable
         memory_dir = config.memory_dir
@@ -106,6 +127,7 @@ class Agent:
         return self
 
     async def __aexit__(self, *exc) -> None:
+        await self._stop_pump()
         if self._client:
             await self._client.disconnect()
 
@@ -113,38 +135,129 @@ class Agent:
         """Execute a prompt and return the final text result."""
         if not self._client:
             raise AgentError("Agent not connected. Use 'async with Agent(cfg) as ...'")
-        await self._client.query(prompt)
-        async for msg in self._client.receive_response():
-            if isinstance(msg, ResultMessage):
-                if msg.is_error:
-                    if msg.subtype == "error_max_budget_usd":
-                        raise BudgetExhaustedError(
-                            f"Budget exhausted: {msg.result or msg.subtype}",
-                            cost_usd=msg.total_cost_usd,
-                        )
-                    raise AgentError(f"Agent error: {msg.result or msg.subtype}")
-                return msg.result or ""
-        return ""
+        result_text = ""
+        async for msg in self.stream(prompt):
+            if isinstance(msg, ResultMessage) and not msg.is_error:
+                result_text = msg.result or ""
+        return result_text
 
-    async def stream(self, prompt: str) -> AsyncIterator[dict]:
-        """Execute a prompt, yielding each message as it arrives.
+    # ── single long-lived pump ─────────────────────────────────────────
 
-        Tracks sub-agent (Task tool) spawns/completions so the stream
-        only ends when ALL sub-agent work is done.  An idle timeout —
-        ``AgentConfig.stream_idle_timeout``, default
-        ``_DEFAULT_STREAM_IDLE_TIMEOUT_SECS`` — serves as a last-resort
-        safety net (e.g. sub-agent crash / transport stall).  On expiry it
-        logs a warning and raises :class:`StreamIdleTimeoutError` so the
-        caller can emit an error frame instead of a silent truncation.
+    def _ensure_pump(self) -> asyncio.Queue[object]:
+        """Start the one reader over ``client.receive_messages()``."""
+        if not self._client:
+            raise AgentError("Agent not connected. Use 'async with Agent(cfg) as ...'")
+        if self._queue is not None and self._pump_task is not None:
+            if self._pump_task.done():
+                # The SDK stream ended or broke.  Surface it instead of
+                # silently handing the caller a queue nothing feeds.
+                if self._pump_error is not None:
+                    raise AgentError(
+                        f"Agent message pump stopped: {self._pump_error}"
+                    ) from self._pump_error
+                raise AgentError("Agent message pump already finished")
+            return self._queue
+
+        self._queue = asyncio.Queue()
+        self._pump_error = None
+        self._pump_task = asyncio.create_task(
+            self._pump(self._queue, self._client),
+            name=f"agent-pump-{id(self):x}",
+        )
+        return self._queue
+
+    async def _pump(self, queue: asyncio.Queue[object], client: ClaudeSDKClient) -> None:
+        try:
+            async for msg in client.receive_messages():
+                await queue.put(msg)
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:  # noqa: BLE001 - forwarded to the turn loop
+            self._pump_error = exc
+            logger.warning("Agent message pump failed: %r", exc)
+            await queue.put(_PumpFailure(exc))
+            return
+        await queue.put(_PUMP_END)
+
+    async def _stop_pump(self) -> None:
+        task = self._pump_task
+        queue = self._queue
+        self._pump_task = None
+        self._queue = None
+        if task is None or task.done():
+            return
+        task.cancel()
+        try:
+            await task
+        except asyncio.CancelledError:
+            pass
+        except Exception:  # pragma: no cover - best effort teardown
+            logger.debug("Agent pump raised during teardown", exc_info=True)
+        # Wake any turn still blocked on the queue so it observes a normal
+        # end instead of sitting until the idle timeout.
+        if queue is not None:
+            queue.put_nowait(_PUMP_END)
+
+    def _discard_buffered_frames(self) -> None:
+        """Drop frames left in the queue by a previous turn or segment.
+
+        Frames already handed to the SDK reader cannot be identified as
+        stale, but everything the pump has *already* queued predates this
+        segment and must not be answered as if it belonged to it.
+        """
+        if self._queue is None:
+            return
+        dropped = 0
+        while True:
+            try:
+                self._queue.get_nowait()
+            except asyncio.QueueEmpty:
+                break
+            dropped += 1
+        if dropped:
+            logger.warning(
+                "Agent dropped %d buffered frame(s) before starting a new segment",
+                dropped,
+            )
+
+    async def stream(
+        self,
+        prompt: str,
+        state: TurnState | None = None,
+    ) -> AsyncIterator[dict]:
+        """Execute a prompt, yielding each SDK message as it arrives.
+
+        The stream ends only when :class:`TurnState` says the *turn* is
+        over: a ``ResultMessage`` observed while no sub-agent is running.
+        A result that arrives while a background sub-agent is still working
+        is a segment boundary — the CLI will resume the query when the
+        sub-agent finishes, and those continuation frames belong to the same
+        turn.
+
+        ``state`` lets the caller share the registry across segments (e.g.
+        the ``[QUESTIONS]`` continuation).  When it is omitted a private
+        :class:`TurnState` is created, so every caller gets the same
+        completion rule.
+
+        An idle timeout — ``AgentConfig.stream_idle_timeout`` — remains as a
+        last-resort safety net; its message carries the registry contents so
+        a timeout is diagnosable instead of an opaque integer.
         """
         if not self._client:
             raise AgentError("Agent not connected. Use 'async with Agent(cfg) as ...'")
+
+        queue = self._ensure_pump()
+        # Drain before sending the new prompt: anything still queued was
+        # produced for the previous prompt.
+        self._discard_buffered_frames()
+
+        turn_state = state if state is not None else TurnState(
+            session_id="", prompt=prompt,
+        )
+        turn_state.begin_segment()
+
         await self._client.query(prompt)
 
-        import asyncio as _asyncio
-
-        msg_iter = self._client.receive_messages()
-        pending_subagents = 0
         idle_secs: float = float(
             getattr(
                 self.config,
@@ -154,41 +267,43 @@ class Agent:
         )
         while True:
             try:
-                msg = await _asyncio.wait_for(
-                    msg_iter.__anext__(), timeout=idle_secs,
-                )
-            except StopAsyncIteration:
-                return
-            except _asyncio.TimeoutError:
+                item = await asyncio.wait_for(queue.get(), timeout=idle_secs)
+            except asyncio.TimeoutError:
+                running = turn_state.describe_running()
                 # Never return silently here: the caller cannot otherwise tell
                 # a stalled turn from a completed one.
                 logger.warning(
                     "Agent stream idle timeout after %.0fs "
-                    "(pending_subagents=%d) — aborting turn; downstream sees "
+                    "(turn_id=%s; %s) — aborting turn; downstream sees "
                     "an error, not a normal end.",
                     idle_secs,
-                    pending_subagents,
+                    turn_state.turn_id,
+                    running,
                 )
-                raise StreamIdleTimeoutError(idle_secs)
-            if isinstance(msg, ResultMessage) and msg.is_error:
-                raise AgentError(f"Agent error: {msg.result or msg.subtype}")
+                turn_state.abandon_running()
+                raise StreamIdleTimeoutError(idle_secs, running=running)
 
-            # Track sub-agent spawns / completions so we know when all
-            # parallel work is finished.
-            if isinstance(msg, AssistantMessage) and isinstance(msg.content, list):
-                for block in msg.content:
-                    if isinstance(block, ToolUseBlock) and block.name == "Task":
-                        pending_subagents += 1
-                        logger.debug("subagent +1 → pending=%d", pending_subagents)
-                    elif isinstance(block, ToolResultBlock):
-                        pending_subagents = max(0, pending_subagents - 1)
-                        logger.debug("subagent -1 → pending=%d", pending_subagents)
+            if item is _PUMP_END:
+                return
+            if isinstance(item, _PumpFailure):
+                raise AgentError(
+                    f"Agent message pump failed: {item.error!r}"
+                ) from item.error
+
+            msg = item
+            turn_state.observe(msg)
+
+            if isinstance(msg, ResultMessage) and msg.is_error:
+                if msg.subtype == "error_max_budget_usd":
+                    raise BudgetExhaustedError(
+                        f"Budget exhausted: {msg.result or msg.subtype}",
+                        cost_usd=msg.total_cost_usd,
+                    )
+                raise AgentError(f"Agent error: {msg.result or msg.subtype}")
 
             yield msg
 
-            # Only return when every sub-agent has completed AND the
-            # model has delivered its final ResultMessage.
-            if isinstance(msg, ResultMessage) and msg.subtype == "success" and pending_subagents == 0:
+            if turn_state.is_finished():
                 return
 
     async def context_usage(self) -> ContextUsageResponse:

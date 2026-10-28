@@ -26,6 +26,7 @@ from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
 from your_agent.core.agent import Agent, AgentError, BudgetExhaustedError
 from your_agent.core.config import AgentConfig
+from your_agent.core.turn_runtime import TurnState, turn_runtimes
 from your_agent.tools.registry import auto_select_model
 from your_agent.service.models_router import (
     broadcast_ws_json,
@@ -331,8 +332,12 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
         # Context-pressure warnings to inject into next prompt
         _session_warnings: dict[str, str] = {}
         # Track active streams for same-session serialization
-        _streaming_sessions: set[str] = set()
-        _prompt_queues: dict[str, list[dict]] = {}
+        # Turns claimed by *this* connection, keyed by session. The authoritative
+        # busy state lives in the process-wide ``turn_runtimes`` registry (a
+        # session is busy regardless of which connection asked); this table only
+        # records ownership so a disconnect releases exactly the turns it
+        # created and never another connection's.
+        _owned_turns: dict[str, TurnState] = {}
         # Pending ask_user waiters, keyed by session_id. This connection has
         # exactly ONE socket reader — the ``async for ... iter_json()`` in the
         # main loop below. The question path used to spin up a SECOND reader
@@ -412,7 +417,8 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                     _ask_queues.pop(session_id, None)
 
         async def _drain_stream(agent: Agent, prompt: str, session_id: str,
-                                turn: dict | None = None) -> tuple[str, bool]:
+                                turn: dict | None = None,
+                                state: TurnState | None = None) -> tuple[str, bool]:
             """Stream *prompt* through *agent* to completion.
 
             Forwards every message to the WebSocket client and persists to the
@@ -426,7 +432,7 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
             Returns ``(accumulated_text, was_stopped)``.
             """
             full_text = ""
-            async for sdk_msg in agent.stream(prompt):
+            async for sdk_msg in agent.stream(prompt, state=state):
                 if is_stop_requested(session_id):
                     return full_text, True
                 # Capture token usage from ResultMessage for stats
@@ -522,7 +528,8 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
             return full_text, False
 
         async def _stream_and_forward(agent: Agent, prompt_text: str, session_id: str,
-                                      turn: dict | None = None):
+                                      turn: dict | None = None,
+                                      state: TurnState | None = None):
             """Stream agent response, collecting any [QUESTIONS] upfront.
 
             1. Append a short instruction to the user prompt asking the model
@@ -551,7 +558,7 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                 )
 
             # ── Phase 1: stream, looking for [QUESTIONS] ─────────────
-            full_text, stopped = await _drain_stream(agent, augmented_prompt, session_id, turn)
+            full_text, stopped = await _drain_stream(agent, augmented_prompt, session_id, turn, state)
             if stopped:
                 return False
 
@@ -620,7 +627,7 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                 sum(1 for a in answers if a["answer"] is None),
                 session_id,
             )
-            _, stopped = await _drain_stream(agent, continuation_prompt, session_id, turn)
+            _, stopped = await _drain_stream(agent, continuation_prompt, session_id, turn, state)
             return not stopped
 
         try:
@@ -844,7 +851,7 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                     # (rebuild path) and would then tear down the very stream
                     # we are trying not to kill. The prompt is still persisted
                     # above so the user's text survives a reload.
-                    if new_session_id in _streaming_sessions:
+                    if turn_runtimes.is_busy(new_session_id):
                         logger.info(
                             "new prompt while streaming session=%s — rejecting with busy",
                             new_session_id,
@@ -934,7 +941,22 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                     # exception while building the agent must not leave the
                     # session marked as streaming forever (it would then be
                     # refused as busy for the rest of the connection's life).
-                    _streaming_sessions.add(new_session_id)
+                    # ``try_begin`` is the atomic check-and-set; the earlier
+                    # ``is_busy`` check is only an early exit that avoids
+                    # tearing down a busy session's agent on the rebuild path.
+                    turn_state = TurnState(
+                        session_id=new_session_id, prompt=prompt_text,
+                    )
+                    if not turn_runtimes.try_begin(turn_state):
+                        logger.info(
+                            "session %s claimed by a concurrent prompt — rejecting with busy",
+                            new_session_id,
+                        )
+                        await websocket.send_json(
+                            {"type": "busy", "session_id": new_session_id}
+                        )
+                        continue
+                    _owned_turns[new_session_id] = turn_state
                     await broadcast_ws_json(
                         {"type": "status", "session_id": new_session_id, "running": True}
                     )
@@ -953,7 +975,11 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                     # stream's stop verdict decide a *different* session's
                     # teardown — and, since 2.2 deregistered that innocent
                     # session from _active_agents as well.
-                    async def _run_stream(session_id: str, prompt_text: str):
+                    async def _run_stream(session_id: str, prompt_text: str,
+                                          state: TurnState):
+                        turn_runtimes.bind_task(
+                            session_id, asyncio.current_task()
+                        )
                         invalidate_agent = False
                         invalidation_reason: str | None = None
                         # 2.8: per-turn terminal-frame bookkeeping. A *local*
@@ -965,9 +991,13 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                         turn: dict = {"error_sent": False}
                         _agent = agents.get(session_id)
                         if _agent is None:
+                            turn_runtimes.end(session_id, state)
+                            _owned_turns.pop(session_id, None)
                             return
                         try:
-                            ok = await _stream_and_forward(_agent, prompt_text, session_id, turn)
+                            ok = await _stream_and_forward(
+                                _agent, prompt_text, session_id, turn, state
+                            )
                             if not ok:
                                 invalidate_agent = True
                                 invalidation_reason = "stop"
@@ -1001,7 +1031,8 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                                 except Exception:
                                     pass
                         finally:
-                            _streaming_sessions.discard(session_id)
+                            turn_runtimes.end(session_id, state)
+                            _owned_turns.pop(session_id, None)
                             await broadcast_ws_json(
                                 {"type": "status", "session_id": session_id, "running": False}
                             )
@@ -1034,7 +1065,7 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
                                 logger.info("agent destroy session=%s reason=%s", session_id, invalidation_reason)
                             logger.info("stream done session=%s success=%s", session_id, not invalidate_agent)
 
-                    asyncio.create_task(_run_stream(new_session_id, prompt_text))
+                    asyncio.create_task(_run_stream(new_session_id, prompt_text, turn_state))
                     continue
 
                 elif msg_type == "stop":
@@ -1109,6 +1140,12 @@ def create_ws_router(session_manager: SessionManager) -> APIRouter:
             # (the stream task is being abandoned, no answer can arrive).
             _wake_ask_waiters()
             unregister_ws_connection(websocket)
+            # Release the turns this connection claimed.  Passing the state is
+            # what keeps this from clearing a turn another connection owns for
+            # the same session (the registry is process-wide on purpose).
+            for _sid, _state in list(_owned_turns.items()):
+                turn_runtimes.end(_sid, _state)
+            _owned_turns.clear()
             # Collect this connection's session ids *before* clearing the
             # per-connection tables (never iterate-while-clearing). `agents`
             # alone is not a complete record of what is still registered:
